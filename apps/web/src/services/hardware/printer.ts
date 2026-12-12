@@ -32,7 +32,7 @@ export function getAndroidNativeBridge(): AriscaNativeBridge | null {
   return bridge ?? null;
 }
 
-export function printCurrentPage(title = 'Laporan Arisca POS'): 'android-print' | 'browser' {
+export function printCurrentPage(title = 'Laporan GO PoS'): 'android-print' | 'browser' {
   const native = getAndroidNativeBridge();
   if (native && typeof native.printCurrentPage === 'function') {
     const printCurrentPageNative = native.printCurrentPage;
@@ -109,7 +109,7 @@ export async function printThermalText(
   receiptText: string,
   printerName?: string,
   paperWidth: 58 | 80 = 58,
-  jobTitle = 'Struk Arisca POS',
+  jobTitle = 'Struk GO PoS',
   htmlFallback?: string,
 ): Promise<{ mode: 'thermal' | 'android-print' | 'browser' }> {
   if (isTauriRuntime() && printerName && !printerName.startsWith('Browser')) {

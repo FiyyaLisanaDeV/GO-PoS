@@ -84,13 +84,18 @@ export function LoginPage() {
     <div className="flex min-h-dvh flex-col bg-[#F4F6F8] sm:items-center sm:justify-center sm:p-4">
       <div className="flex w-full flex-1 flex-col bg-white sm:max-w-md sm:flex-none sm:overflow-hidden sm:rounded-3xl sm:shadow-xl">
         <div className="kasmini-header-curve px-6 pb-6 pt-6 text-center text-white sm:pb-7 sm:pt-8">
-          <div className="mx-auto mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold tracking-wider">
-            <span>ARISCA</span>
-            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] text-[#134E3E]">POS</span>
+          <img
+            src="/logo.png"
+            alt="GO PoS Logo"
+            className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-lg ring-2 ring-white/25"
+          />
+          <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold tracking-wider">
+            <span>GO</span>
+            <span className="rounded-full bg-[#F5B82E] px-2 py-0.5 text-[10px] font-black text-[#134E3E]">PoS</span>
           </div>
-          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">TOKO PLASTIK ARISCA</h1>
+          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">GO PoS</h1>
           <p className="mt-1 text-xs text-white/85">
-            Aplikasi Kasir &amp; Pembukuan Toko • Tetap Jalan Tanpa Internet
+            Aplikasi Kasir, Stok &amp; Pembukuan Toko • Tetap Jalan Tanpa Internet
           </p>
         </div>
 

@@ -54,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = (Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installers/windows/AriscaPOS-Master.iss"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "installers/windows/GOPoS-Master.iss"
       - uses: actions/upload-artifact@v7
         with:
           name: kasmini-pos-windows

@@ -434,7 +434,7 @@ export function printTaxWorksheetHtml(
         ? `<p class="note"><strong>Ringkasan PPN (${year}):</strong> PPN Keluaran ${formatRp(totals.annual_vat_output)} − PPN Masukan ${formatRp(totals.annual_vat_input)} = <strong>PPN Kurang/(Lebih) Bayar ${formatRp(totals.annual_vat_net)}</strong> (KAP 411211 / KJS 100).</p>`
         : ''
     }
-    <p class="note">Dicetak otomatis dari Arisca POS v2.5.0 pada ${new Date().toLocaleString('id-ID')}. Harap verifikasi ulang sebelum unggah ke Coretax DJP.</p>
+    <p class="note">Dicetak otomatis dari GO PoS v2.5.0 pada ${new Date().toLocaleString('id-ID')}. Harap verifikasi ulang sebelum unggah ke Coretax DJP.</p>
     <script>window.onload = () => { window.print(); }</script>
   </body>
   </html>`;

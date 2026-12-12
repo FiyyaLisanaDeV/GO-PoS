@@ -1,6 +1,6 @@
-# Arisca POS (`v2.5.0`) — Dokumentasi Penuh Perutean, Fungsi, Input, Tombol & Business Logic
+# GO PoS (`v2.5.0`) — Dokumentasi Penuh Perutean, Fungsi, Input, Tombol & Business Logic
 
-Dokumen ini adalah peta teknis menyeluruh (*single source of truth*) yang mendokumentasikan seluruh rute aplikasi, matriks izin 6 role, katalog tombol dan input pada 17 halaman fitur, pemetaan handler fungsi ke API/IPC backend (`posApi`, `enterpriseApi`, `taxApi`, Tauri/SQLite), serta spesifikasi matematis seluruh business logic di **Arisca POS**.
+Dokumen ini adalah peta teknis menyeluruh (*single source of truth*) yang mendokumentasikan seluruh rute aplikasi, matriks izin 6 role, katalog tombol dan input pada 17 halaman fitur, pemetaan handler fungsi ke API/IPC backend (`posApi`, `enterpriseApi`, `taxApi`, Tauri/SQLite), serta spesifikasi matematis seluruh business logic di **GO PoS**.
 
 ---
 

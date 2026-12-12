@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128.png" alt="Arisca POS Logo" width="96" height="96" />
+<img src="src-tauri/icons/128x128.png" alt="GO PoS Logo" width="96" height="96" />
 
-# Arisca POS — Kasmini Stok
+# GO PoS
 
 **Aplikasi Kasir, Manajemen Stok, Pembukuan, Anti-Fraud & Asisten Pajak UMKM Lintas Platform**  
 *Offline-First • Android (APK) • Windows Desktop (Master Installer) • Web PWA*
 
 <p>
-  <a href="https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/latest">
+  <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest">
     <img alt="Release v2.5.0" src="https://img.shields.io/badge/Release-v2.5.0-134E3E?style=for-the-badge&logo=github" />
   </a>
-  <a href="https://github.com/FiyyaLisanaDeV/AriscaPOS/actions/workflows/build-release.yml">
-    <img alt="CI Build" src="https://img.shields.io/github/actions/workflow/status/FiyyaLisanaDeV/AriscaPOS/build-release.yml?branch=main&style=for-the-badge&label=Build%20%26%20Tests&color=1F7A5A" />
+  <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/actions/workflows/build-release.yml">
+    <img alt="CI Build" src="https://img.shields.io/github/actions/workflow/status/FiyyaLisanaDeV/GO-PoS/build-release.yml?branch=main&style=for-the-badge&label=Build%20%26%20Tests&color=1F7A5A" />
   </a>
   <img alt="Rust Workspace" src="https://img.shields.io/badge/Rust-11%20Crates-DEA584?style=for-the-badge&logo=rust&logoColor=white" />
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white" />
@@ -24,11 +24,11 @@
 <br />
 
 <p>
-  <a href="https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/download/v2.5.0/Arisca-POS-v2.5.0-Master-Setup.exe">
+  <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest">
     <img alt="Download Windows Master Installer" src="https://img.shields.io/badge/Download%20Windows-Master%20Setup%20(.exe)-0078D6?style=for-the-badge&logo=windows11&logoColor=white" height="36" />
   </a>
   &nbsp;
-  <a href="https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/download/v2.5.0/Arisca-POS-v2.5.0-arm64.apk">
+  <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest">
     <img alt="Download Android APK" src="https://img.shields.io/badge/Download%20Android-Signed%20APK%20(arm64)-3DDC84?style=for-the-badge&logo=android&logoColor=black" height="36" />
   </a>
 </p>
@@ -39,22 +39,22 @@
 
 ## Unduh Aplikasi (`v2.5.0`)
 
-Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara permanen di halaman [**GitHub Releases**](https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/tag/v2.5.0):
+Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara permanen di halaman [**GitHub Releases**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest):
 
 | Platform | Paket Unduhan | Ukuran | Keterangan |
 | :--- | :--- | :---: | :--- |
-| **Windows 10/11 (64-bit)** | [**`Arisca-POS-v2.5.0-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/download/v2.5.0/Arisca-POS-v2.5.0-Master-Setup.exe) *(Direkomendasikan)* | ~33 MB | **All-in-One Master Installer**: memasang aplikasi POS, otomatis cek & pasang **VC++ x64** & **WebView2 Runtime**, serta opsi **Server Sync LAN (`pos-sync-server.exe`)**, buka Firewall port `8080`, & Auto-Start |
-| **Windows 10/11 (MSI)** | [**`Arisca-POS-v2.5.0-x64.msi`**](https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/download/v2.5.0/Arisca-POS-v2.5.0-x64.msi) | ~10 MB | Paket installer MSI standar (hanya aplikasi desktop, tanpa bundling LAN Sync Server) |
-| **Android 7.0+ (ARM64)** | [**`Arisca-POS-v2.5.0-arm64.apk`**](https://github.com/FiyyaLisanaDeV/AriscaPOS/releases/download/v2.5.0/Arisca-POS-v2.5.0-arm64.apk) | ~40 MB | **Signed Release APK** — siap pasang di HP/tablet kasir, mendukung cetak thermal Bluetooth, Android PrintManager, dan kirim struk gambar PNG langsung ke WhatsApp |
+| **Windows 10/11 (64-bit)** | [**`GO-PoS-v2.5.0-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **All-in-One Master Installer**: memasang aplikasi **GO PoS**, otomatis cek & pasang **VC++ x64** & **WebView2 Runtime**, serta opsi **Server Sync LAN (`pos-sync-server.exe`)**, buka Firewall port `8080`, & Auto-Start |
+| **Windows 10/11 (MSI)** | [**`GO-PoS-v2.5.0-x64.msi`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~10 MB | Paket installer MSI standar (hanya aplikasi desktop, tanpa bundling LAN Sync Server) |
+| **Android 7.0+ (ARM64)** | [**`GO-PoS-v2.5.0-arm64.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~40 MB | **Signed Release APK** — siap pasang di HP/tablet kasir, mendukung cetak thermal Bluetooth, Android PrintManager, dan kirim struk gambar PNG langsung ke WhatsApp |
 
 > [!TIP]
 > **Windows SmartScreen**: Jika muncul peringatan *"Windows protected your PC"* saat membuka installer pertama kali (karena aplikasi internal belum memakai sertifikat EV berbayar), klik **More info → Run anyway**.
 
 ---
 
-## Tentang Arisca POS
+## Tentang GO PoS
 
-**Arisca POS** adalah sistem *Point of Sale* (POS) *offline-first* yang dirancang khusus untuk operasional harian toko ritel & grosir (**Toko Plastik Arisca**). Antarmuka kasirnya ringkas, responsif, dan mengikuti standar **Material Design 3**, sementara mesin intinya dibangun di atas **Rust**, **SQLite WAL**, dan **Tauri v2** dengan keamanan tingkat lanjut, *audit hash-chain* anti-manipulasi, serta kepatuhan pajak UMKM Indonesia.
+**GO PoS** adalah sistem *Point of Sale* (POS) *offline-first* yang dirancang khusus untuk operasional harian toko ritel & grosir. Antarmuka kasirnya ringkas, responsif, dan mengikuti standar **Material Design 3**, sementara mesin intinya dibangun di atas **Rust**, **SQLite WAL**, dan **Tauri v2** dengan keamanan tingkat lanjut, *audit hash-chain* anti-manipulasi, serta kepatuhan pajak UMKM Indonesia.
 
 ---
 

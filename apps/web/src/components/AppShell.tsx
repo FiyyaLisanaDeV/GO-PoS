@@ -415,7 +415,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         </button>
         {!collapsed && (
           <p className="text-center text-[11px] text-white/60">
-            Arisca POS • v2.5.0 ({posApi.mode === 'tauri-native' ? 'Aplikasi Desktop/HP' : 'Mode Offline'})
+            GO PoS • v2.5.0 ({posApi.mode === 'tauri-native' ? 'Aplikasi Desktop/HP' : 'Mode Offline'})
           </p>
         )}
       </div>

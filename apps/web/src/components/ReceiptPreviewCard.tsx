@@ -169,7 +169,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
           {store?.receipt_footer?.trim() || 'Terima kasih telah berbelanja di Toko Plastik Arisca'}
         </p>
         <p className="mt-0.5 text-[10px] text-gray-500">
-          Mohon periksa kembali barang belanjaan Anda • Arisca POS
+          Mohon periksa kembali barang belanjaan Anda • GO PoS
         </p>
       </div>
     </div>

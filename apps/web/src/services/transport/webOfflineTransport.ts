@@ -1571,7 +1571,7 @@ class WebOfflineDatabase {
       backupDatabase: async () => {
         const u = this.requireUser();
         if (!canUser(u.role, u.permissions, 'backup_restore')) throw new Error('Akses ditolak');
-        const filename = `Arisca-POS-Backup-${localDateIso()}.json`;
+        const filename = `GO-PoS-Backup-${localDateIso()}.json`;
         const sanitizedUsers = this.data.users.map(({ password: _p, pin: _pin, ...rest }) => rest);
         const bundle = {
           version: '2.5.0',

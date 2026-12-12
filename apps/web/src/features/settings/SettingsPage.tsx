@@ -494,10 +494,10 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               type="button"
               onClick={async () => {
                 await printThermalText(
-                  `${storeName}\nTEST PRINT Arisca POS v2.5.0\nLebar Kertas: ${paperWidth}mm\nTanggal: ${new Date().toLocaleString('id-ID')}\nPrinter siap digunakan!`,
+                  `${storeName}\nTEST PRINT GO PoS v2.5.0\nLebar Kertas: ${paperWidth}mm\nTanggal: ${new Date().toLocaleString('id-ID')}\nPrinter siap digunakan!`,
                   printerName,
                   paperWidth,
-                  'Test Print Arisca POS',
+                  'Test Print GO PoS',
                 );
                 showToast('Test print dikirim ke printer');
               }}
@@ -1007,7 +1007,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       ? [{ group: 'KARYAWAN & AKSES', label: 'Kelola Akun Karyawan & PIN Toko', icon: Shield, bg: 'bg-[#134E3E]', onClick: () => setSection('staff') }]
       : []),
     { group: 'KEAMANAN AKUN', label: 'Ganti Password Akun Saya', icon: KeyRound, bg: 'bg-slate-700', onClick: () => setSection('password') },
-    { group: 'TENTANG APLIKASI', label: 'Informasi Aplikasi Arisca POS v2.5.0', icon: Info, bg: 'bg-emerald-500', onClick: () => showToast('Arisca POS v2.5.0 — Aplikasi Kasir, Stok, Pembukuan & Pajak Toko', 'info') },
+    { group: 'TENTANG APLIKASI', label: 'Informasi Aplikasi GO PoS v2.5.0', icon: Info, bg: 'bg-emerald-500', onClick: () => showToast('GO PoS v2.5.0 — Aplikasi Kasir, Stok, Pembukuan & Pajak Toko', 'info') },
   ].filter((g) => !search.trim() || g.label.toLowerCase().includes(search.toLowerCase()));
 
   return (

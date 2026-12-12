@@ -1,7 +1,7 @@
 ﻿# ============================================================================
-# Arisca POS — Build Windows Master Installer (PowerShell)
+# GO PoS — Build Windows Master Installer (PowerShell)
 # Jalankan di Windows 10/11 dengan Rust, Node.js/pnpm, dan Inno Setup 6.
-# Output: dist-windows\Arisca-POS-v<version>-Master-Setup.exe
+# Output: dist-windows\GO-PoS-v<version>-Master-Setup.exe
 # ============================================================================
 $ErrorActionPreference = "Stop"
 
@@ -10,7 +10,7 @@ Set-Location $RootDir
 
 $TauriConf = Get-Content "src-tauri\tauri.conf.json" -Raw | ConvertFrom-Json
 $AppVersion = $TauriConf.version
-Write-Host "==> Building Arisca POS v$AppVersion Windows Master Installer..." -ForegroundColor Cyan
+Write-Host "==> Building GO PoS v$AppVersion Windows Master Installer..." -ForegroundColor Cyan
 
 # 1. Build Web + Tauri Desktop App (.exe + .msi)
 pnpm install
@@ -45,5 +45,5 @@ if (-not $IsccPath -or -not (Test-Path $IsccPath)) {
   throw "Inno Setup 6 (ISCC.exe) tidak ditemukan. Install via: winget install JRSoftware.InnoSetup"
 }
 
-& $IsccPath "/DAppVersion=$AppVersion" (Join-Path $PSScriptRoot "AriscaPOS-Master.iss")
-Write-Host "==> Master Installer ready: dist-windows\Arisca-POS-v$AppVersion-Master-Setup.exe" -ForegroundColor Green
+& $IsccPath "/DAppVersion=$AppVersion" (Join-Path $PSScriptRoot "GOPoS-Master.iss")
+Write-Host "==> Master Installer ready: dist-windows\GO-PoS-v$AppVersion-Master-Setup.exe" -ForegroundColor Green

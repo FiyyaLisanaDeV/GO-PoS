@@ -251,7 +251,7 @@ export function OnboardingModal() {
             <div className="flex items-start gap-2.5 rounded-2xl bg-[#E6F4EF] p-3 text-xs text-[#134E3E]">
               <Store className="mt-0.5 h-5 w-5 shrink-0" />
               <div>
-                <p className="font-extrabold">Selamat datang di Arisca POS!</p>
+                <p className="font-extrabold">Selamat datang di GO PoS!</p>
                 <p className="mt-0.5">
                   Pastikan nama, alamat, dan nomor telepon toko sudah sesuai agar langsung tercetak rapi pada struk belanja pembeli.
                 </p>

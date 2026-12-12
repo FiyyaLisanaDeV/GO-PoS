@@ -128,7 +128,7 @@ export const tauriTransport: PosTransport = {
     }
     const { save } = await import('@tauri-apps/plugin-dialog');
     const destPath = await save({
-      defaultPath: `Arisca-POS-Backup-${new Date().toISOString().slice(0, 10)}.db`,
+      defaultPath: `GO-PoS-Backup-${new Date().toISOString().slice(0, 10)}.db`,
       filters: [{ name: 'SQLite Database', extensions: ['db'] }],
     });
     if (!destPath) throw new Error('Backup dibatalkan');

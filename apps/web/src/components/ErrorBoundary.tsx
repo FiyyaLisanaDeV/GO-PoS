@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[Arisca POS ErrorBoundary]', error, info.componentStack);
+    console.error('[GO PoS ErrorBoundary]', error, info.componentStack);
     logCenter.recordReactCrash(error, info.componentStack);
   }
 
@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
               onClick={() => window.location.reload()}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F]"
             >
-              <RotateCcw className="h-4 w-4" /> Muat Ulang Arisca POS
+              <RotateCcw className="h-4 w-4" /> Muat Ulang GO PoS
             </button>
           </div>
         </div>
