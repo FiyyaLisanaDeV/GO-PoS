@@ -729,6 +729,7 @@ export function TaxAssistantPage() {
                     <th className="px-3.5 py-3 text-right">PPN Masukan</th>
                     <th className="px-3.5 py-3 text-right">Kurang/(Lebih) Bayar</th>
                     <th className="px-3.5 py-3">JT SPT Masa</th>
+                    <th className="px-3.5 py-3 text-right">Setoran / NTPN</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -741,6 +742,28 @@ export function TaxAssistantPage() {
                       <td className="px-3.5 py-2.5 text-right text-[#1F7A5A]">{formatRp(r.vat_input)}</td>
                       <td className="px-3.5 py-2.5 text-right font-extrabold text-amber-700">{formatRp(r.vat_net_payable)}</td>
                       <td className="px-3.5 py-2.5 text-gray-500">{r.due_date_ppn}</td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        {profile.tax_scheme === 'PKP_UMUM' ? (
+                          <div className="flex items-center justify-end gap-2">
+                            {r.payment?.status === 'PAID' && (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                                Lunas {r.payment.ntpn ? `(${r.payment.ntpn})` : ''}
+                              </span>
+                            )}
+                            {!isReadOnly && (
+                              <button
+                                type="button"
+                                onClick={() => openNtpnModal(r)}
+                                className="rounded-full bg-[#E6F4EF] px-3 py-1 text-[11px] font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                              >
+                                {r.payment?.ntpn ? 'Edit NTPN' : 'Catat NTPN PPN'}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-gray-400">Non-PKP</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

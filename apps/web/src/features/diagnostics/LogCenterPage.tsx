@@ -30,10 +30,13 @@ type QuickFilter = 'ALL' | 'MISMATCH' | 'ERROR' | 'SLOW';
 
 const LAYER_OPTIONS: Array<{ value: '' | DiagnosticLayer; label: string }> = [
   { value: '', label: 'Semua Layer' },
-  { value: 'TRANSPORT', label: 'TRANSPORT' },
+  { value: 'IPC_CORE', label: 'IPC_CORE' },
   { value: 'IPC_ENTERPRISE', label: 'IPC_ENTERPRISE' },
   { value: 'IPC_TAX', label: 'IPC_TAX' },
+  { value: 'WEB_OFFLINE', label: 'WEB_OFFLINE' },
   { value: 'HARDWARE', label: 'HARDWARE' },
+  { value: 'ANDROID_BRIDGE', label: 'ANDROID_BRIDGE' },
+  { value: 'SYNC_WORKER', label: 'SYNC_WORKER' },
   { value: 'UI_RUNTIME', label: 'UI_RUNTIME' },
   { value: 'HEALTH_CHECK', label: 'HEALTH_CHECK' },
 ];
@@ -75,14 +78,14 @@ export function LogCenterPage() {
 
   const [logs, setLogs] = useState<DiagnosticLogRecord[]>([]);
   const [summary, setSummary] = useState<DiagnosticSummary>({
-    total_count: 0,
-    mismatch_count: 0,
+    total_logs: 0,
     error_count: 0,
-    warn_count: 0,
-    slow_count: 0,
+    mismatch_count: 0,
+    fallback_count: 0,
+    slow_op_count: 0,
     avg_duration_ms: 0,
-    outbox_pending: 0,
     dead_letter_count: 0,
+    pending_outbox_count: 0,
   });
   const [healthReport, setHealthReport] = useState<BackendHealthReport | null>(null);
   const [runningHealth, setRunningHealth] = useState(false);
@@ -99,9 +102,9 @@ export function LogCenterPage() {
 
   const query = useMemo<DiagnosticLogQuery>(() => {
     const q: DiagnosticLogQuery = { limit: 250 };
-    if (quickFilter === 'MISMATCH') q.level = 'MISMATCH';
+    if (quickFilter === 'MISMATCH') q.only_anomalies = true;
     else if (quickFilter === 'ERROR') q.level = 'ERROR';
-    else if (quickFilter === 'SLOW') q.min_duration_ms = 500;
+    else if (quickFilter === 'SLOW') q.only_slow = true;
     if (layerFilter) q.layer = layerFilter;
     if (roleFilter) q.user_role = roleFilter;
     if (search.trim()) q.search = search.trim();
@@ -112,6 +115,7 @@ export function LogCenterPage() {
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
+        await logCenter.flushNow();
         const [rows, sum] = await Promise.all([
           posApi.listDiagnosticLogs(query),
           posApi.getDiagnosticSummary(),
@@ -148,8 +152,8 @@ export function LogCenterPage() {
       setHealthReport(report);
       await loadDiagnostics(true);
       showToast(
-        `Self-Test Backend selesai (${report.overall_status})`,
-        report.overall_status === 'FAIL' ? 'error' : 'info',
+        `Self-Test Backend selesai (${report.passed_count}/${report.items.length} lulus)`,
+        report.all_passed ? 'info' : 'error',
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal menjalankan self-test', 'error');
@@ -266,9 +270,9 @@ export function LogCenterPage() {
             <span>Total Aktivitas</span>
             <Activity className="h-4 w-4 text-[#134E3E]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-gray-900">{summary.total_count}</p>
+          <p className="mt-2 text-2xl font-extrabold text-gray-900">{summary.total_logs}</p>
           <p className="mt-0.5 text-[11px] text-gray-500">
-            Rata-rata {summary.avg_duration_ms} ms • {summary.slow_count} lambat
+            Rata-rata {summary.avg_duration_ms} ms • {summary.slow_op_count} lambat
           </p>
         </div>
 
@@ -277,10 +281,12 @@ export function LogCenterPage() {
             <span>Visual OK / Backend Cacat</span>
             <AlertTriangle className="h-4 w-4 text-rose-600" />
           </div>
-          <p className={`mt-2 text-2xl font-extrabold ${summary.mismatch_count > 0 ? 'text-rose-600' : 'text-gray-900'}`}>
-            {summary.mismatch_count}
+          <p className={`mt-2 text-2xl font-extrabold ${summary.mismatch_count + summary.fallback_count > 0 ? 'text-rose-600' : 'text-gray-900'}`}>
+            {summary.mismatch_count + summary.fallback_count}
           </p>
-          <p className="mt-0.5 text-[11px] text-gray-500">Korelasi toast &amp; post-mutasi</p>
+          <p className="mt-0.5 text-[11px] text-gray-500">
+            {summary.mismatch_count} mismatch • {summary.fallback_count} fallback
+          </p>
         </div>
 
         <div className="rounded-2xl bg-white p-4 shadow-xs">
@@ -291,7 +297,7 @@ export function LogCenterPage() {
           <p className={`mt-2 text-2xl font-extrabold ${summary.error_count > 0 ? 'text-red-600' : 'text-gray-900'}`}>
             {summary.error_count}
           </p>
-          <p className="mt-0.5 text-[11px] text-gray-500">{summary.warn_count} peringatan / fallback</p>
+          <p className="mt-0.5 text-[11px] text-gray-500">Error IPC, SQLite &amp; runtime</p>
         </div>
 
         <div className="rounded-2xl bg-white p-4 shadow-xs">
@@ -300,7 +306,7 @@ export function LogCenterPage() {
             <ServerCrash className="h-4 w-4 text-amber-600" />
           </div>
           <p className="mt-2 text-2xl font-extrabold text-gray-900">
-            {summary.outbox_pending} / {summary.dead_letter_count}
+            {summary.pending_outbox_count} / {summary.dead_letter_count}
           </p>
           <p className="mt-0.5 text-[11px] text-gray-500">Antrean sinkronisasi &amp; dead-letter</p>
         </div>
@@ -331,41 +337,35 @@ export function LogCenterPage() {
             <div className="flex items-center justify-between rounded-2xl bg-[#F4F6F8] px-4 py-2.5 text-xs">
               <span className="font-bold text-gray-700">
                 Status Keseluruhan:{' '}
-                <span
-                  className={
-                    healthReport.overall_status === 'PASS'
-                      ? 'text-emerald-700'
-                      : healthReport.overall_status === 'WARN'
-                        ? 'text-amber-700'
-                        : 'text-red-700'
-                  }
-                >
-                  {healthReport.overall_status}
+                <span className={healthReport.all_passed ? 'text-emerald-700' : 'text-red-700'}>
+                  {healthReport.all_passed
+                    ? `SEHAT (${healthReport.passed_count}/${healthReport.items.length})`
+                    : `PERLU PERHATIAN (${healthReport.failed_count} gagal)`}
                 </span>
               </span>
               <span className="text-gray-500">Dicek pada {formatTimeId(healthReport.checked_at)}</span>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-4">
-              {healthReport.checks.map((chk) => (
-                <div key={chk.name} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3">
+              {healthReport.items.map((chk) => (
+                <div key={chk.code} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-bold text-gray-900">{chk.name}</span>
+                    <span className="truncate text-xs font-bold text-gray-900">{chk.title}</span>
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                        chk.status === 'PASS'
+                        chk.passed
                           ? 'bg-emerald-100 text-emerald-800'
-                          : chk.status === 'WARN'
+                          : chk.severity === 'WARN'
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-red-100 text-red-700'
                       }`}
                     >
-                      {chk.status === 'PASS' && <CheckCircle2 className="h-3 w-3" />}
-                      {chk.status}
+                      {chk.passed && <CheckCircle2 className="h-3 w-3" />}
+                      {chk.severity}
                     </span>
                   </div>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-gray-600">{chk.detail}</p>
-                  <p className="mt-1 font-mono text-[10px] text-gray-400">{chk.duration_ms} ms</p>
+                  <p className="mt-1 font-mono text-[10px] text-gray-400">{chk.code}</p>
                 </div>
               ))}
             </div>
@@ -467,17 +467,12 @@ export function LogCenterPage() {
                       {row.layer}
                     </span>
                     <span className="truncate font-mono text-xs font-bold text-gray-900">
-                      {row.action}
+                      {row.action_name}
                     </span>
                     <span className="font-mono text-[10px] text-gray-400">{row.status_code}</span>
                   </div>
-                  {row.error_message && (
-                    <p className="truncate text-xs font-medium text-red-700">{row.error_message}</p>
-                  )}
-                  {!row.error_message && row.visual_expected && (
-                    <p className="truncate text-xs text-rose-700">
-                      Expected: {row.visual_expected} | Actual: {row.backend_actual}
-                    </p>
+                  {row.anomaly_detail && (
+                    <p className="truncate text-xs font-medium text-rose-700">{row.anomaly_detail}</p>
                   )}
                 </div>
 
@@ -509,7 +504,7 @@ export function LogCenterPage() {
       <ModalDialog
         open={Boolean(selectedLog)}
         onClose={() => setSelectedLog(null)}
-        title={selectedLog ? `Detail Trace: ${selectedLog.action}` : 'Detail Trace'}
+        title={selectedLog ? `Detail Trace: ${selectedLog.action_name}` : 'Detail Trace'}
         size="xl"
       >
         {selectedLog && (
@@ -535,24 +530,10 @@ export function LogCenterPage() {
               </button>
             </div>
 
-            {(selectedLog.error_message || selectedLog.visual_expected || selectedLog.backend_actual) && (
+            {selectedLog.anomaly_detail && (
               <div className="space-y-1.5 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-rose-900">
                 <p className="font-extrabold">Diagnosis Anomali</p>
-                {selectedLog.error_message && (
-                  <p>
-                    <span className="font-bold">Error:</span> {selectedLog.error_message}
-                  </p>
-                )}
-                {selectedLog.visual_expected && (
-                  <p>
-                    <span className="font-bold">Visual Expected:</span> {selectedLog.visual_expected}
-                  </p>
-                )}
-                {selectedLog.backend_actual && (
-                  <p>
-                    <span className="font-bold">Backend Actual:</span> {selectedLog.backend_actual}
-                  </p>
-                )}
+                <p className="leading-relaxed">{selectedLog.anomaly_detail}</p>
               </div>
             )}
 

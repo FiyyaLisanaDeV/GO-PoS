@@ -103,6 +103,7 @@ impl Database {
         )
         .map_err(map_db_err)?;
         tx.commit().map_err(map_db_err)?;
+        drop(conn);
         self.get_store(&ctx.store_id)
     }
 

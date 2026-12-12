@@ -1,5 +1,6 @@
 import { Calendar, Edit3, Eye, FileText, Info, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { CurrencyInput } from '../../components/CurrencyInput';
 import { PageHeader } from '../../components/PageHeader';
 import { posApi } from '../../services/transport';
@@ -28,6 +29,7 @@ export function ExpensesPage() {
 
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [formMode, setFormMode] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
 
   const [editId, setEditId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -252,22 +254,33 @@ export function ExpensesPage() {
             </p>
             <p className="text-xl font-black tabular-nums text-[#E5484D]">{formatRp(totalFiltered)}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <input
-              type="date"
-              aria-label="Filter tanggal mulai"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="rounded-xl border border-gray-200 bg-[#F4F6F8] px-2.5 py-1.5 text-xs font-bold"
-            />
-            <span className="text-xs text-gray-400">s/d</span>
-            <input
-              type="date"
-              aria-label="Filter tanggal akhir"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="rounded-xl border border-gray-200 bg-[#F4F6F8] px-2.5 py-1.5 text-xs font-bold"
-            />
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label htmlFor="exp-date-from" className="mb-0.5 block text-[10px] font-bold text-gray-500">
+                Dari
+              </label>
+              <input
+                id="exp-date-from"
+                type="date"
+                aria-label="Filter tanggal mulai"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="rounded-xl border border-gray-200 bg-[#F4F6F8] px-2.5 py-1.5 text-xs font-bold"
+              />
+            </div>
+            <div>
+              <label htmlFor="exp-date-to" className="mb-0.5 block text-[10px] font-bold text-gray-500">
+                Sampai
+              </label>
+              <input
+                id="exp-date-to"
+                type="date"
+                aria-label="Filter tanggal akhir"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="rounded-xl border border-gray-200 bg-[#F4F6F8] px-2.5 py-1.5 text-xs font-bold"
+              />
+            </div>
             {(dateFrom || dateTo) && (
               <button
                 type="button"
@@ -275,7 +288,7 @@ export function ExpensesPage() {
                   setDateFrom('');
                   setDateTo('');
                 }}
-                className="text-xs font-bold text-[#134E3E] underline"
+                className="pb-1.5 text-xs font-bold text-[#134E3E] underline"
               >
                 Reset
               </button>
@@ -353,12 +366,7 @@ export function ExpensesPage() {
                 <button
                   type="button"
                   aria-label={`Hapus pengeluaran ${exp.name}`}
-                  onClick={async () => {
-                    if (!window.confirm(`Hapus pengeluaran "${exp.name}"?`)) return;
-                    await posApi.deleteExpense(exp.id);
-                    showToast('Pengeluaran dihapus');
-                    void load();
-                  }}
+                  onClick={() => setDeleteTarget(exp)}
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#E5484D] hover:bg-red-50"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -382,6 +390,21 @@ export function ExpensesPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Hapus Pengeluaran"
+        message={deleteTarget ? `Hapus catatan pengeluaran "${deleteTarget.name}" (${formatRp(deleteTarget.amount)})?` : ''}
+        confirmLabel="Ya, Hapus"
+        destructive
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await posApi.deleteExpense(deleteTarget.id);
+          setDeleteTarget(null);
+          showToast('Pengeluaran dihapus');
+          void load();
+        }}
+      />
     </div>
   );
 }

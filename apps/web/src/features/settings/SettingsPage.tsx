@@ -75,6 +75,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     setPrinterConfig,
     setOnboardingOpen,
     runSync,
+    resetSession,
     showToast,
   } = usePosStore();
   const navigate = useNavigate();
@@ -621,15 +622,19 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                           bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
                         }
                         await posApi.restoreDatabase(`BASE64_DB:${btoa(bin)}`);
+                        clearAndRehydrateCaches();
+                        resetSession();
+                        showToast(`Database berhasil dipulihkan dari ${file.name}. Silakan login ulang.`);
+                        navigate('/login', { replace: true });
                       } else {
                         const text = await file.text();
                         await posApi.restoreDatabase(text);
+                        clearAndRehydrateCaches();
+                        await refreshDashboard();
+                        await enterpriseApi.hydrateFromSqlite();
+                        await taxApi.hydrateFromSqlite();
+                        showToast(`Database berhasil dipulihkan dari ${file.name}.`);
                       }
-                      await refreshDashboard();
-                      clearAndRehydrateCaches();
-                      await enterpriseApi.hydrateFromSqlite();
-                      await taxApi.hydrateFromSqlite();
-                      showToast(`Database berhasil dipulihkan dari ${file.name}. Silakan login ulang.`);
                     } catch (err) {
                       showToast(err instanceof Error ? err.message : 'File backup tidak valid', 'error');
                     } finally {

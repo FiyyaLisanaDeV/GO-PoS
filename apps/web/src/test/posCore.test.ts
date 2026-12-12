@@ -449,8 +449,9 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
     expect(devUsers.some((u) => u.role === 'DEV')).toBe(true);
 
     const report = await webOfflineTransport.runBackendHealthCheck();
-    expect(report.checks.length).toBe(8);
-    expect(['PASS', 'WARN', 'FAIL']).toContain(report.overall_status);
+    expect(report.items.length).toBe(8);
+    expect(typeof report.all_passed).toBe('boolean');
+    expect(report.passed_count + report.failed_count).toBe(8);
   });
 
   it('redacts sensitive payload keys and truncates large base64 payloads', () => {
@@ -502,7 +503,46 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
     const mismatches = logCenter.getRecords({ level: 'MISMATCH' });
     expect(mismatches.length).toBe(1);
     expect(mismatches[0].status_code).toBe('VISUAL_BACKEND_MISMATCH');
-    expect(mismatches[0].visual_expected).toContain('Produk berhasil disimpan');
-    expect(mismatches[0].backend_actual).toContain('BACKEND_ERROR');
+    expect(mismatches[0].action_name).toBe('toast_correlation:upsertProduct');
+    expect(mismatches[0].anomaly_detail).toContain('Produk berhasil disimpan');
+    expect(mismatches[0].anomaly_detail).toContain('BACKEND_ERROR');
+  });
+
+  it('enforces webOfflineTransport parity: blocks negative stock when disallowed and requires CANCELLED before deleteTransaction', async () => {
+    await webOfflineTransport.loginPassword('owner', 'owner123');
+    const dash = await webOfflineTransport.getDashboardSummary();
+    await webOfflineTransport.updateStore({ ...dash.store, allow_neg_stock: false });
+    const created = await webOfflineTransport.upsertProduct({
+      name: 'Plastik Parity Uji',
+      unit: 'bks',
+      has_variants: false,
+      track_stock: true,
+      stock_qty: 2,
+      cost_price: 5000,
+      sell_price: 8000,
+    });
+    const methods = await webOfflineTransport.listPaymentMethods();
+    const cashId = methods[0].id;
+
+    // Buying 5 when only 2 in stock must fail when allow_neg_stock is false
+    await expect(
+      webOfflineTransport.createTransaction({
+        payment_method_id: cashId,
+        paid_amount: 40000,
+        items: [{ product_id: created.id, qty: 5 }],
+      }),
+    ).rejects.toThrow(/Stok.*tidak mencukupi/i);
+
+    // Valid sale of 1 succeeds, then deleting without CANCELLED must fail
+    const tx = await webOfflineTransport.createTransaction({
+      payment_method_id: cashId,
+      paid_amount: 8000,
+      items: [{ product_id: created.id, qty: 1 }],
+    });
+    await expect(webOfflineTransport.deleteTransaction(tx.id)).rejects.toThrow(/Batalkan transaksi terlebih dahulu/i);
+
+    // Cancelling first allows delete
+    await webOfflineTransport.cancelTransaction(tx.id, 'Uji batal');
+    await expect(webOfflineTransport.deleteTransaction(tx.id)).resolves.toBeUndefined();
   });
 });

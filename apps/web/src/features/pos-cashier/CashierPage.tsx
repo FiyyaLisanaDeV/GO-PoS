@@ -359,6 +359,7 @@ export function CashierPage() {
         orderDiscount,
         totalLineDiscount,
         grandTotal,
+        selectedCustomerId,
       });
       if (check.held) {
         setHeldApproval({
@@ -701,15 +702,25 @@ export function CashierPage() {
             <button
               type="button"
               onClick={() => {
+                if (user?.role === 'KASIR' && !activeShift) {
+                  setOpenShiftModal(true);
+                  showToast('Silakan Buka Kasir (isi uang modal laci) terlebih dahulu', 'info');
+                  return;
+                }
                 let restoredTotal = grandTotal;
                 try {
                   const parsed = JSON.parse(approvedRemoteDiscount.requested_payload) as {
                     items?: CartEntry[];
                     orderDiscount?: number;
                     grandTotal?: number;
+                    selectedCustomerId?: string | null;
                   };
                   if (parsed.items && parsed.items.length > 0) {
-                    restoreCartState(parsed.items, selectedCustomerId, parsed.orderDiscount ?? 0);
+                    restoreCartState(
+                      parsed.items,
+                      parsed.selectedCustomerId !== undefined ? parsed.selectedCustomerId : selectedCustomerId,
+                      parsed.orderDiscount ?? 0,
+                    );
                     if (typeof parsed.grandTotal === 'number' && parsed.grandTotal >= 0) {
                       restoredTotal = parsed.grandTotal;
                     }
@@ -720,6 +731,8 @@ export function CashierPage() {
                 setActiveDiscountApprovalId(approvedRemoteDiscount.id);
                 setApprovedRemoteDiscount(null);
                 setPaymentMethodId(resolveDefaultCashMethodId(paymentMethods));
+                setSplitEnabled(false);
+                setSplitAmount(0);
                 setPaidAmount(restoredTotal);
                 setCheckoutOpen(true);
               }}
@@ -1602,26 +1615,38 @@ export function CashierPage() {
               </label>
               {splitEnabled && (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <select
-                    aria-label="Cara bayar kedua"
-                    value={splitMethodId}
-                    onChange={(e) => setSplitMethodId(e.target.value)}
-                    className="kasmini-input text-sm font-bold"
-                  >
-                    {paymentMethods
-                      .filter((pm) => pm.id !== paymentMethodId)
-                      .map((pm) => (
-                        <option key={pm.id} value={pm.id}>
-                          {pm.name}
-                        </option>
-                      ))}
-                  </select>
-                  <CurrencyInput
-                    aria-label="Nominal pembayaran kedua"
-                    value={splitAmount}
-                    onValueChange={setSplitAmount}
-                    className="kasmini-input text-sm font-extrabold text-[#134E3E]"
-                  />
+                  <div>
+                    <label htmlFor="split-method-2" className="mb-1 block text-[11px] font-bold text-gray-600">
+                      Metode Bayar ke-2
+                    </label>
+                    <select
+                      id="split-method-2"
+                      aria-label="Cara bayar kedua"
+                      value={splitMethodId}
+                      onChange={(e) => setSplitMethodId(e.target.value)}
+                      className="kasmini-input text-sm font-bold"
+                    >
+                      {paymentMethods
+                        .filter((pm) => pm.id !== paymentMethodId)
+                        .map((pm) => (
+                          <option key={pm.id} value={pm.id}>
+                            {pm.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="split-amount-2" className="mb-1 block text-[11px] font-bold text-gray-600">
+                      Nominal Bayar ke-2
+                    </label>
+                    <CurrencyInput
+                      id="split-amount-2"
+                      aria-label="Nominal pembayaran kedua"
+                      value={splitAmount}
+                      onValueChange={setSplitAmount}
+                      className="kasmini-input text-sm font-extrabold text-[#134E3E]"
+                    />
+                  </div>
                 </div>
               )}
             </div>

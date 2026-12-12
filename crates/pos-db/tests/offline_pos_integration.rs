@@ -431,3 +431,99 @@ fn dev_account_and_log_center_diagnostics_isolation_and_health_check() {
     assert!(!variant_check.passed);
     assert_eq!(variant_check.severity, "CRITICAL");
 }
+
+#[test]
+fn negative_stock_guard_delete_guard_and_log_center_json_contract() {
+    let db = Database::open_in_memory().expect("open in-memory db");
+    let (_, owner_ctx) = db.login_with_password("owner", "owner123").expect("owner login");
+    let (_, dev_ctx) = db.login_with_password("dev", "dev12345").expect("dev login");
+
+    // 1. Disallow negative stock on store
+    let store = db.get_dashboard_summary(&owner_ctx).unwrap().store;
+    db.update_store(
+        &owner_ctx,
+        pos_db::operations::UpdateStoreInput {
+            name: store.name,
+            address: store.address,
+            phone: store.phone,
+            receipt_header: store.receipt_header,
+            receipt_footer: store.receipt_footer,
+            tax_rate_bps: store.tax_rate_bps,
+            allow_neg_stock: false,
+        },
+    )
+    .unwrap();
+
+    // 2. Buying 9999 of product 0008 (stock=640) must fail when allow_neg_stock = false
+    let oversell = db.create_transaction(
+        &owner_ctx,
+        CheckoutRequest {
+            customer_id: None,
+            shift_id: None,
+            items: vec![CheckoutItemRequest {
+                product_id: "01JPOSPROD0000000000000008".into(),
+                variant_id: None,
+                qty: 9999.0,
+                line_discount: None,
+            }],
+            order_discount: None,
+            payment_method_id: "01JPOSPMETHODCASH000000001".into(),
+            paid_amount: 99_990_000,
+            payment_reference: None,
+            payments: None,
+            discount_override_pin: None,
+            discount_approval_id: None,
+        },
+    );
+    assert!(oversell.is_err(), "Oversell must be blocked when allow_neg_stock = false");
+
+    // 3. Valid sale of 1 succeeds, delete before cancel fails, cancel then delete succeeds
+    let tx = db
+        .create_transaction(
+            &owner_ctx,
+            CheckoutRequest {
+                customer_id: None,
+                shift_id: None,
+                items: vec![CheckoutItemRequest {
+                    product_id: "01JPOSPROD0000000000000008".into(),
+                    variant_id: None,
+                    qty: 1.0,
+                    line_discount: None,
+                }],
+                order_discount: None,
+                payment_method_id: "01JPOSPMETHODCASH000000001".into(),
+                paid_amount: 10_000,
+                payment_reference: None,
+                payments: None,
+                discount_override_pin: None,
+                discount_approval_id: None,
+            },
+        )
+        .unwrap();
+
+    assert!(
+        db.delete_transaction(&owner_ctx, &tx.id).is_err(),
+        "Deleting a COMPLETED transaction without VOID must fail"
+    );
+    db.cancel_transaction(&owner_ctx, &tx.id, "Uji batal sebelum hapus", None)
+        .unwrap();
+    db.delete_transaction(&owner_ctx, &tx.id).unwrap();
+
+    // 4. Verify Log Center Serde JSON keys match TypeScript DiagnosticSummary & BackendHealthReport
+    let summary = db.get_diagnostic_summary(&dev_ctx).unwrap();
+    let summary_json = serde_json::to_value(&summary).unwrap();
+    assert!(summary_json.get("total_logs").is_some());
+    assert!(summary_json.get("error_count").is_some());
+    assert!(summary_json.get("mismatch_count").is_some());
+    assert!(summary_json.get("fallback_count").is_some());
+    assert!(summary_json.get("slow_op_count").is_some());
+    assert!(summary_json.get("pending_outbox_count").is_some());
+
+    let health = db.run_backend_health_check(&dev_ctx).unwrap();
+    let health_json = serde_json::to_value(&health).unwrap();
+    assert!(health_json.get("checked_at").is_some());
+    assert!(health_json.get("all_passed").is_some());
+    assert!(health_json.get("passed_count").is_some());
+    assert!(health_json.get("failed_count").is_some());
+    assert_eq!(health_json.get("items").unwrap().as_array().unwrap().len(), 8);
+}

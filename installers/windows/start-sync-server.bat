@@ -23,4 +23,4 @@ echo   (Masukkan URL http://IP-PC-INI:8080 ^& Token di Pengaturan HP)
 echo ============================================================
 
 "%~dp0pos-sync-server.exe"
-pause
+if /I not "%~1"=="--service" pause

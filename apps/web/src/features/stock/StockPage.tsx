@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { CurrencyInput } from '../../components/CurrencyInput';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
@@ -85,6 +86,7 @@ export function StockPage() {
   // Modal CRUD Barang Baru / Edit Barang langsung di halaman Stok
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Product | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [itemSku, setItemSku] = useState('');
   const [itemName, setItemName] = useState('');
   const [itemCatId, setItemCatId] = useState('');
@@ -310,7 +312,11 @@ export function StockPage() {
         unit: itemUnit.trim() || 'pcs',
         has_variants: editingItem?.has_variants ?? false,
         track_stock: itemTrackStock,
-        stock_qty: itemTrackStock ? Math.max(0, Number.isFinite(Number(itemStockQty)) ? Number(itemStockQty) : 0) : 0,
+        stock_qty: itemTrackStock
+          ? editingItem?.has_variants && editingItem.variants.length > 0
+            ? editingItem.variants.reduce((s, v) => s + Number(v.stock_qty ?? 0), 0)
+            : Math.max(0, Number.isFinite(Number(itemStockQty)) ? Number(itemStockQty) : 0)
+          : 0,
         min_stock_alert: Number.isFinite(Number(itemMinAlert)) && Number(itemMinAlert) >= 0 ? Number(itemMinAlert) : 5,
         cost_price: canManagePricing ? itemCostPrice : (editingItem?.cost_price ?? 0),
         sell_price: canManagePricing ? itemSellPrice : (editingItem?.sell_price ?? 0),
@@ -353,9 +359,15 @@ export function StockPage() {
     }
   };
 
-  const handleDeleteStockItem = async (prod: Product) => {
+  const handleDeleteStockItem = (prod: Product) => {
     if (!canDeleteProducts) return;
-    if (!window.confirm(`Hapus barang "${prod.name}"?`)) return;
+    setDeleteTarget(prod);
+  };
+
+  const confirmDeleteStockItem = async () => {
+    if (!deleteTarget) return;
+    const prod = deleteTarget;
+    setDeleteTarget(null);
     try {
       await posApi.deleteProduct(prod.id);
       if (selectedProduct?.id === prod.id) setSelectedProduct(null);
@@ -368,12 +380,41 @@ export function StockPage() {
 
   const handleEnableStockTracking = async (prod: Product) => {
     if (!user) return;
-    await posApi.adjustStock({
-      product_id: prod.id,
-      movement_type: 'REVISION',
-      quantity: Math.max(0, prod.stock_qty),
-      note: '[SUPPLIER_IN] Mulai mengaktifkan hitung stok barang',
-    });
+    if (prod.has_variants && prod.variants.length > 0) {
+      const totalVariantStock = prod.variants.reduce((s, v) => s + Math.max(0, Number(v.stock_qty ?? 0)), 0);
+      await posApi.upsertProduct({
+        id: prod.id,
+        category_id: prod.category_id,
+        sku_code: prod.sku_code,
+        name: prod.name,
+        barcode: prod.barcode,
+        photo_path: prod.photo_path,
+        unit: prod.unit,
+        has_variants: true,
+        track_stock: true,
+        stock_qty: totalVariantStock,
+        min_stock_alert: prod.min_stock_alert,
+        cost_price: prod.cost_price ?? 0,
+        sell_price: prod.sell_price,
+        is_favorite: prod.is_favorite,
+        variants: prod.variants.map((v) => ({
+          id: v.id,
+          variant_name: v.variant_name,
+          barcode: v.barcode,
+          unit: v.unit,
+          stock_qty: Math.max(0, Number(v.stock_qty ?? 0)),
+          cost_price: v.cost_price ?? 0,
+          sell_price: v.sell_price,
+        })),
+      });
+    } else {
+      await posApi.adjustStock({
+        product_id: prod.id,
+        movement_type: 'REVISION',
+        quantity: Math.max(0, prod.stock_qty),
+        note: '[SUPPLIER_IN] Mulai mengaktifkan hitung stok barang',
+      });
+    }
     showToast(`Hitung stok untuk "${prod.name}" diaktifkan`);
     await loadProducts();
   };
@@ -1002,8 +1043,8 @@ export function StockPage() {
                           </div>
                         </button>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5 sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2.5 sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {!prod.track_stock ? (
                               <button
                                 type="button"
@@ -1014,24 +1055,27 @@ export function StockPage() {
                               </button>
                             ) : !prod.has_variants || prod.variants.length === 0 ? (
                               <>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  step="1"
-                                  aria-label={`Jumlah tambah/kurang ${prod.name}`}
-                                  placeholder="Jml"
-                                  value={quickQtys[prod.id] ?? ''}
-                                  onChange={(e) =>
-                                    setQuickQtys((prev) => ({ ...prev, [prod.id]: e.target.value }))
-                                  }
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      void handleQuickAdjust(prod.id, null, prod.id, 'RESTOCK', prod.name);
+                                <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">
+                                  <span>Qty</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    aria-label={`Jumlah tambah/kurang ${prod.name}`}
+                                    placeholder="0"
+                                    value={quickQtys[prod.id] ?? ''}
+                                    onChange={(e) =>
+                                      setQuickQtys((prev) => ({ ...prev, [prod.id]: e.target.value }))
                                     }
-                                  }}
-                                  className="h-9 w-16 rounded-xl border border-gray-200 bg-[#F4F6F8] px-2 text-center text-xs font-extrabold"
-                                />
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        void handleQuickAdjust(prod.id, null, prod.id, 'RESTOCK', prod.name);
+                                      }
+                                    }}
+                                    className="h-9 w-16 rounded-xl border border-gray-200 bg-[#F4F6F8] px-2 text-center text-xs font-extrabold text-gray-900"
+                                  />
+                                </label>
                                 <button
                                   type="button"
                                   title="Tambah barang masuk"
@@ -1110,16 +1154,20 @@ export function StockPage() {
                                   </strong>
                                 </span>
                                 <div className="flex items-center gap-1.5">
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    placeholder="Jml"
-                                    value={quickQtys[key] ?? ''}
-                                    onChange={(e) =>
-                                      setQuickQtys((prev) => ({ ...prev, [key]: e.target.value }))
-                                    }
-                                    className="w-16 rounded-lg border border-gray-200 px-2 py-1 text-center text-xs font-bold"
-                                  />
+                                  <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">
+                                    <span>Qty</span>
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      placeholder="0"
+                                      aria-label={`Jumlah ubah stok varian ${v.variant_name}`}
+                                      value={quickQtys[key] ?? ''}
+                                      onChange={(e) =>
+                                        setQuickQtys((prev) => ({ ...prev, [key]: e.target.value }))
+                                      }
+                                      className="w-16 rounded-lg border border-gray-200 px-2 py-1 text-center text-xs font-bold text-gray-900"
+                                    />
+                                  </label>
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1213,43 +1261,53 @@ export function StockPage() {
                       {line.category_name ?? 'Umum'} • Satuan: <strong>{line.unit}</strong>
                     </p>
                   </div>
-                  <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-gray-600">
+                      Stok Fisik Nyata di Rak
+                    </label>
+                    <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        aria-label={`Jumlah fisik nyata ${line.product_name}`}
+                        placeholder="Jumlah fisik di rak..."
+                        value={opnameDraft[line.key]?.phys ?? ''}
+                        onChange={(e) =>
+                          saveOpnameDraft({
+                            ...opnameDraft,
+                            [line.key]: {
+                              phys: e.target.value,
+                              note: opnameDraft[line.key]?.note ?? '',
+                            },
+                          })
+                        }
+                        className="kasmini-input py-2 text-sm font-extrabold text-[#134E3E]"
+                      />
+                      <span className="rounded-xl bg-[#E6F4EF] px-3 py-2 text-xs font-extrabold text-[#134E3E]">
+                        {line.unit}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-gray-600">
+                      Catatan Kondisi (Opsional)
+                    </label>
                     <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      aria-label={`Jumlah fisik nyata ${line.product_name}`}
-                      placeholder="Jumlah fisik di rak..."
-                      value={opnameDraft[line.key]?.phys ?? ''}
+                      placeholder="Contoh: bagus / sobek / dus penyok..."
+                      value={opnameDraft[line.key]?.note ?? ''}
                       onChange={(e) =>
                         saveOpnameDraft({
                           ...opnameDraft,
                           [line.key]: {
-                            phys: e.target.value,
-                            note: opnameDraft[line.key]?.note ?? '',
+                            phys: opnameDraft[line.key]?.phys ?? '',
+                            note: e.target.value,
                           },
                         })
                       }
-                      className="kasmini-input py-2 text-sm font-extrabold text-[#134E3E]"
+                      className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
                     />
-                    <span className="rounded-xl bg-[#E6F4EF] px-3 py-2 text-xs font-extrabold text-[#134E3E]">
-                      {line.unit}
-                    </span>
                   </div>
-                  <input
-                    placeholder="Catatan kondisi (opsional: bagus / sobek)..."
-                    value={opnameDraft[line.key]?.note ?? ''}
-                    onChange={(e) =>
-                      saveOpnameDraft({
-                        ...opnameDraft,
-                        [line.key]: {
-                          phys: opnameDraft[line.key]?.phys ?? '',
-                          note: e.target.value,
-                        },
-                      })
-                    }
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs"
-                  />
                 </div>
               ))}
             </div>
@@ -1547,10 +1605,16 @@ export function StockPage() {
                     type="number"
                     min="0"
                     step="1"
+                    disabled={Boolean(editingItem?.has_variants && editingItem.variants.length > 0)}
                     value={itemStockQty}
                     onChange={(e) => setItemStockQty(e.target.value)}
-                    className="kasmini-input font-extrabold text-[#134E3E]"
+                    className="kasmini-input font-extrabold text-[#134E3E] disabled:bg-gray-100 disabled:text-gray-500"
                   />
+                  {editingItem?.has_variants && editingItem.variants.length > 0 && (
+                    <p className="mt-1 text-[10px] font-semibold text-amber-700">
+                      Total otomatis dari semua varian. Ubah stok per varian di daftar utama.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="st-item-min" className="mb-1 block text-xs font-bold text-gray-700">
@@ -1670,6 +1734,16 @@ export function StockPage() {
           if (scannerTarget === 'form') setItemBarcode(code);
           else setSearch(code);
         }}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Hapus Barang"
+        message={deleteTarget ? `Hapus barang "${deleteTarget.name}" dari daftar toko?` : ''}
+        confirmLabel="Ya, Hapus"
+        destructive
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDeleteStockItem()}
       />
     </div>
   );

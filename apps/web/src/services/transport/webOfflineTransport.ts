@@ -847,6 +847,11 @@ class WebOfflineDatabase {
         } else if (input.movement_type === 'WASTE') {
           delta = -Math.abs(input.quantity);
           next = cur + delta;
+          if (!this.data.store.allow_neg_stock && next < 0) {
+            throw new Error(
+              `Stok "${prod.name}" tidak mencukupi (tersedia ${cur} ${prod.unit}, diminta keluar ${Math.abs(input.quantity)})`,
+            );
+          }
         } else {
           next = Math.max(0, input.quantity);
           delta = next - cur;
@@ -917,6 +922,25 @@ class WebOfflineDatabase {
         let totalCost = 0;
         let totalItems = 0;
         const items: Transaction['items'] = [];
+
+        // Pre-validate stock availability before mutating any product/variant stock
+        if (!this.data.store.allow_neg_stock) {
+          for (const item of req.items) {
+            const prod = this.data.products.find((p) => p.id === item.product_id);
+            if (!prod) throw new Error('Produk tidak ditemukan');
+            if (!prod.track_stock) continue;
+            const variant = item.variant_id
+              ? prod.variants.find((v) => v.id === item.variant_id)
+              : null;
+            const available = variant ? variant.stock_qty : prod.stock_qty;
+            if (available < item.qty) {
+              const label = variant ? `${prod.name} (${variant.variant_name})` : prod.name;
+              throw new Error(
+                `Stok "${label}" tidak mencukupi (tersedia ${available}, diminta ${item.qty})`,
+              );
+            }
+          }
+        }
 
         for (const item of req.items) {
           const prod = this.data.products.find((p) => p.id === item.product_id);
@@ -1186,6 +1210,13 @@ class WebOfflineDatabase {
         if (!canUser(u.role, u.permissions, 'delete_transaction')) {
           throw new Error('Hanya Owner yang dapat menghapus transaksi permanen');
         }
+        const tx = this.data.transactions.find((t) => t.id === txId);
+        if (!tx) throw new Error('Transaksi tidak ditemukan');
+        if (tx.status !== 'CANCELLED') {
+          throw new Error(
+            'Batalkan transaksi terlebih dahulu agar stok dan kas kembali sebelum menghapus permanen.',
+          );
+        }
         this.data.transactions = this.data.transactions.filter((t) => t.id !== txId);
         this.enqueue('TRANSACTION', txId, 'TX_DELETED', { id: txId });
         this.save();
@@ -1376,10 +1407,31 @@ class WebOfflineDatabase {
           cur.transactions += 1;
           dailyMap.set(d, cur);
 
-          const pmCur = pmMap.get(t.primary_payment) ?? { count: 0, total: 0 };
-          pmCur.count += 1;
-          pmCur.total += t.total_amount;
-          pmMap.set(t.primary_payment, pmCur);
+          // Match Rust get_reports_bundle: sum actual net payments (exclude UNPAID Bon, subtract cash change)
+          if (t.status !== 'UNPAID') {
+            if (t.payments && t.payments.length > 0) {
+              let remainingChange = Math.max(0, t.change_amount ?? 0);
+              for (const leg of t.payments) {
+                const isCash =
+                  leg.payment_method_name.toLowerCase().includes('tunai') ||
+                  leg.payment_method_name.toLowerCase().includes('cash');
+                const deduct = isCash ? Math.min(leg.amount, remainingChange) : 0;
+                remainingChange -= deduct;
+                const netLeg = Math.max(0, leg.amount - deduct);
+                if (netLeg <= 0) continue;
+                const pmCur = pmMap.get(leg.payment_method_name) ?? { count: 0, total: 0 };
+                pmCur.count += 1;
+                pmCur.total += netLeg;
+                pmMap.set(leg.payment_method_name, pmCur);
+              }
+            } else if (t.paid_amount > 0) {
+              const netPaid = Math.max(0, t.paid_amount - Math.max(0, t.change_amount ?? 0));
+              const pmCur = pmMap.get(t.primary_payment) ?? { count: 0, total: 0 };
+              pmCur.count += 1;
+              pmCur.total += netPaid;
+              pmMap.set(t.primary_payment, pmCur);
+            }
+          }
 
           for (const item of t.items) {
             const p = topMap.get(item.product_id) ?? {
@@ -1697,110 +1749,109 @@ class WebOfflineDatabase {
         const u = this.requireUser();
         if (!canUser(u.role, u.permissions, 'view_diagnostics')) throw new Error('Akses ditolak');
 
-        const checks: HealthCheckItem[] = [];
-        const measure = (name: string, fn: () => Omit<HealthCheckItem, 'name' | 'duration_ms'>) => {
-          const t0 = performance.now();
-          const res = fn();
-          checks.push({
-            name,
-            duration_ms: Math.max(0, Math.round(performance.now() - t0)),
-            ...res,
-          });
+        const items: HealthCheckItem[] = [];
+        const addCheck = (
+          code: string,
+          title: string,
+          passed: boolean,
+          severity: HealthCheckItem['severity'],
+          detail: string,
+        ) => {
+          items.push({ code, title, passed, severity, detail });
         };
 
-        measure('Store & User Seed', () => ({
-          status: this.data.store?.id && this.data.users.length > 0 ? 'PASS' : 'FAIL',
-          detail: `Store ${this.data.store?.name ?? '-'}, ${this.data.users.length} user aktif`,
-        }));
+        const storeOk = Boolean(this.data.store?.id && this.data.users.length > 0);
+        addCheck(
+          'STORE_SEED',
+          'Store & User Seed',
+          storeOk,
+          storeOk ? 'OK' : 'CRITICAL',
+          `Store ${this.data.store?.name ?? '-'}, ${this.data.users.length} user aktif`,
+        );
 
-        measure('Product-Variant Stock Parity', () => {
-          const mismatches = this.data.products.filter((p) => {
-            if (!p.has_variants || !p.track_stock || p.variants.length === 0) return false;
-            const sum = p.variants.reduce((acc, v) => acc + Number(v.stock_qty ?? 0), 0);
-            return Math.abs(Number(p.stock_qty) - sum) > 1e-6;
-          });
-          return {
-            status: mismatches.length === 0 ? 'PASS' : 'FAIL',
-            detail:
-              mismatches.length === 0
-                ? `${this.data.products.length} produk konsisten dengan varian`
-                : `${mismatches.length} produk memiliki stok tidak sinkron dengan jumlah varian`,
-          };
+        const variantMismatches = this.data.products.filter((p) => {
+          if (!p.has_variants || !p.track_stock || p.variants.length === 0) return false;
+          const sum = p.variants.reduce((acc, v) => acc + Number(v.stock_qty ?? 0), 0);
+          return Math.abs(Number(p.stock_qty) - sum) > 1e-6;
         });
+        addCheck(
+          'VARIANT_STOCK_PARITY',
+          'Product-Variant Stock Parity',
+          variantMismatches.length === 0,
+          variantMismatches.length === 0 ? 'OK' : 'CRITICAL',
+          variantMismatches.length === 0
+            ? `${this.data.products.length} produk konsisten dengan varian`
+            : `${variantMismatches.length} produk memiliki stok tidak sinkron dengan jumlah varian`,
+        );
 
-        measure('Negative Stock Guard', () => {
-          const neg = this.data.products.filter(
-            (p) => p.track_stock && !this.data.store.allow_neg_stock && p.stock_qty < 0,
-          );
-          return {
-            status: neg.length === 0 ? 'PASS' : 'WARN',
-            detail:
-              neg.length === 0
-                ? 'Tidak ada stok negatif'
-                : `${neg.length} produk berstok negatif`,
-          };
-        });
+        const negStock = this.data.products.filter(
+          (p) => p.track_stock && !this.data.store.allow_neg_stock && p.stock_qty < 0,
+        );
+        addCheck(
+          'NEGATIVE_STOCK',
+          'Negative Stock Guard',
+          negStock.length === 0,
+          negStock.length === 0 ? 'OK' : 'WARN',
+          negStock.length === 0 ? 'Tidak ada stok negatif' : `${negStock.length} produk berstok negatif`,
+        );
 
-        measure('Transaction Integrity', () => {
-          const invalid = this.data.transactions.filter(
-            (t) => !t.id || !Array.isArray(t.items) || t.total_amount < 0,
-          );
-          return {
-            status: invalid.length === 0 ? 'PASS' : 'FAIL',
-            detail:
-              invalid.length === 0
-                ? `${this.data.transactions.length} transaksi valid`
-                : `${invalid.length} transaksi korup/tidak valid`,
-          };
-        });
+        const invalidTx = this.data.transactions.filter(
+          (t) => !t.id || !Array.isArray(t.items) || t.total_amount < 0,
+        );
+        addCheck(
+          'TX_INTEGRITY',
+          'Transaction Integrity',
+          invalidTx.length === 0,
+          invalidTx.length === 0 ? 'OK' : 'CRITICAL',
+          invalidTx.length === 0
+            ? `${this.data.transactions.length} transaksi valid`
+            : `${invalidTx.length} transaksi korup/tidak valid`,
+        );
 
-        measure('Shift Reconciliation', () => {
-          const openShifts = this.data.shifts.filter((s) => !s.closed_at);
-          return {
-            status: openShifts.length <= 1 ? 'PASS' : 'WARN',
-            detail: `${openShifts.length} shift terbuka dari total ${this.data.shifts.length} shift`,
-          };
-        });
+        const openShifts = this.data.shifts.filter((s) => !s.closed_at);
+        addCheck(
+          'SHIFT_STATE',
+          'Shift Reconciliation',
+          openShifts.length <= 1,
+          openShifts.length <= 1 ? 'OK' : 'WARN',
+          `${openShifts.length} shift terbuka dari total ${this.data.shifts.length} shift`,
+        );
 
-        measure('Outbox & Dead Letter Queue', () => {
-          const pendingCount = this.data.outbox.filter((o) => o.status === 'PENDING').length;
-          return {
-            status: this.data.dead_letters.length > 0 ? 'WARN' : 'PASS',
-            detail: `Outbox pending: ${pendingCount}, DLQ: ${this.data.dead_letters.length}`,
-          };
-        });
+        const pendingCount = this.data.outbox.filter((o) => o.status === 'PENDING').length;
+        addCheck(
+          'OUTBOX_DLQ',
+          'Outbox & Dead Letter Queue',
+          this.data.dead_letters.length === 0,
+          this.data.dead_letters.length > 0 ? 'WARN' : 'OK',
+          `Outbox pending: ${pendingCount}, DLQ: ${this.data.dead_letters.length}`,
+        );
 
-        measure('Diagnostic Ring Buffer', () => {
-          const pendingCount = this.data.outbox.filter((o) => o.status === 'PENDING').length;
-          const summary = logCenter.getSummary(
-            pendingCount,
-            this.data.dead_letters.length,
-          );
-          return {
-            status:
-              summary.mismatch_count > 0
-                ? 'FAIL'
-                : summary.error_count > 0
-                  ? 'WARN'
-                  : 'PASS',
-            detail: `${summary.total_count} log (${summary.mismatch_count} mismatch, ${summary.error_count} error)`,
-          };
-        });
+        const summary = logCenter.getSummary(pendingCount, this.data.dead_letters.length);
+        addCheck(
+          'DIAGNOSTIC_BUFFER',
+          'Diagnostic Ring Buffer',
+          summary.mismatch_count === 0 && summary.error_count === 0,
+          summary.mismatch_count > 0 ? 'CRITICAL' : summary.error_count > 0 ? 'WARN' : 'OK',
+          `${summary.total_logs} log (${summary.mismatch_count} mismatch, ${summary.error_count} error)`,
+        );
 
-        measure('LocalStorage Persistence', () => {
-          const hasStorage = typeof localStorage !== 'undefined';
-          return {
-            status: hasStorage ? 'PASS' : 'WARN',
-            detail: hasStorage ? 'localStorage aktif' : 'localStorage tidak tersedia (test/SSR)',
-          };
-        });
+        const hasStorage = typeof localStorage !== 'undefined';
+        addCheck(
+          'WEB_STORAGE',
+          'LocalStorage Persistence',
+          hasStorage,
+          hasStorage ? 'OK' : 'WARN',
+          hasStorage ? 'localStorage aktif' : 'localStorage tidak tersedia (test/SSR)',
+        );
 
-        const hasFail = checks.some((c) => c.status === 'FAIL');
-        const hasWarn = checks.some((c) => c.status === 'WARN');
+        const passedCount = items.filter((i) => i.passed).length;
+        const failedCount = items.length - passedCount;
         return {
-          overall_status: hasFail ? 'FAIL' : hasWarn ? 'WARN' : 'PASS',
           checked_at: nowIso(),
-          checks,
+          all_passed: failedCount === 0,
+          passed_count: passedCount,
+          failed_count: failedCount,
+          items,
         };
       },
     };

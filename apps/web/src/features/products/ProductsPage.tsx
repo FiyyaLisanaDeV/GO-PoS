@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { posApi } from '../../services/transport';
@@ -43,6 +44,11 @@ export function ProductsPage() {
   const [addCatOpen, setAddCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [editCat, setEditCat] = useState<Category | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    action: () => Promise<void>;
+  } | null>(null);
   const [editCatName, setEditCatName] = useState('');
   const [favPickerOpen, setFavPickerOpen] = useState(false);
   const [allProductsForFav, setAllProductsForFav] = useState<Product[]>([]);
@@ -79,12 +85,18 @@ export function ProductsPage() {
     void loadData();
   };
 
-  const handleDeleteProduct = async (id: string) => {
+  const handleDeleteProduct = (id: string) => {
     setOpenMenuId(null);
-    if (!window.confirm('Hapus barang ini dari daftar toko?')) return;
-    await posApi.deleteProduct(id);
-    showToast('Produk dihapus');
-    void loadData();
+    const prod = products.find((p) => p.id === id);
+    setConfirmState({
+      title: 'Hapus Barang',
+      message: `Hapus barang ${prod ? `"${prod.name}"` : 'ini'} dari daftar toko?`,
+      action: async () => {
+        await posApi.deleteProduct(id);
+        showToast('Produk dihapus');
+        void loadData();
+      },
+    });
   };
 
   const handleCreateCategory = async (e: React.FormEvent) => {
@@ -381,12 +393,17 @@ export function ProductsPage() {
                     <button
                       type="button"
                       aria-label={`Hapus kategori ${cat.name}`}
-                      onClick={async () => {
-                        if (!window.confirm(`Hapus kategori "${cat.name}"?`)) return;
-                        await posApi.deleteCategory(cat.id);
-                        showToast(`Kategori ${cat.name} dihapus`);
-                        void loadData();
-                      }}
+                      onClick={() =>
+                        setConfirmState({
+                          title: 'Hapus Kategori',
+                          message: `Hapus kategori "${cat.name}"? Barang dalam kategori ini tidak akan terhapus.`,
+                          action: async () => {
+                            await posApi.deleteCategory(cat.id);
+                            showToast(`Kategori ${cat.name} dihapus`);
+                            void loadData();
+                          },
+                        })
+                      }
                       className="flex h-9 w-9 items-center justify-center rounded-full text-[#E5484D] hover:bg-red-50"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -553,6 +570,21 @@ export function ProductsPage() {
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         onDetected={(code) => setSearch(code)}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? 'Konfirmasi'}
+        message={confirmState?.message ?? ''}
+        confirmLabel="Ya, Hapus"
+        destructive
+        onClose={() => setConfirmState(null)}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          const run = confirmState.action;
+          setConfirmState(null);
+          await run();
+        }}
       />
     </div>
   );

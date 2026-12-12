@@ -88,7 +88,7 @@ Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Arisca POS LAN Sync"" dir=in action=allow protocol=TCP localport=8080 profile=private,domain"; StatusMsg: "Membuka akses Firewall LAN (port 8080)..."; Flags: runhidden waituntilterminated; Tasks: firewallrule
 
 ; Daftarkan auto-start Task Scheduler untuk Sync Server (jika dicentang)
-Filename: "schtasks"; Parameters: "/Create /TN ""AriscaPOS_SyncServer"" /TR ""\""{app}\sync-server\start-sync-server.bat\"""" /SC ONSTART /RU SYSTEM /F"; StatusMsg: "Mendaftarkan layanan otomatis Server Sync..."; Flags: runhidden waituntilterminated; Tasks: autostartsync
+Filename: "schtasks"; Parameters: "/Create /TN ""AriscaPOS_SyncServer"" /TR ""\""{app}\sync-server\start-sync-server.bat\"" --service"" /SC ONSTART /RU SYSTEM /F"; StatusMsg: "Mendaftarkan layanan otomatis Server Sync..."; Flags: runhidden waituntilterminated; Tasks: autostartsync
 
 ; Jalankan Arisca POS setelah selesai
 Filename: "{app}\{#AppExeName}"; Description: "Jalankan {#AppName} sekarang"; Flags: nowait postinstall skipifsilent; Components: app

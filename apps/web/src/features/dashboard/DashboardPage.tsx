@@ -266,7 +266,7 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
                   <div className="rounded-2xl bg-white/10 px-3.5 py-2.5 backdrop-blur-xs">
                     <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
                       <Wallet className="h-3 w-3 text-[#5CC98D]" />
-                      <span>Untung Bersih</span>
+                      <span>Laba Kotor Hari Ini</span>
                     </div>
                     <p className="mt-1 truncate text-base font-extrabold tabular-nums text-[#5CC98D] sm:text-lg">
                       {formatRp(dashboard?.today_profit ?? 0)}

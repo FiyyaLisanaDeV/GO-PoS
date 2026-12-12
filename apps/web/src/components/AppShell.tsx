@@ -447,6 +447,14 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         { label: 'Nota', to: '/transactions', icon: ReceiptText },
       ];
     }
+    if (user.role === 'DEV') {
+      return [
+        { label: 'Log Center', to: '/logs', icon: Activity },
+        { label: 'Kasir', to: '/cashier', icon: ShoppingCart },
+        { label: 'Stok', to: '/stock', icon: Boxes },
+        { label: 'Laporan', to: '/reports', icon: BarChart3 },
+      ];
+    }
     return [
       { label: 'Beranda', to: '/', icon: Store },
       { label: 'Kasir', to: '/cashier', icon: ShoppingCart },

@@ -100,6 +100,7 @@ export function ReportsPage() {
 
   const [bundle, setBundle] = useState<FullReportsBundle | null>(null);
   const [allTx, setAllTx] = useState<Transaction[]>([]);
+  const [receivableTxs, setReceivableTxs] = useState<Transaction[]>([]);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
   const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
@@ -122,16 +123,21 @@ export function ReportsPage() {
   const loadAllData = useCallback(async () => {
     setLoading(true);
     try {
-      const [b, txs, prods, exps, custs, shifts] = await Promise.all([
+      const [b, txs, unpaidTxs, partialTxs, prods, exps, custs, shifts] = await Promise.all([
         posApi.getReportsBundle(dateFrom, dateTo),
         posApi.listTransactions({ date_from: dateFrom, date_to: dateTo, limit: 10000 }),
+        posApi.listTransactions({ status: 'UNPAID', limit: 5000 }),
+        posApi.listTransactions({ status: 'PARTIAL', limit: 5000 }),
         posApi.listProducts({}),
         posApi.listExpenses(),
         posApi.listCustomers(),
         enterpriseApi.listShiftReconciliations(),
       ]);
+      const recMap = new Map<string, Transaction>();
+      for (const t of [...unpaidTxs, ...partialTxs]) recMap.set(t.id, t);
       setBundle(b);
       setAllTx(txs);
+      setReceivableTxs(Array.from(recMap.values()));
       setAllProducts(prods);
       setAllExpenses(exps);
       setAllCustomers(custs);
@@ -204,8 +210,12 @@ export function ReportsPage() {
 
   // 2. Profit & Loss (Laba Rugi) computation
   const pnlSummary = useMemo(() => {
-    const grossSales = validPeriodTxs.reduce((s, t) => s + t.subtotal, 0);
-    const totalDiscount = validPeriodTxs.reduce((s, t) => s + t.discount_amount, 0);
+    const lineDiscounts = validPeriodTxs.reduce(
+      (s, t) => s + t.items.reduce((is, it) => is + (it.discount_amount ?? 0), 0),
+      0,
+    );
+    const grossSales = validPeriodTxs.reduce((s, t) => s + t.subtotal, 0) + lineDiscounts;
+    const totalDiscount = validPeriodTxs.reduce((s, t) => s + t.discount_amount, 0) + lineDiscounts;
     const totalTax = validPeriodTxs.reduce((s, t) => s + t.tax_amount, 0);
     const netSales = validPeriodTxs.reduce((s, t) => s + (t.total_amount - t.tax_amount), 0);
     const totalCogs = validPeriodTxs.reduce((s, t) => s + (t.total_cost ?? 0), 0);
@@ -260,13 +270,15 @@ export function ReportsPage() {
   const productSalesRows = useMemo(() => {
     const map = new Map<
       string,
-      { product_id: string; name: string; unit: string; category: string; qty: number; revenue: number; cogs: number; profit: number }
+      { row_key: string; product_id: string; name: string; unit: string; category: string; qty: number; revenue: number; cogs: number; profit: number }
     >();
     const prodMeta = new Map(allProducts.map((p) => [p.id, p]));
     for (const tx of validPeriodTxs) {
       for (const item of tx.items) {
         const meta = prodMeta.get(item.product_id);
-        const cur = map.get(item.product_id) ?? {
+        const rowKey = `${item.product_id}::${item.variant_id ?? ''}`;
+        const cur = map.get(rowKey) ?? {
+          row_key: rowKey,
           product_id: item.product_id,
           name: item.product_name,
           unit: item.unit,
@@ -281,7 +293,7 @@ export function ReportsPage() {
         cur.revenue += item.subtotal;
         cur.cogs += lineCogs;
         cur.profit += item.subtotal - lineCogs;
-        map.set(item.product_id, cur);
+        map.set(rowKey, cur);
       }
     }
     const q = prodSearch.trim().toLowerCase();
@@ -443,13 +455,14 @@ export function ReportsPage() {
     return allCustomers
       .map((c) => {
         const cTxs = validPeriodTxs.filter((t) => t.customer_id === c.id);
-        const allValidTxs = allTx.filter((t) => t.customer_id === c.id && t.status !== 'CANCELLED');
+        const cReceivables = receivableTxs.filter((t) => t.customer_id === c.id);
         const periodSpent = cTxs.reduce((s, t) => s + t.total_amount, 0);
-        const unpaidBalance = allValidTxs.reduce(
+        const unpaidBalance = cReceivables.reduce(
           (s, t) => s + Math.max(0, t.total_amount - t.paid_amount),
           0,
         );
-        const lastDate = allValidTxs[0] ? isoToLocalDate(allValidTxs[0].transacted_at) : '-';
+        const lastSource = cTxs[0] ?? cReceivables[0];
+        const lastDate = lastSource ? isoToLocalDate(lastSource.transacted_at) : '-';
         return {
           ...c,
           period_tx_count: cTxs.length,
@@ -464,7 +477,7 @@ export function ReportsPage() {
         return true;
       })
       .sort((a, b) => b.period_spent - a.period_spent || b.unpaid_balance - a.unpaid_balance);
-  }, [allCustomers, validPeriodTxs, allTx, custFilter, custSearch]);
+  }, [allCustomers, validPeriodTxs, receivableTxs, custFilter, custSearch]);
 
   // 9. Expenses Breakdown & Filtered List
   const filteredExpenses = useMemo(() => {
@@ -678,29 +691,35 @@ export function ReportsPage() {
           {/* ── 1. LAPORAN GRAFIK & ANALITIK ───────────────────────────────── */}
           {view === 'grafik' && bundle && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className={`grid grid-cols-2 gap-3 ${canProfit ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
                 <div className="kasmini-card p-3.5 sm:p-4">
                   <p className="text-[11px] font-bold text-gray-500">Total Penjualan ({validPeriodTxs.length} Nota)</p>
                   <p className="mt-1 truncate text-base font-black tabular-nums text-[#134E3E] sm:text-lg">{formatRp(bundle.total_sales)}</p>
                 </div>
-                <div className="kasmini-card p-3.5 sm:p-4">
-                  <p className="text-[11px] font-bold text-gray-500">Laba Kotor ({pnlSummary.grossMarginPct.toFixed(1)}%)</p>
-                  <p className="mt-1 truncate text-base font-black tabular-nums text-[#1F7A5A] sm:text-lg">{formatRp(pnlSummary.grossProfit)}</p>
-                </div>
+                {canProfit && (
+                  <div className="kasmini-card p-3.5 sm:p-4">
+                    <p className="text-[11px] font-bold text-gray-500">Laba Kotor ({pnlSummary.grossMarginPct.toFixed(1)}%)</p>
+                    <p className="mt-1 truncate text-base font-black tabular-nums text-[#1F7A5A] sm:text-lg">{formatRp(pnlSummary.grossProfit)}</p>
+                  </div>
+                )}
                 <div className="kasmini-card p-3.5 sm:p-4">
                   <p className="text-[11px] font-bold text-gray-500">Pengeluaran ({periodExpenses.length} Item)</p>
                   <p className="mt-1 truncate text-base font-black tabular-nums text-[#E5484D] sm:text-lg">{formatRp(pnlSummary.totalExpenses)}</p>
                 </div>
-                <div className="kasmini-card border-2 border-[#134E3E]/20 bg-[#E6F4EF]/40 p-3.5 sm:p-4">
-                  <p className="text-[11px] font-bold text-[#134E3E]">Laba Bersih ({pnlSummary.netMarginPct.toFixed(1)}%)</p>
-                  <p className={`mt-1 truncate text-base font-black tabular-nums sm:text-lg ${pnlSummary.netProfit >= 0 ? 'text-[#134E3E]' : 'text-[#E5484D]'}`}>
-                    {formatRp(pnlSummary.netProfit)}
-                  </p>
-                </div>
+                {canProfit && (
+                  <div className="kasmini-card border-2 border-[#134E3E]/20 bg-[#E6F4EF]/40 p-3.5 sm:p-4">
+                    <p className="text-[11px] font-bold text-[#134E3E]">Laba Bersih ({pnlSummary.netMarginPct.toFixed(1)}%)</p>
+                    <p className={`mt-1 truncate text-base font-black tabular-nums sm:text-lg ${pnlSummary.netProfit >= 0 ? 'text-[#134E3E]' : 'text-[#E5484D]'}`}>
+                      {formatRp(pnlSummary.netProfit)}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="kasmini-card p-5 space-y-3">
-                <h2 className="text-sm font-extrabold text-gray-900">Tren Penjualan &amp; Laba Kotor Harian</h2>
+                <h2 className="text-sm font-extrabold text-gray-900">
+                  {canProfit ? 'Tren Penjualan & Laba Kotor Harian' : 'Tren Penjualan Harian'}
+                </h2>
                 <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={bundle.daily_series}>
@@ -709,7 +728,9 @@ export function ReportsPage() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(v) => formatRp(Number(v ?? 0))} />
                       <Area type="monotone" dataKey="sales" name="Penjualan" stroke="#134E3E" fill="#E6F4EF" strokeWidth={2.5} />
-                      <Area type="monotone" dataKey="profit" name="Laba Kotor" stroke="#1F7A5A" fill="#5CC98D" fillOpacity={0.25} strokeWidth={2} />
+                      {canProfit && (
+                        <Area type="monotone" dataKey="profit" name="Laba Kotor" stroke="#1F7A5A" fill="#5CC98D" fillOpacity={0.25} strokeWidth={2} />
+                      )}
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -751,7 +772,12 @@ export function ReportsPage() {
           )}
 
           {/* ── 2. LAPORAN LABA RUGI (P&L) ─────────────────────────────────── */}
-          {view === 'labarugi' && (
+          {view === 'labarugi' && !canProfit && (
+            <div className="kasmini-card p-8 text-center text-sm text-gray-500">
+              Laporan Laba Rugi (HPP &amp; Profit) hanya dapat diakses oleh Pemilik Toko atau Admin Keuangan.
+            </div>
+          )}
+          {view === 'labarugi' && canProfit && (
             <div className="kasmini-card overflow-hidden">
               <div className="border-b border-gray-100 bg-[#134E3E] px-5 py-4 text-white">
                 <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
@@ -999,8 +1025,8 @@ export function ReportsPage() {
                 >
                   <option value="rev">Urut: Omzet Tertinggi</option>
                   <option value="qty">Urut: Qty Terbanyak</option>
-                  <option value="profit">Urut: Laba Tertinggi</option>
-                  <option value="margin">Urut: Margin % Tertinggi</option>
+                  {canProfit && <option value="profit">Urut: Laba Tertinggi</option>}
+                  {canProfit && <option value="margin">Urut: Margin % Tertinggi</option>}
                 </select>
               </div>
 
@@ -1012,34 +1038,36 @@ export function ReportsPage() {
                       <th className="px-4 py-3">Kategori</th>
                       <th className="px-4 py-3 text-right">Qty Terjual</th>
                       <th className="px-4 py-3 text-right">Omzet</th>
-                      <th className="px-4 py-3 text-right">HPP (Modal)</th>
-                      <th className="px-4 py-3 text-right">Laba Kotor</th>
-                      <th className="px-4 py-3 text-right">Margin</th>
+                      {canProfit && <th className="px-4 py-3 text-right">HPP (Modal)</th>}
+                      {canProfit && <th className="px-4 py-3 text-right">Laba Kotor</th>}
+                      {canProfit && <th className="px-4 py-3 text-right">Margin</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {productSalesRows.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-10 text-center text-gray-400">
+                        <td colSpan={canProfit ? 7 : 4} className="px-4 py-10 text-center text-gray-400">
                           Belum ada penjualan produk pada periode ini.
                         </td>
                       </tr>
                     ) : (
                       productSalesRows.map((p) => (
-                        <tr key={p.product_id} className="hover:bg-gray-50">
+                        <tr key={p.row_key} className="hover:bg-gray-50">
                           <td className="px-4 py-3 font-bold text-gray-900">{p.name}</td>
                           <td className="px-4 py-3 text-gray-500">{p.category}</td>
                           <td className="px-4 py-3 text-right font-bold">
                             {p.qty} {p.unit}
                           </td>
                           <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(p.revenue)}</td>
-                          <td className="px-4 py-3 text-right text-gray-500">{formatRp(p.cogs)}</td>
-                          <td className="px-4 py-3 text-right font-extrabold text-[#1F7A5A]">{formatRp(p.profit)}</td>
-                          <td className="px-4 py-3 text-right">
-                            <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 font-bold text-[#134E3E]">
-                              {p.marginPct.toFixed(1)}%
-                            </span>
-                          </td>
+                          {canProfit && <td className="px-4 py-3 text-right text-gray-500">{formatRp(p.cogs)}</td>}
+                          {canProfit && <td className="px-4 py-3 text-right font-extrabold text-[#1F7A5A]">{formatRp(p.profit)}</td>}
+                          {canProfit && (
+                            <td className="px-4 py-3 text-right">
+                              <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 font-bold text-[#134E3E]">
+                                {p.marginPct.toFixed(1)}%
+                              </span>
+                            </td>
+                          )}
                         </tr>
                       ))
                     )}
@@ -1113,12 +1141,14 @@ export function ReportsPage() {
                     {allProducts.filter((p) => p.track_stock && p.stock_qty <= p.min_stock_alert).length} SKU
                   </p>
                 </div>
-                <div className="kasmini-card p-3.5">
-                  <p className="text-[11px] font-bold text-gray-500">Nilai Aset Stok (Modal)</p>
-                  <p className="text-lg font-black text-gray-900">
-                    {formatRp(stockRows.reduce((s, r) => s + r.assetValue, 0))}
-                  </p>
-                </div>
+                {canProfit && (
+                  <div className="kasmini-card p-3.5">
+                    <p className="text-[11px] font-bold text-gray-500">Nilai Aset Stok (Modal)</p>
+                    <p className="text-lg font-black text-gray-900">
+                      {formatRp(stockRows.reduce((s, r) => s + r.assetValue, 0))}
+                    </p>
+                  </div>
+                )}
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Potensi Omzet Jual</p>
                   <p className="text-lg font-black text-[#1F7A5A]">
@@ -1167,15 +1197,15 @@ export function ReportsPage() {
                       <th className="px-4 py-3">Kategori</th>
                       <th className="px-4 py-3 text-right">Sisa Stok</th>
                       <th className="px-4 py-3 text-right">Min Alert</th>
-                      <th className="px-4 py-3 text-right">Harga Beli</th>
-                      <th className="px-4 py-3 text-right">Nilai Aset (Modal)</th>
+                      {canProfit && <th className="px-4 py-3 text-right">Harga Beli</th>}
+                      {canProfit && <th className="px-4 py-3 text-right">Nilai Aset (Modal)</th>}
                       <th className="px-4 py-3">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {stockRows.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-10 text-center text-gray-400">
+                        <td colSpan={canProfit ? 7 : 5} className="px-4 py-10 text-center text-gray-400">
                           Tidak ada produk sesuai filter stok.
                         </td>
                       </tr>
@@ -1188,8 +1218,8 @@ export function ReportsPage() {
                             {s.stock_qty} {s.unit}
                           </td>
                           <td className="px-4 py-3 text-right text-gray-500">{s.min_stock_alert}</td>
-                          <td className="px-4 py-3 text-right text-gray-600">{formatRp(s.cost_price ?? 0)}</td>
-                          <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(s.assetValue)}</td>
+                          {canProfit && <td className="px-4 py-3 text-right text-gray-600">{formatRp(s.cost_price ?? 0)}</td>}
+                          {canProfit && <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(s.assetValue)}</td>}
                           <td className="px-4 py-3">
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
@@ -1226,7 +1256,7 @@ export function ReportsPage() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(v) => formatRp(Number(v ?? 0))} />
                       <Bar dataKey="revenue" name="Omzet Penjualan" fill="#134E3E" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="profit" name="Laba Kotor" fill="#5CC98D" radius={[6, 6, 0, 0]} />
+                      {canProfit && <Bar dataKey="profit" name="Laba Kotor" fill="#5CC98D" radius={[6, 6, 0, 0]} />}
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -1240,8 +1270,8 @@ export function ReportsPage() {
                       <th className="px-4 py-3 text-right">Jumlah SKU</th>
                       <th className="px-4 py-3 text-right">Qty Terjual</th>
                       <th className="px-4 py-3 text-right">Omzet Penjualan</th>
-                      <th className="px-4 py-3 text-right">Laba Kotor</th>
-                      <th className="px-4 py-3 text-right">Nilai Aset Stok</th>
+                      {canProfit && <th className="px-4 py-3 text-right">Laba Kotor</th>}
+                      {canProfit && <th className="px-4 py-3 text-right">Nilai Aset Stok</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -1251,8 +1281,8 @@ export function ReportsPage() {
                         <td className="px-4 py-3 text-right">{c.sku_count} SKU</td>
                         <td className="px-4 py-3 text-right font-bold">{c.qty_sold}</td>
                         <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(c.revenue)}</td>
-                        <td className="px-4 py-3 text-right font-bold text-[#1F7A5A]">{formatRp(c.profit)}</td>
-                        <td className="px-4 py-3 text-right text-gray-600">{formatRp(c.stock_value)}</td>
+                        {canProfit && <td className="px-4 py-3 text-right font-bold text-[#1F7A5A]">{formatRp(c.profit)}</td>}
+                        {canProfit && <td className="px-4 py-3 text-right text-gray-600">{formatRp(c.stock_value)}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -1546,7 +1576,9 @@ export function ReportsPage() {
     {
       items: [
         { title: 'Laporan Grafik & Analitik', subtitle: 'Tren penjualan, jam ramai & komposisi bayar', icon: TrendingUp, action: () => setView('grafik') },
-        { title: 'Laporan Laba Rugi (P&L)', subtitle: 'Omzet bersih, HPP, biaya operasional & laba bersih', icon: Scale, badge: 'BARU', action: () => setView('labarugi') },
+        ...(canProfit
+          ? [{ title: 'Laporan Laba Rugi (P&L)', subtitle: 'Omzet bersih, HPP, biaya operasional & laba bersih', icon: Scale, badge: 'BARU', action: () => setView('labarugi') }]
+          : []),
         { title: 'Asisten Pelaporan Pajak Toko', subtitle: 'PPh Final UMKM PP 55/2022, PPN PMK 131/2024 & Lampiran SPT', icon: Landmark, badge: 'PAJAK', action: () => navigate('/tax') },
       ],
     },
@@ -1589,7 +1621,7 @@ export function ReportsPage() {
         {bundle && (
           <div className={`grid grid-cols-2 gap-3 ${canProfit ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
             <div className="kasmini-card p-3.5">
-              <p className="text-[11px] font-bold text-gray-500">Omzet 30 Hari</p>
+              <p className="text-[11px] font-bold text-gray-500">Omzet Periode</p>
               <p className="mt-0.5 text-base font-black text-[#134E3E]">{formatRp(bundle.total_sales)}</p>
             </div>
             {canProfit && (

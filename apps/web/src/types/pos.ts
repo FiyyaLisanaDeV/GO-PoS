@@ -602,81 +602,85 @@ export interface CheckoutRequest {
 export type DiagnosticLevel = 'INFO' | 'WARN' | 'ERROR' | 'MISMATCH';
 
 export type DiagnosticLayer =
-  | 'TRANSPORT'
+  | 'IPC_CORE'
   | 'IPC_ENTERPRISE'
   | 'IPC_TAX'
+  | 'WEB_OFFLINE'
   | 'HARDWARE'
+  | 'ANDROID_BRIDGE'
+  | 'SYNC_WORKER'
   | 'UI_RUNTIME'
   | 'HEALTH_CHECK';
 
 export interface DiagnosticLogInput {
-  id?: string;
+  id?: string | null;
   trace_id: string;
-  timestamp?: string;
-  layer: DiagnosticLayer;
-  action: string;
+  timestamp?: string | null;
   level: DiagnosticLevel;
-  status_code: string;
-  duration_ms?: number | null;
-  ui_route?: string | null;
+  layer: DiagnosticLayer;
+  action_name: string;
+  ui_route: string;
   user_id?: string | null;
   user_role?: string | null;
-  request_json?: string | null;
-  response_json?: string | null;
-  error_message?: string | null;
-  visual_expected?: string | null;
-  backend_actual?: string | null;
+  duration_ms: number;
+  status_code: string;
+  request_json: string;
+  response_json: string;
+  anomaly_detail?: string | null;
 }
 
 export interface DiagnosticLogRecord {
   id: string;
+  store_id: string;
   trace_id: string;
   timestamp: string;
-  layer: DiagnosticLayer;
-  action: string;
   level: DiagnosticLevel;
-  status_code: string;
-  duration_ms: number | null;
-  ui_route: string | null;
+  layer: DiagnosticLayer;
+  action_name: string;
+  ui_route: string;
   user_id: string | null;
   user_role: string | null;
-  request_json: string | null;
-  response_json: string | null;
-  error_message: string | null;
-  visual_expected: string | null;
-  backend_actual: string | null;
+  duration_ms: number;
+  status_code: string;
+  request_json: string;
+  response_json: string;
+  anomaly_detail: string | null;
 }
 
 export interface DiagnosticLogQuery {
   level?: string | null;
   layer?: string | null;
-  user_role?: string | null;
   status_code?: string | null;
-  min_duration_ms?: number | null;
+  user_role?: string | null;
+  only_anomalies?: boolean | null;
+  only_slow?: boolean | null;
   search?: string | null;
   limit?: number | null;
 }
 
 export interface DiagnosticSummary {
-  total_count: number;
-  mismatch_count: number;
+  total_logs: number;
   error_count: number;
-  warn_count: number;
-  slow_count: number;
+  mismatch_count: number;
+  fallback_count: number;
+  slow_op_count: number;
   avg_duration_ms: number;
-  outbox_pending: number;
   dead_letter_count: number;
+  pending_outbox_count: number;
 }
 
 export interface HealthCheckItem {
-  name: string;
-  status: 'PASS' | 'WARN' | 'FAIL';
-  duration_ms: number;
+  code: string;
+  title: string;
+  passed: boolean;
+  severity: 'OK' | 'WARN' | 'CRITICAL';
   detail: string;
 }
 
 export interface BackendHealthReport {
-  overall_status: 'PASS' | 'WARN' | 'FAIL';
   checked_at: string;
-  checks: HealthCheckItem[];
+  all_passed: boolean;
+  passed_count: number;
+  failed_count: number;
+  items: HealthCheckItem[];
 }

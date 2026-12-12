@@ -14,6 +14,7 @@ export function WholesalePage() {
   const [filter, setFilter] = useState<'all' | 'has_tiers' | 'no_tiers'>('all');
   const [products, setProducts] = useState<Product[]>([]);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string>('');
   const [draftTiers, setDraftTiers] = useState<Array<{ min_qty: number; wholesale_price: number }>>([]);
 
   const load = useCallback(async () => {
@@ -25,19 +26,44 @@ export function WholesalePage() {
     void load();
   }, [load]);
 
+  const loadTiersForScope = (prod: Product, variantId: string) => {
+    const matched = prod.wholesale_tiers.filter((t) => (t.variant_id ?? '') === variantId);
+    const activeVariant = variantId ? prod.variants.find((v) => v.id === variantId) : null;
+    const baseSell = activeVariant ? activeVariant.sell_price : prod.sell_price;
+    setDraftTiers(
+      matched.length > 0
+        ? matched.map((t) => ({ min_qty: t.min_qty, wholesale_price: t.wholesale_price }))
+        : [{ min_qty: 10, wholesale_price: Math.max(0, Math.round(baseSell * 0.9)) }],
+    );
+  };
+
   const openEditor = (prod: Product) => {
     setEditing(prod);
-    setDraftTiers(
-      prod.wholesale_tiers.length > 0
-        ? prod.wholesale_tiers.map((t) => ({ min_qty: t.min_qty, wholesale_price: t.wholesale_price }))
-        : [{ min_qty: 10, wholesale_price: Math.max(0, Math.round(prod.sell_price * 0.9)) }],
-    );
+    setSelectedVariantId('');
+    loadTiersForScope(prod, '');
   };
 
   const handleSaveTiers = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    await posApi.setWholesaleTiers(editing.id, null, draftTiers);
+    const seenMinQty = new Set<number>();
+    for (const t of draftTiers) {
+      if (!Number.isFinite(t.min_qty) || t.min_qty < 2) {
+        showToast('Minimal beli grosir harus minimal 2', 'error');
+        return;
+      }
+      if (seenMinQty.has(t.min_qty)) {
+        showToast(`Minimal beli ${t.min_qty} tidak boleh duplikat`, 'error');
+        return;
+      }
+      if (!Number.isFinite(t.wholesale_price) || t.wholesale_price <= 0) {
+        showToast('Harga satuan grosir harus lebih dari Rp 0', 'error');
+        return;
+      }
+      seenMinQty.add(t.min_qty);
+    }
+    const sorted = [...draftTiers].sort((a, b) => a.min_qty - b.min_qty);
+    await posApi.setWholesaleTiers(editing.id, selectedVariantId || null, sorted);
     setEditing(null);
     showToast('Harga grosir diperbarui');
     void load();
@@ -124,8 +150,39 @@ export function WholesalePage() {
         title={`Harga Grosir — ${editing?.name ?? ''}`}
       >
         <form onSubmit={handleSaveTiers} className="space-y-4">
+          {editing && editing.has_variants && editing.variants.length > 0 && (
+            <div>
+              <label htmlFor="ws-variant" className="mb-1 block text-xs font-bold text-gray-700">
+                Berlaku untuk Varian / Ukuran
+              </label>
+              <select
+                id="ws-variant"
+                value={selectedVariantId}
+                onChange={(e) => {
+                  const nextVar = e.target.value;
+                  setSelectedVariantId(nextVar);
+                  loadTiersForScope(editing, nextVar);
+                }}
+                className="kasmini-input text-xs font-bold"
+              >
+                <option value="">Produk Utama (Berlaku ke Semua Varian jika tanpa aturan khusus)</option>
+                {editing.variants.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    Khusus Varian: {v.variant_name} ({formatRp(v.sell_price)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <p className="text-xs text-gray-500">
-            Harga eceran standar: <strong className="text-[#1F7A5A]">{formatRp(editing?.sell_price ?? 0)}</strong>
+            Harga eceran standar:{' '}
+            <strong className="text-[#1F7A5A]">
+              {formatRp(
+                (selectedVariantId
+                  ? editing?.variants.find((v) => v.id === selectedVariantId)?.sell_price
+                  : editing?.sell_price) ?? 0,
+              )}
+            </strong>
           </p>
           <div className="space-y-2.5">
             {draftTiers.map((t, idx) => (

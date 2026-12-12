@@ -1,6 +1,7 @@
 import { Camera, History, Phone, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { posApi } from '../../services/transport';
@@ -18,6 +19,7 @@ export function CustomersPage() {
   const [allTxs, setAllTxs] = useState<Transaction[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [historyCust, setHistoryCust] = useState<Customer | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
 
   const [editId, setEditId] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -28,12 +30,18 @@ export function CustomersPage() {
   const canDelete = canUser(user?.role, user?.permissions, 'delete_customers');
 
   const load = useCallback(async () => {
-    const [custs, txs] = await Promise.all([
+    const [custs, recentTxs, unpaidTxs, partialTxs] = await Promise.all([
       posApi.listCustomers(search),
       posApi.listTransactions({ limit: 500 }),
+      posApi.listTransactions({ status: 'UNPAID', limit: 5000 }),
+      posApi.listTransactions({ status: 'PARTIAL', limit: 5000 }),
     ]);
+    const txMap = new Map<string, Transaction>();
+    for (const t of [...unpaidTxs, ...partialTxs, ...recentTxs]) {
+      txMap.set(t.id, t);
+    }
     setCustomers(custs);
-    setAllTxs(txs);
+    setAllTxs(Array.from(txMap.values()));
   }, [search]);
 
   useEffect(() => {
@@ -162,12 +170,7 @@ export function CustomersPage() {
                   <button
                     type="button"
                     aria-label={`Hapus ${c.name}`}
-                    onClick={async () => {
-                      if (!window.confirm(`Hapus pelanggan "${c.name}"?`)) return;
-                      await posApi.deleteCustomer(c.id);
-                      showToast('Pelanggan dihapus');
-                      void load();
-                    }}
+                    onClick={() => setDeleteTarget(c)}
                     className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-[#E5484D]"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -299,6 +302,22 @@ export function CustomersPage() {
           </button>
         </form>
       </ModalDialog>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Hapus Pelanggan"
+        message={deleteTarget ? `Hapus pelanggan "${deleteTarget.name}" dari daftar pelanggan toko?` : ''}
+        confirmLabel="Ya, Hapus"
+        destructive
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await posApi.deleteCustomer(deleteTarget.id);
+          setDeleteTarget(null);
+          showToast('Pelanggan dihapus');
+          void load();
+        }}
+      />
     </div>
   );
 }

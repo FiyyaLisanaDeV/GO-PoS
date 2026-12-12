@@ -15,6 +15,7 @@ import { isTauriRuntime } from '../hardware/scanner';
 import type { PosTransport } from '../transport/types';
 
 const STORAGE_KEY = 'arisca_diag_ring_v1';
+const DEFAULT_STORE_ID = '01JPOSSTOREARISCAPLASTIK01';
 const MAX_RING_SIZE = 400;
 const SENSITIVE_KEY_RE = /password|pin|token|secret/i;
 const SLOW_OP_THRESHOLD_MS = 500;
@@ -105,10 +106,10 @@ export function summarizeResponse(actionName: string, res: unknown): unknown {
   return redactPayload(res);
 }
 
-function safeJsonStringify(value: unknown): string | null {
-  if (value === undefined) return null;
+function safeJsonStringify(value: unknown): string {
+  if (value === undefined) return '{}';
   try {
-    return JSON.stringify(redactPayload(value));
+    return JSON.stringify(redactPayload(value)) ?? '{}';
   } catch {
     return JSON.stringify(String(value));
   }
@@ -127,7 +128,7 @@ function errorMessageOf(err: unknown): string {
 interface RecentFailure {
   trace_id: string;
   layer: DiagnosticLayer;
-  action: string;
+  action_name: string;
   status_code: string;
   error_message: string;
   ui_route: string;
@@ -154,7 +155,10 @@ class DiagnosticLogCenter {
       if (!raw) return;
       const parsed = JSON.parse(raw) as DiagnosticLogRecord[];
       if (Array.isArray(parsed)) {
-        this.ring = parsed.slice(-MAX_RING_SIZE);
+        // Filter out legacy records without `action_name`
+        this.ring = parsed
+          .filter((r) => typeof r?.action_name === 'string')
+          .slice(-MAX_RING_SIZE);
       }
     } catch {
       this.ring = [];
@@ -226,21 +230,20 @@ class DiagnosticLogCenter {
   record(input: DiagnosticLogInput): DiagnosticLogRecord {
     const rec: DiagnosticLogRecord = {
       id: input.id ?? makeId('diag'),
+      store_id: this.actor?.store_id ?? DEFAULT_STORE_ID,
       trace_id: input.trace_id || makeId('tr'),
       timestamp: input.timestamp ?? safeNowIso(),
-      layer: input.layer,
-      action: input.action,
       level: input.level,
-      status_code: input.status_code,
-      duration_ms: input.duration_ms ?? null,
-      ui_route: input.ui_route ?? getCurrentRoute(),
+      layer: input.layer,
+      action_name: input.action_name,
+      ui_route: input.ui_route || getCurrentRoute(),
       user_id: input.user_id ?? this.actor?.id ?? null,
       user_role: input.user_role ?? this.actor?.role ?? null,
-      request_json: input.request_json ?? null,
-      response_json: input.response_json ?? null,
-      error_message: input.error_message ?? null,
-      visual_expected: input.visual_expected ?? null,
-      backend_actual: input.backend_actual ?? null,
+      duration_ms: Math.max(0, Math.round(input.duration_ms ?? 0)),
+      status_code: input.status_code,
+      request_json: input.request_json || '{}',
+      response_json: input.response_json || '{}',
+      anomaly_detail: input.anomaly_detail ?? null,
     };
 
     this.ring.push(rec);
@@ -254,21 +257,23 @@ class DiagnosticLogCenter {
         id: rec.id,
         trace_id: rec.trace_id,
         timestamp: rec.timestamp,
-        layer: rec.layer,
-        action: rec.action,
         level: rec.level,
-        status_code: rec.status_code,
-        duration_ms: rec.duration_ms,
+        layer: rec.layer,
+        action_name: rec.action_name,
         ui_route: rec.ui_route,
         user_id: rec.user_id,
         user_role: rec.user_role,
+        duration_ms: rec.duration_ms,
+        status_code: rec.status_code,
         request_json: rec.request_json,
         response_json: rec.response_json,
-        error_message: rec.error_message,
-        visual_expected: rec.visual_expected,
-        backend_actual: rec.backend_actual,
+        anomaly_detail: rec.anomaly_detail,
       });
-      this.scheduleFlush();
+      if (rec.level === 'ERROR' || rec.level === 'MISMATCH') {
+        void this.flushNow();
+      } else {
+        this.scheduleFlush();
+      }
     }
 
     this.emit();
@@ -278,7 +283,7 @@ class DiagnosticLogCenter {
   private markRecentFailure(
     traceId: string,
     layer: DiagnosticLayer,
-    action: string,
+    actionName: string,
     statusCode: string,
     errorMessage: string,
     uiRoute: string,
@@ -286,7 +291,7 @@ class DiagnosticLogCenter {
     this.recentFailure = {
       trace_id: traceId,
       layer,
-      action,
+      action_name: actionName,
       status_code: statusCode,
       error_message: errorMessage,
       ui_route: uiRoute,
@@ -310,13 +315,18 @@ class DiagnosticLogCenter {
       this.record({
         trace_id: recent.trace_id,
         layer: recent.layer,
-        action: `toast_correlation:${recent.action}`,
+        action_name: `toast_correlation:${recent.action_name}`,
         level: 'MISMATCH',
         status_code: 'VISUAL_BACKEND_MISMATCH',
         ui_route: currentRoute,
-        error_message: `UI menampilkan toast sukses ("${text}") padahal backend baru saja gagal/fallback (${recent.status_code}: ${recent.error_message})`,
-        visual_expected: `Toast sukses ditampilkan ke pengguna: "${text}"`,
-        backend_actual: `${recent.action} -> ${recent.status_code} (${recent.error_message})`,
+        duration_ms: 0,
+        request_json: safeJsonStringify({ toast_text: text, toast_kind: kind }),
+        response_json: safeJsonStringify({
+          failed_action: recent.action_name,
+          status_code: recent.status_code,
+          error: recent.error_message,
+        }),
+        anomaly_detail: `UI menampilkan toast sukses ("${text}") padahal backend baru saja gagal/fallback (${recent.status_code}: ${recent.error_message})`,
       });
     }
   }
@@ -335,55 +345,55 @@ class DiagnosticLogCenter {
     if (query?.status_code) {
       rows = rows.filter((r) => r.status_code === query.status_code);
     }
-    if (typeof query?.min_duration_ms === 'number') {
-      const minDur = query.min_duration_ms;
-      rows = rows.filter((r) => (r.duration_ms ?? 0) >= minDur);
+    if (query?.only_anomalies) {
+      rows = rows.filter(
+        (r) => r.level === 'WARN' || r.level === 'ERROR' || r.level === 'MISMATCH' || r.status_code !== 'OK',
+      );
+    }
+    if (query?.only_slow) {
+      rows = rows.filter((r) => r.duration_ms >= SLOW_OP_THRESHOLD_MS);
     }
     if (query?.search && query.search.trim()) {
       const q = query.search.trim().toLowerCase();
       rows = rows.filter(
         (r) =>
-          r.action.toLowerCase().includes(q) ||
+          r.action_name.toLowerCase().includes(q) ||
           r.trace_id.toLowerCase().includes(q) ||
-          (r.error_message ?? '').toLowerCase().includes(q) ||
-          (r.visual_expected ?? '').toLowerCase().includes(q) ||
-          (r.backend_actual ?? '').toLowerCase().includes(q) ||
-          (r.ui_route ?? '').toLowerCase().includes(q),
+          r.status_code.toLowerCase().includes(q) ||
+          (r.anomaly_detail ?? '').toLowerCase().includes(q) ||
+          r.ui_route.toLowerCase().includes(q) ||
+          r.request_json.toLowerCase().includes(q) ||
+          r.response_json.toLowerCase().includes(q),
       );
     }
     const limit = query?.limit ?? 200;
     return rows.slice(0, Math.max(1, limit));
   }
 
-  getSummary(outboxPending = 0, deadLetterCount = 0): DiagnosticSummary {
+  getSummary(pendingOutboxCount = 0, deadLetterCount = 0): DiagnosticSummary {
     let mismatch_count = 0;
     let error_count = 0;
-    let warn_count = 0;
-    let slow_count = 0;
+    let fallback_count = 0;
+    let slow_op_count = 0;
     let durationSum = 0;
-    let durationCount = 0;
 
     for (const r of this.ring) {
-      if (r.level === 'MISMATCH') mismatch_count += 1;
-      else if (r.level === 'ERROR') error_count += 1;
-      else if (r.level === 'WARN') warn_count += 1;
-
-      if (typeof r.duration_ms === 'number') {
-        durationSum += r.duration_ms;
-        durationCount += 1;
-        if (r.duration_ms >= SLOW_OP_THRESHOLD_MS) slow_count += 1;
-      }
+      if (r.level === 'MISMATCH' || r.status_code === 'VISUAL_BACKEND_MISMATCH') mismatch_count += 1;
+      if (r.level === 'ERROR') error_count += 1;
+      if (r.status_code === 'SILENT_FALLBACK' || r.level === 'WARN') fallback_count += 1;
+      if (r.duration_ms >= SLOW_OP_THRESHOLD_MS) slow_op_count += 1;
+      durationSum += r.duration_ms;
     }
 
     return {
-      total_count: this.ring.length,
-      mismatch_count,
+      total_logs: this.ring.length,
       error_count,
-      warn_count,
-      slow_count,
-      avg_duration_ms: durationCount > 0 ? Math.round(durationSum / durationCount) : 0,
-      outbox_pending: outboxPending,
+      mismatch_count,
+      fallback_count,
+      slow_op_count,
+      avg_duration_ms: this.ring.length > 0 ? Math.round(durationSum / this.ring.length) : 0,
       dead_letter_count: deadLetterCount,
+      pending_outbox_count: pendingOutboxCount,
     };
   }
 
@@ -398,42 +408,47 @@ class DiagnosticLogCenter {
   }
 
   private verifyPostMutation(
-    action: string,
+    layer: DiagnosticLayer,
+    actionName: string,
     args: unknown[],
     res: unknown,
     traceId: string,
     uiRoute: string,
   ): void {
     try {
-      if (action === 'createTransaction') {
+      if (actionName === 'createTransaction') {
         const req = args[0] as { items?: unknown[] } | undefined;
         const tx = res as Transaction | undefined;
         if (!tx || !tx.id) {
           this.record({
             trace_id: traceId,
-            layer: 'TRANSPORT',
-            action: `verify:${action}`,
+            layer,
+            action_name: `verify:${actionName}`,
             level: 'MISMATCH',
             status_code: 'VISUAL_BACKEND_MISMATCH',
             ui_route: uiRoute,
-            visual_expected: 'Transaksi baru memiliki ID valid',
-            backend_actual: 'Response tidak memiliki tx.id',
+            duration_ms: 0,
+            request_json: safeJsonStringify(req),
+            response_json: safeJsonStringify(res),
+            anomaly_detail: 'Transaksi baru seharusnya memiliki ID valid, tetapi response tidak memiliki tx.id',
           });
           return;
         }
         if (Array.isArray(req?.items) && Array.isArray(tx.items) && tx.items.length !== req.items.length) {
           this.record({
             trace_id: traceId,
-            layer: 'TRANSPORT',
-            action: `verify:${action}`,
+            layer,
+            action_name: `verify:${actionName}`,
             level: 'MISMATCH',
             status_code: 'VISUAL_BACKEND_MISMATCH',
             ui_route: uiRoute,
-            visual_expected: `Jumlah item transaksi = ${req.items.length}`,
-            backend_actual: `Jumlah item tersimpan = ${tx.items.length}`,
+            duration_ms: 0,
+            request_json: safeJsonStringify({ expected_items: req.items.length }),
+            response_json: safeJsonStringify({ saved_items: tx.items.length, tx_id: tx.id }),
+            anomaly_detail: `Jumlah item transaksi diharapkan ${req.items.length}, tetapi tersimpan ${tx.items.length}`,
           });
         }
-      } else if (action === 'upsertProduct') {
+      } else if (actionName === 'upsertProduct') {
         const input = args[0] as { name?: string; has_variants?: boolean } | undefined;
         const prod = res as Product | undefined;
         if (!prod || !prod.id) return;
@@ -442,59 +457,67 @@ class DiagnosticLogCenter {
           if (prod.track_stock && Math.abs(Number(prod.stock_qty) - variantSum) > 1e-6) {
             this.record({
               trace_id: traceId,
-              layer: 'TRANSPORT',
-              action: `verify:${action}`,
+              layer,
+              action_name: `verify:${actionName}`,
               level: 'MISMATCH',
               status_code: 'VISUAL_BACKEND_MISMATCH',
               ui_route: uiRoute,
-              visual_expected: `stock_qty produk induk = jumlah stok varian (${variantSum})`,
-              backend_actual: `prod.stock_qty = ${prod.stock_qty}, variantSum = ${variantSum}`,
+              duration_ms: 0,
+              request_json: safeJsonStringify({ product_id: prod.id, variant_sum: variantSum }),
+              response_json: safeJsonStringify({ parent_stock_qty: prod.stock_qty }),
+              anomaly_detail: `stock_qty produk induk (${prod.stock_qty}) tidak sama dengan jumlah stok varian (${variantSum})`,
             });
           }
         }
-      } else if (action === 'adjustStock') {
+      } else if (actionName === 'adjustStock') {
         const input = args[0] as { product_id?: string; movement_type?: string } | undefined;
         const mov = res as StockMovement | undefined;
         if (mov && input && (mov.product_id !== input.product_id || mov.movement_type !== input.movement_type)) {
           this.record({
             trace_id: traceId,
-            layer: 'TRANSPORT',
-            action: `verify:${action}`,
+            layer,
+            action_name: `verify:${actionName}`,
             level: 'MISMATCH',
             status_code: 'VISUAL_BACKEND_MISMATCH',
             ui_route: uiRoute,
-            visual_expected: `StockMovement(${input.product_id}, ${input.movement_type})`,
-            backend_actual: `StockMovement(${mov.product_id}, ${mov.movement_type})`,
+            duration_ms: 0,
+            request_json: safeJsonStringify(input),
+            response_json: safeJsonStringify(mov),
+            anomaly_detail: `Expected StockMovement(${input.product_id}, ${input.movement_type}), actual (${mov.product_id}, ${mov.movement_type})`,
           });
         }
-      } else if (action === 'addPartialPayment') {
+      } else if (actionName === 'addPartialPayment') {
         const txId = args[0] as string;
         const tx = res as Transaction | undefined;
         if (tx && (tx.id !== txId || (tx.status !== 'PARTIAL' && tx.status !== 'COMPLETED'))) {
           this.record({
             trace_id: traceId,
-            layer: 'TRANSPORT',
-            action: `verify:${action}`,
+            layer,
+            action_name: `verify:${actionName}`,
             level: 'MISMATCH',
             status_code: 'VISUAL_BACKEND_MISMATCH',
             ui_route: uiRoute,
-            visual_expected: `Transaksi ${txId} berstatus PARTIAL atau COMPLETED`,
-            backend_actual: `id=${tx.id}, status=${tx.status}`,
+            duration_ms: 0,
+            request_json: safeJsonStringify({ txId }),
+            response_json: safeJsonStringify({ id: tx.id, status: tx.status }),
+            anomaly_detail: `Transaksi ${txId} diharapkan PARTIAL/COMPLETED, actual status=${tx.status}`,
           });
         }
-      } else if (action === 'cancelTransaction') {
+      } else if (actionName === 'cancelTransaction') {
         const txId = args[0] as string;
         const tx = res as Transaction | undefined;
         if (!tx || tx.id !== txId || tx.status !== 'CANCELLED') {
           this.record({
             trace_id: traceId,
-            layer: 'TRANSPORT',
-            action: `verify:${action}`,
+            layer,
+            action_name: `verify:${actionName}`,
             level: 'MISMATCH',
             status_code: 'VISUAL_BACKEND_MISMATCH',
             ui_route: uiRoute,
-            visual_expected: `Transaksi ${txId} berstatus CANCELLED`,
-            backend_actual: tx ? `id=${tx.id}, status=${tx.status}` : 'null',
+            duration_ms: 0,
+            request_json: safeJsonStringify({ txId }),
+            response_json: safeJsonStringify(tx ?? null),
+            anomaly_detail: `Transaksi ${txId} diharapkan berstatus CANCELLED, actual=${tx?.status ?? 'null'}`,
           });
         }
       }
@@ -505,6 +528,7 @@ class DiagnosticLogCenter {
 
   createInstrumentedTransport(base: PosTransport): PosTransport {
     const self = this;
+    const layer: DiagnosticLayer = base.mode === 'tauri-native' ? 'IPC_CORE' : 'WEB_OFFLINE';
     return new Proxy(base, {
       get(target, prop, receiver) {
         const value = Reflect.get(target, prop, receiver);
@@ -528,8 +552,8 @@ class DiagnosticLogCenter {
 
             self.record({
               trace_id: traceId,
-              layer: 'TRANSPORT',
-              action: prop,
+              layer,
+              action_name: prop,
               level: isSlow ? 'WARN' : 'INFO',
               status_code: isSlow ? 'SLOW_OP' : 'OK',
               duration_ms: durationMs,
@@ -538,22 +562,23 @@ class DiagnosticLogCenter {
               response_json: safeJsonStringify(summarizeResponse(prop, res)),
             });
 
-            self.verifyPostMutation(prop, args, res, traceId, uiRoute);
+            self.verifyPostMutation(layer, prop, args, res, traceId, uiRoute);
             return res;
           } catch (err) {
             const durationMs = Math.round(performance.now() - startedAt);
             const errMsg = errorMessageOf(err);
-            self.markRecentFailure(traceId, 'TRANSPORT', prop, 'BACKEND_ERROR', errMsg, uiRoute);
+            self.markRecentFailure(traceId, layer, prop, 'BACKEND_ERROR', errMsg, uiRoute);
             self.record({
               trace_id: traceId,
-              layer: 'TRANSPORT',
-              action: prop,
+              layer,
+              action_name: prop,
               level: 'ERROR',
               status_code: 'BACKEND_ERROR',
               duration_ms: durationMs,
               ui_route: uiRoute,
               request_json: reqJson,
-              error_message: errMsg,
+              response_json: '{}',
+              anomaly_detail: errMsg,
             });
             throw err;
           }
@@ -580,7 +605,7 @@ class DiagnosticLogCenter {
       this.record({
         trace_id: traceId,
         layer,
-        action: cmd,
+        action_name: cmd,
         level: isSlow ? 'WARN' : 'INFO',
         status_code: isSlow ? 'SLOW_OP' : 'OK',
         duration_ms: durationMs,
@@ -599,13 +624,16 @@ class DiagnosticLogCenter {
       this.record({
         trace_id: traceId,
         layer,
-        action: cmd,
+        action_name: cmd,
         level,
         status_code: statusCode,
         duration_ms: durationMs,
         ui_route: uiRoute,
         request_json: reqJson,
-        error_message: errMsg,
+        response_json: '{}',
+        anomaly_detail: opts?.fallbackOnError
+          ? `IPC backend gagal tetapi UI jatuh ke fallback lokal: ${errMsg}`
+          : errMsg,
       });
       throw err;
     }
@@ -625,24 +653,24 @@ class DiagnosticLogCenter {
 
       if (isFalse || isErrString) {
         const errMsg = isErrString ? String(res) : `Native bridge ${methodName} returned false`;
-        this.markRecentFailure(traceId, 'HARDWARE', methodName, 'SILENT_FALLBACK', errMsg, uiRoute);
+        this.markRecentFailure(traceId, 'ANDROID_BRIDGE', methodName, 'SILENT_FALLBACK', errMsg, uiRoute);
         this.record({
           trace_id: traceId,
-          layer: 'HARDWARE',
-          action: `AriscaNative.${methodName}`,
+          layer: 'ANDROID_BRIDGE',
+          action_name: `AriscaNative.${methodName}`,
           level: 'ERROR',
           status_code: 'SILENT_FALLBACK',
           duration_ms: durationMs,
           ui_route: uiRoute,
           request_json: reqJson,
           response_json: safeJsonStringify(res),
-          error_message: errMsg,
+          anomaly_detail: errMsg,
         });
       } else {
         this.record({
           trace_id: traceId,
-          layer: 'HARDWARE',
-          action: `AriscaNative.${methodName}`,
+          layer: 'ANDROID_BRIDGE',
+          action_name: `AriscaNative.${methodName}`,
           level: 'INFO',
           status_code: 'OK',
           duration_ms: durationMs,
@@ -655,17 +683,18 @@ class DiagnosticLogCenter {
     } catch (err) {
       const durationMs = Math.round(performance.now() - startedAt);
       const errMsg = errorMessageOf(err);
-      this.markRecentFailure(traceId, 'HARDWARE', methodName, 'BACKEND_ERROR', errMsg, uiRoute);
+      this.markRecentFailure(traceId, 'ANDROID_BRIDGE', methodName, 'BACKEND_ERROR', errMsg, uiRoute);
       this.record({
         trace_id: traceId,
-        layer: 'HARDWARE',
-        action: `AriscaNative.${methodName}`,
+        layer: 'ANDROID_BRIDGE',
+        action_name: `AriscaNative.${methodName}`,
         level: 'ERROR',
         status_code: 'NATIVE_BRIDGE_ERROR',
         duration_ms: durationMs,
         ui_route: uiRoute,
         request_json: reqJson,
-        error_message: errMsg,
+        response_json: '{}',
+        anomaly_detail: errMsg,
       });
       throw err;
     }
@@ -675,15 +704,18 @@ class DiagnosticLogCenter {
     this.record({
       trace_id: makeId('crash'),
       layer: 'UI_RUNTIME',
-      action: 'ReactErrorBoundary',
+      action_name: 'ReactErrorBoundary',
       level: 'ERROR',
       status_code: 'REACT_CRASH',
-      error_message: error.message || String(error),
+      ui_route: getCurrentRoute(),
+      duration_ms: 0,
+      request_json: '{}',
       response_json: safeJsonStringify({
         name: error.name,
         stack: error.stack,
         componentStack: componentStack ?? null,
       }),
+      anomaly_detail: error.message || String(error),
     });
   }
 
@@ -695,15 +727,18 @@ class DiagnosticLogCenter {
       this.record({
         trace_id: makeId('winerr'),
         layer: 'UI_RUNTIME',
-        action: 'window.onerror',
+        action_name: 'window.onerror',
         level: 'ERROR',
         status_code: 'UNCAUGHT_ERROR',
-        error_message: event.message || errorMessageOf(event.error),
+        ui_route: getCurrentRoute(),
+        duration_ms: 0,
+        request_json: '{}',
         response_json: safeJsonStringify({
           filename: event.filename,
           lineno: event.lineno,
           colno: event.colno,
         }),
+        anomaly_detail: event.message || errorMessageOf(event.error),
       });
     });
 
@@ -711,10 +746,14 @@ class DiagnosticLogCenter {
       this.record({
         trace_id: makeId('rej'),
         layer: 'UI_RUNTIME',
-        action: 'window.unhandledrejection',
+        action_name: 'window.unhandledrejection',
         level: 'ERROR',
         status_code: 'UNHANDLED_REJECTION',
-        error_message: errorMessageOf(event.reason),
+        ui_route: getCurrentRoute(),
+        duration_ms: 0,
+        request_json: '{}',
+        response_json: '{}',
+        anomaly_detail: errorMessageOf(event.reason),
       });
     });
   }

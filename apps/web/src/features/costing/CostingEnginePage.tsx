@@ -268,7 +268,9 @@ export function CostingEnginePage() {
       name.trim() ||
       (pricingModel === 'FIXED_MARGIN_RP'
         ? `Untung +${formatRp(fixedRpInput)}`
-        : `Untung +${Number(pctInput) || 0}%`);
+        : pricingModel === 'TARGET_GROSS_MARGIN_PCT'
+          ? `Margin Bersih ${Number(pctInput) || 0}%`
+          : `Untung +${Number(pctInput) || 0}%`);
 
     const existingRule = editId ? rules.find((r) => r.id === editId) : null;
     await enterpriseApi.upsertCostingRule(user, {
@@ -331,15 +333,24 @@ export function CostingEnginePage() {
     if (r.pricing_model === 'FIXED_MARGIN_RP') {
       return `Ambil Untung Tetap ${formatRp(r.value_num)} per barang`;
     }
+    if (r.pricing_model === 'TARGET_GROSS_MARGIN_PCT') {
+      return `Target Margin Bersih ${(r.value_num / 100).toFixed(1).replace(/\.0$/, '')}% dari Harga Jual`;
+    }
     return `Ambil Untung +${(r.value_num / 100).toFixed(1).replace(/\.0$/, '')}% dari Modal`;
   };
 
   const computeRuleExample = (sampleModal = 20000) => {
     const step = Math.max(1, Number(roundingStep) || 100);
-    const rawSell =
-      pricingModel === 'FIXED_MARGIN_RP'
-        ? sampleModal + Math.max(0, fixedRpInput)
-        : sampleModal + Math.round((sampleModal * (Number(pctInput) || 0)) / 100);
+    const pct = Math.max(0, Number(pctInput) || 0);
+    let rawSell: number;
+    if (pricingModel === 'FIXED_MARGIN_RP') {
+      rawSell = sampleModal + Math.max(0, fixedRpInput);
+    } else if (pricingModel === 'TARGET_GROSS_MARGIN_PCT') {
+      const clampedMargin = Math.min(95, pct) / 100;
+      rawSell = clampedMargin > 0 ? Math.round(sampleModal / (1 - clampedMargin)) : sampleModal;
+    } else {
+      rawSell = sampleModal + Math.round((sampleModal * pct) / 100);
+    }
     const roundedSell = step > 1 ? Math.ceil(rawSell / step) * step : rawSell;
     return {
       modal: sampleModal,
@@ -856,7 +867,7 @@ export function CostingEnginePage() {
           {/* 2. Cara Ambil Untung */}
           <div className="space-y-2">
             <p className="text-xs font-bold text-gray-700">2. Cara Mengambil Keuntungan</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => setPricingModel('PERCENTAGE_MARKUP')}
@@ -867,6 +878,17 @@ export function CostingEnginePage() {
                 }`}
               >
                 Persen dari Modal (%)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPricingModel('TARGET_GROSS_MARGIN_PCT')}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                  pricingModel === 'TARGET_GROSS_MARGIN_PCT'
+                    ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                    : 'border-gray-200 bg-white text-gray-700'
+                }`}
+              >
+                Target Margin Bersih (%)
               </button>
               <button
                 type="button"
@@ -881,16 +903,19 @@ export function CostingEnginePage() {
               </button>
             </div>
 
-            {pricingModel === 'PERCENTAGE_MARKUP' ? (
+            {pricingModel === 'PERCENTAGE_MARKUP' || pricingModel === 'TARGET_GROSS_MARGIN_PCT' ? (
               <div>
                 <label htmlFor="cr-pct" className="mb-1 block text-xs font-bold text-gray-700">
-                  Berapa Persen Untung yang Diinginkan? (%)
+                  {pricingModel === 'TARGET_GROSS_MARGIN_PCT'
+                    ? 'Target Margin Bersih dari Harga Jual (% — maks 95%)'
+                    : 'Berapa Persen Untung yang Diinginkan dari Modal? (%)'}
                 </label>
                 <input
                   id="cr-pct"
                   type="number"
                   step="0.5"
                   min="0"
+                  max={pricingModel === 'TARGET_GROSS_MARGIN_PCT' ? '95' : undefined}
                   required
                   value={pctInput}
                   onChange={(e) => setPctInput(e.target.value)}
