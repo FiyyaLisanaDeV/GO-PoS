@@ -133,6 +133,7 @@ Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara perman
 
 - 📘 **[Panduan Pemilik & Operasional Toko](docs/PANDUAN_PEMILIK_DAN_OPERASIONAL_TOKO.md)** — Panduan penggunaan harian bagi Pemilik, Kasir, Staf Gudang, dan Keuangan.
 - 🗺️ **[Peta Penuh Perutean, Tombol, Input, Fungsi & Business Logic](docs/FULL_SYSTEM_MAP.md)** — Katalog lengkap 24 rute, 17 halaman (236 tombol & 176 input), matriks RBAC 6 peran, rumus akuntansi/costing/pajak, dan peta test suite.
+- 🚀 **[Roadmap SaaS, Sales Channel, GO Proyek RAB & GO GovProject](docs/SAAS_ROADMAP.md)** — Peta jalan strategis transformasi GO PoS menjadi ekosistem SaaS multi-vertikal, Sales Channel B2B, jembatan Toko Bangunan ↔ Arsitek/Desainer, serta kolaborasi pembiayaan proyek bersama PT BPR Bahteramas Kendari.
 - 🏗️ **[Arsitektur & Keamanan Sistem](docs/ARSITEKTUR_DAN_KEAMANAN_SISTEM.md)** — Referensi teknis 11 crate Rust, skema SQLite WAL, dan mekanisme anti-fraud.
 
 ---
