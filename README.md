@@ -18,6 +18,7 @@
   <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19%20%2B%20TS-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
   <img alt="SQLite WAL" src="https://img.shields.io/badge/SQLite-WAL%20%2B%20FTS5-003B57?style=for-the-badge&logo=sqlite&logoColor=white" />
+  <img alt="Tests 71 Passed" src="https://img.shields.io/badge/Tests-30%20Rust%20%2B%2041%20Web-1F7A5A?style=for-the-badge&logo=vitest&logoColor=white" />
 </p>
 
 <br />
@@ -73,10 +74,10 @@ Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara perman
     <td width="50%" valign="top">
       <h3>📦 Stok, Varian &amp; Blind Stock Opname</h3>
       <ul>
-        <li>Dukungan penuh <strong>multi-varian</strong> (ukuran/warna/satuan berbeda) dengan sinkronisasi stok induk otomatis.</li>
-        <li><strong>Harga Grosir Bertingkat</strong> otomatis per minimal pembelian (prioritas tier varian di atas tier produk).</li>
+        <li>Dukungan penuh <strong>multi-varian</strong> (ukuran/warna/satuan berbeda) dengan proteksi &amp; sinkronisasi stok induk otomatis.</li>
+        <li><strong>Harga Grosir Bertingkat</strong> otomatis per minimal pembelian (dukungan aturan khusus per varian &amp; validasi tier).</li>
         <li><strong>Blind Stock Opname</strong>: menyembunyikan angka komputer saat staf menghitung rak, aman lintas filter kategori.</li>
-        <li><strong>Dynamic Costing Engine</strong> (khusus Owner): kalkulasi harga jual &amp; margin bersih otomatis lengkap dengan <em>margin floor</em> anti-rugi.</li>
+        <li><strong>Dynamic Costing Engine</strong> (khusus Owner): 3 model harga (<em>Markup %</em>, <em>Target Margin Bersih %</em>, <em>Nominal Tetap</em>) lengkap dengan <em>margin floor</em> anti-rugi.</li>
       </ul>
     </td>
   </tr>
@@ -84,19 +85,19 @@ Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara perman
     <td width="50%" valign="top">
       <h3>🛡️ Anti-Fraud &amp; Audit Hash-Chain</h3>
       <ul>
-        <li><strong>RBAC Ketat 4 Peran</strong> terpisah hingga level database SQLite (<code>PRAGMA query_only</code> untuk Keuangan).</li>
+        <li><strong>RBAC Ketat 6 Peran</strong> terpisah hingga level database SQLite (<code>PRAGMA query_only</code> untuk Keuangan, akun <code>DEV</code> terisolasi).</li>
         <li>Diskon kasir &gt; <strong>5%</strong> &amp; pembatalan nota otomatis meminta <strong>PIN Owner</strong> atau persetujuan jarak jauh.</li>
         <li><strong>Blind Shift Closing</strong> akurat dengan zona waktu lokal, split payment, DP, dan pelunasan piutang.</li>
-        <li><strong>Immutable Audit Logs</strong> dilindungi trigger anti-ubah/hapus dan dirangkai dengan <strong>SHA-256 Hash Chain</strong>.</li>
+        <li><strong>Immutable Audit Logs</strong> (SHA-256 Hash Chain) &amp; <strong>Log Center Diagnostik (<code>/logs</code>)</strong> khusus Developer dengan <strong>8 Backend Self-Tests</strong> &amp; deteksi otomatis <code>VISUAL_BACKEND_MISMATCH</code>.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
       <h3>📊 10 Laporan &amp; Asisten Pajak UMKM</h3>
       <ul>
-        <li><strong>10 Laporan Usaha</strong>: Grafik, Laba Rugi, Detail Transaksi, Produk Terjual, Kasir &amp; Shift, Valuasi Stok, Kategori, Piutang, Pengeluaran, &amp; Metode Bayar.</li>
+        <li><strong>10 Laporan Usaha</strong>: Grafik, Laba Rugi (termasuk diskon item &amp; order), Detail Transaksi, Produk Terjual per Varian, Kasir &amp; Shift, Valuasi Stok, Kategori, Piutang Penuh, Pengeluaran, &amp; Metode Bayar Neto.</li>
         <li>Ekspor <strong>Excel (<code>.xlsx</code>)</strong> &amp; <strong>CSV</strong> aman dari <em>formula injection</em>.</li>
         <li><strong>PPh Final UMKM 0,5% (PP 55/2022)</strong> dengan bebas omzet Rp 500 Juta pertama WP Orang Pribadi.</li>
-        <li><strong>PPN PMK 131/2024</strong>, rekap PPN Masukan, pencatatan <strong>NTPN</strong>, cetak Kertas Kerja SPT &amp; ekspor <strong>Coretax CSV</strong>.</li>
+        <li><strong>PPN PMK 131/2024</strong>, rekap PPN Masukan, tombol <strong>Catat NTPN PPN</strong>, cetak Kertas Kerja SPT &amp; ekspor <strong>Coretax CSV</strong>.</li>
       </ul>
     </td>
   </tr>
@@ -104,14 +105,16 @@ Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara perman
 
 ---
 
-## Matriks Hak Akses (4 Peran Toko)
+## Matriks Hak Akses (6 Peran Sistem)
 
 | Peran | Akses Utama | Batasan Keamanan |
 | :--- | :--- | :--- |
-| **Pemilik Toko (`OWNER`)** | Akses penuh: modal, harga jual, persetujuan PIN/jarak jauh, staf, pajak, backup `.db`, & *Mulai Toko Bersih* | — |
-| **Kasir (`KASIR`)** | Buka/tutup shift, transaksi kasir, pelanggan, cetak struk, & cicilan piutang | Tidak melihat harga modal/laba; diskon > 5% & void wajib izin Owner |
+| **Pemilik Toko (`OWNER`)** | Akses penuh operasional: modal, harga jual, costing, persetujuan PIN/jarak jauh, staf, pajak, backup `.db`, & *Mulai Toko Bersih* | Tidak melihat akun `DEV` maupun menu Log Center diagnostik |
+| **Manajer (`MANAGER`)** | Kasir, produk, stok, grosir, pelanggan, pengeluaran, & laporan operasional | Tidak dapat melihat HPP, Laba Kotor/Bersih, Margin, Nilai Modal, atau menghapus nota permanen |
+| **Kasir (`KASIR`)** | Buka/tutup shift, transaksi kasir, pelanggan, cetak struk/resi, & cicilan piutang | Tidak melihat harga modal/laba; diskon > 5% & void wajib izin Owner |
 | **Staf Gudang (`ADMIN_STOK`)** | Tambah/ubah barang, restok, barang rusak, & *Blind Stock Opname* | *Zero-pricing*: tidak dapat melihat/mengubah harga modal & harga jual |
 | **Keuangan (`ADMIN_KEUANGAN`)** | Lihat 10 laporan bisnis, riwayat transaksi, pengeluaran, shift, & pajak | *Read-Only* mutlak di UI maupun SQLite (`PRAGMA query_only`) |
+| **Developer (`DEV`)** | Akses penuh + **Log Center (`/logs`)**, 8 Backend Self-Tests, live telemetry stream, & ekspor paket diagnostik | Terisolasi dari daftar staf toko (`listUsers`) |
 
 ---
 
@@ -129,6 +132,7 @@ Pilih installer sesuai perangkat toko Anda. Seluruh rilis tersedia secara perman
 ## Dokumentasi Lengkap
 
 - 📘 **[Panduan Pemilik & Operasional Toko](docs/PANDUAN_PEMILIK_DAN_OPERASIONAL_TOKO.md)** — Panduan penggunaan harian bagi Pemilik, Kasir, Staf Gudang, dan Keuangan.
+- 🗺️ **[Peta Penuh Perutean, Tombol, Input, Fungsi & Business Logic](docs/FULL_SYSTEM_MAP.md)** — Katalog lengkap 24 rute, 17 halaman (236 tombol & 176 input), matriks RBAC 6 peran, rumus akuntansi/costing/pajak, dan peta test suite.
 - 🏗️ **[Arsitektur & Keamanan Sistem](docs/ARSITEKTUR_DAN_KEAMANAN_SISTEM.md)** — Referensi teknis 11 crate Rust, skema SQLite WAL, dan mekanisme anti-fraud.
 
 ---
@@ -152,7 +156,7 @@ POS/
 │   ├── pos-core/                 # Harga grosir, HLC/ULID, & struk thermal ESC/POS
 │   ├── pos-db/                   # Repositori SQLite WAL + FTS5, outbox, backup & Excel
 │   └── pos-sync-server/          # Server sinkronisasi LAN (Axum + Bearer Token)
-├── migrations/                   # Skema SQLite bertahap (0001 s.d. 0008)
+├── migrations/                   # Skema SQLite bertahap (0001 s.d. 0009 — termasuk Log Center)
 ├── src-tauri/                    # Shell native Tauri v2 (Android APK & Desktop)
 ├── installers/windows/           # Inno Setup Master Installer & PowerShell build script
 ├── scripts/                      # Script build & signing Android APK (build-android.sh)
@@ -165,7 +169,7 @@ POS/
 # 1. Instal dependensi frontend (Node.js >= 22.12 / v24 LTS + pnpm >= 9)
 pnpm install
 
-# 2. Jalankan seluruh test Rust (27 tests) & Web (13 tests)
+# 2. Jalankan seluruh test Rust (30 tests) & Web Logic/UI 17 halaman (41 tests)
 cargo test --workspace
 pnpm test:web
 pnpm build:web
