@@ -67,6 +67,14 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
     const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
     expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
     expect(usePosStore.getState().mobileDrawerOpen).toBe(false);
+
+    // Windows Desktop Ctrl+K Command Palette opens and filters menus
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(await screen.findByText(/Pindah Menu Cepat \(Ctrl\+K\)/i)).toBeInTheDocument();
+
+    // Windows Desktop F1 Shortcut Guide opens
+    fireEvent.keyDown(window, { key: 'F1' });
+    expect(await screen.findByText(/Pintasan Keyboard GO PoS \(Windows\)/i)).toBeInTheDocument();
   });
 
   it('ConfirmModal & CurrencyInput: triggers confirm/cancel callbacks and formats live Rupiah input', () => {

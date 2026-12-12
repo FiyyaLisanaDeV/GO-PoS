@@ -906,7 +906,7 @@ export function StockPage() {
         }
       />
 
-      <main className="mx-auto w-full max-w-6xl space-y-3 p-3.5 sm:p-4">
+      <main className="mx-auto w-full max-w-[1440px] space-y-3 p-3.5 sm:p-4">
         {/* Bar Pencarian + Filter Kategori */}
         {tab !== 'history' && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

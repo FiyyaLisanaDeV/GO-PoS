@@ -639,7 +639,7 @@ export function ReportsPage() {
           }
         />
 
-        <main className="mx-auto w-full max-w-6xl space-y-4 p-4">
+        <main className="mx-auto w-full max-w-[1440px] space-y-4 p-4">
           {/* Navigation + Date Presets + Date Picker Bar */}
           <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 p-3.5">
             <button

@@ -612,7 +612,7 @@ export function TransactionsPage() {
         }
       />
 
-      <main className="mx-auto w-full max-w-5xl space-y-3 p-4">
+      <main className="mx-auto w-full max-w-[1440px] space-y-3 p-4">
         {isFinanceReadOnly && (
           <div className="flex items-center gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-bold text-blue-800">
             <Eye className="h-4 w-4 shrink-0" />

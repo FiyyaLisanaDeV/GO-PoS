@@ -5,6 +5,7 @@ import {
   Boxes,
   Calculator,
   ChevronRight,
+  Keyboard,
   KeyRound,
   Landmark,
   LogOut,
@@ -15,6 +16,7 @@ import {
   Printer,
   ReceiptText,
   RefreshCw,
+  Search,
   Settings,
   Shield,
   ShieldAlert,
@@ -26,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ModalDialog } from './ModalDialog';
 import { logCenter } from '../services/diagnostics/logCenter';
 import { posApi } from '../services/transport';
 import { triggerHaptic } from '../services/hardware/haptics';
@@ -125,13 +128,19 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     if (typeof window === 'undefined') return true;
     try {
       const saved = window.localStorage.getItem(SIDEBAR_PREF_KEY);
-      if (saved === 'true') return window.innerWidth >= 1280;
+      if (saved === 'true') return window.innerWidth >= 1120;
       if (saved === 'false') return false;
     } catch {
       // ignore storage errors
     }
-    return window.innerWidth >= 1360;
+    return window.innerWidth >= 1200;
   });
+
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [cmdIdx, setCmdIdx] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const cmdInputRef = useRef<HTMLInputElement>(null);
 
   // Floating tooltip pill for collapsed desktop sidebar (never clipped, never shifts layout)
   const [floatingTip, setFloatingTip] = useState<{ label: string; top: number } | null>(null);
@@ -156,10 +165,10 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     setFloatingTip(null);
   }, [location.pathname, recordRoute]);
 
-  // Auto-collapse smoothly on narrower desktop screens (< 1280px) so main content stays roomy
+  // Auto-collapse smoothly on narrower desktop screens (< 1120px) so main content stays roomy
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 1279px)');
+    const mq = window.matchMedia('(max-width: 1119px)');
     const handleViewportChange = (e: MediaQueryListEvent | MediaQueryList) => {
       if (e.matches) {
         setIsSidebarExpanded(false);
@@ -177,6 +186,39 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     if (drawerOpen && !el.open) el.showModal();
     else if (!drawerOpen && el.open) el.close();
   }, [drawerOpen]);
+
+  // Global Windows/Desktop Keyboard Shortcuts: Ctrl+K (Quick Jump), Ctrl+B (Toggle Sidebar), F1 (Shortcut Guide)
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdQuery('');
+        setCmdIdx(0);
+        setCmdOpen((open) => !open);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setFloatingTip(null);
+        setIsSidebarExpanded((prev) => {
+          const next = !prev;
+          try {
+            window.localStorage.setItem(SIDEBAR_PREF_KEY, String(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        return;
+      }
+      if (e.key === 'F1') {
+        e.preventDefault();
+        setShortcutsOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, []);
 
   const toggleSidebar = () => {
     setFloatingTip(null);
@@ -279,6 +321,36 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           </button>
         )}
       </div>
+
+      {/* Desktop Quick Jump Trigger (Ctrl+K) */}
+      {!isMobile && (
+        <div className="px-2.5 pt-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setCmdQuery('');
+              setCmdIdx(0);
+              setCmdOpen(true);
+            }}
+            aria-label="Cari menu cepat (Ctrl+K)"
+            onMouseEnter={(e) => showFloatingLabel(e, 'Cari Menu Cepat (Ctrl+K)', collapsed)}
+            onMouseLeave={() => setFloatingTip(null)}
+            className={`flex w-full items-center rounded-xl border border-white/15 bg-white/10 text-xs font-semibold text-white/90 hover:bg-white/20 transition ${
+              collapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Search className="h-4 w-4 shrink-0" />
+              {!collapsed && <span className="truncate">Cari Menu...</span>}
+            </span>
+            {!collapsed && (
+              <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white/85">
+                Ctrl+K
+              </kbd>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Navigation Links */}
       <nav aria-label="Menu utama toko" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-1">
@@ -414,9 +486,20 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           )}
         </button>
         {!collapsed && (
-          <p className="text-center text-[11px] text-white/60">
-            GO PoS • v2.5.0 ({posApi.mode === 'tauri-native' ? 'Aplikasi Desktop/HP' : 'Mode Offline'})
-          </p>
+          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-white/65">
+            <span>
+              GO PoS • v2.5.0
+            </span>
+            {!isMobile && (
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/85 hover:bg-white/20 transition"
+              >
+                <Keyboard className="h-3 w-3" /> F1
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -645,6 +728,118 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           </div>
         )}
       </div>
+
+      {/* Windows Desktop Quick Jump Command Palette (Ctrl+K) */}
+      <ModalDialog
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        title="Pindah Menu Cepat (Ctrl+K)"
+      >
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              ref={cmdInputRef}
+              autoFocus
+              type="search"
+              aria-label="Ketik nama menu"
+              value={cmdQuery}
+              onChange={(e) => {
+                setCmdQuery(e.target.value);
+                setCmdIdx(0);
+              }}
+              onKeyDown={(e) => {
+                const filtered = visibleNav.filter((item) => {
+                  const lbl = user?.role === 'ADMIN_KEUANGAN' && item.financeLabel ? item.financeLabel : item.label;
+                  return lbl.toLowerCase().includes(cmdQuery.trim().toLowerCase());
+                });
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setCmdIdx((i) => (filtered.length > 0 ? (i + 1) % filtered.length : 0));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setCmdIdx((i) => (filtered.length > 0 ? (i - 1 + filtered.length) % filtered.length : 0));
+                } else if (e.key === 'Enter' && filtered[cmdIdx]) {
+                  e.preventDefault();
+                  setCmdOpen(false);
+                  navigate(filtered[cmdIdx].to);
+                }
+              }}
+              placeholder="Ketik: Kasir, Stok, Laporan, Pajak, Pengaturan..."
+              className="kasmini-input pl-10 text-sm font-semibold"
+            />
+          </div>
+          <div className="max-h-72 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-100">
+            {visibleNav
+              .filter((item) => {
+                const lbl = user?.role === 'ADMIN_KEUANGAN' && item.financeLabel ? item.financeLabel : item.label;
+                return lbl.toLowerCase().includes(cmdQuery.trim().toLowerCase());
+              })
+              .map((item, idx) => {
+                const Icon = item.icon;
+                const lbl = user?.role === 'ADMIN_KEUANGAN' && item.financeLabel ? item.financeLabel : item.label;
+                return (
+                  <button
+                    key={item.to}
+                    type="button"
+                    onClick={() => {
+                      setCmdOpen(false);
+                      navigate(item.to);
+                    }}
+                    className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold transition ${
+                      idx === cmdIdx ? 'bg-[#E6F4EF] text-[#134E3E]' : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4 text-[#134E3E]" />
+                      <span>{lbl}</span>
+                    </span>
+                    <span className="font-mono text-[10px] text-gray-400">{item.to}</span>
+                  </button>
+                );
+              })}
+          </div>
+          <p className="text-[11px] text-gray-400">
+            Gunakan tombol panah ↑/↓ lalu Enter untuk berpindah halaman secara instan.
+          </p>
+        </div>
+      </ModalDialog>
+
+      {/* Windows Keyboard Shortcuts Cheat-Sheet Modal (F1) */}
+      <ModalDialog
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        title="Pintasan Keyboard GO PoS (Windows)"
+      >
+        <div className="space-y-3 text-xs">
+          <div className="divide-y divide-gray-100 rounded-xl border border-gray-100">
+            {[
+              ['Ctrl + K', 'Buka Pindah Menu Cepat (Command Palette)'],
+              ['Ctrl + B', 'Lebarkan / Kecilkan Menu Samping (Sidebar)'],
+              ['F1', 'Buka Panduan Pintasan Keyboard ini'],
+              ['F2 (Kasir)', 'Fokus langsung ke kotak Cari / Scan Barcode'],
+              ['F4 (Kasir)', 'Fokus langsung ke input Diskon Nota'],
+              ['F8 (Kasir)', 'Parkir / Panggil Keranjang Tertunda'],
+              ['F9 (Kasir)', 'Buka Modal Pembayaran (Checkout)'],
+              ['Esc', 'Tutup modal / dialog yang sedang terbuka'],
+            ].map(([key, desc]) => (
+              <div key={key} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <span className="text-gray-700 font-medium">{desc}</span>
+                <kbd className="shrink-0 rounded-lg border border-gray-200 bg-[#F4F6F8] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#134E3E]">
+                  {key}
+                </kbd>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(false)}
+            className="w-full rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white"
+          >
+            Mengerti
+          </button>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

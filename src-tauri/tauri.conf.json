@@ -14,10 +14,11 @@
     "windows": [
       {
         "title": "GO PoS",
-        "width": 1280,
+        "width": 1366,
         "height": 840,
-        "minWidth": 380,
+        "minWidth": 900,
         "minHeight": 640,
+        "center": true,
         "resizable": true
       }
     ],

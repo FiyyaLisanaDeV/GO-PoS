@@ -692,7 +692,7 @@ export function CashierPage() {
       {/* Alur Adaptif M3:
           - HP / Tablet (< xl): 1 Kolom — Checkout Besar Paling Atas -> Cari/Scan -> Shift & Pembeli -> Daftar Belanja
           - Desktop (>= xl): 2-Pane Split View — Kiri: Cari/Scan + Daftar Belanja; Kanan Sticky: Checkout + Shift/Pembeli */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-3 p-3.5 sm:p-4 xl:grid xl:grid-cols-[1fr_370px] xl:items-start xl:gap-5">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3 p-3.5 sm:p-4 xl:grid xl:grid-cols-[1fr_390px] xl:items-start xl:gap-5">
         {/* Notifikasi Diskon Disetujui Jarak Jauh oleh Pemilik */}
         {approvedRemoteDiscount && (
           <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 border-l-4 border-[#1F7A5A] bg-emerald-50 px-4 py-3 text-xs xl:col-span-2">
@@ -1358,6 +1358,25 @@ export function CashierPage() {
         </section>
         </div>
       </main>
+
+      {/* Windows Desktop Keyboard Shortcut Strip */}
+      <footer
+        aria-label="Pintasan Keyboard Kasir"
+        className="hidden lg:flex items-center justify-between border-t border-gray-200/80 bg-white/95 px-5 py-2 text-[11px] font-semibold text-gray-500 backdrop-blur-xs"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F2</kbd> Cari / Scan</span>
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F4</kbd> Diskon</span>
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F8</kbd> Parkir Nota</span>
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F9</kbd> Bayar</span>
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">Esc</kbd> Tutup Modal</span>
+        </div>
+        <div className="flex items-center gap-3 text-gray-400">
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">Ctrl+K</kbd> Pindah Menu</span>
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">Ctrl+B</kbd> Sidebar</span>
+          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">F1</kbd> Bantuan</span>
+        </div>
+      </footer>
 
       {/* Pilih Varian Ukuran */}
       <ModalDialog

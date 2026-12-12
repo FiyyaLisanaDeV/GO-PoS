@@ -35,6 +35,57 @@ html,
 body {
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+/* Windows Desktop (WebView2) sleek scrollbars & native desktop pointer/selection ergonomics */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.55) transparent;
+}
+
+aside,
+aside * {
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 0.5);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(100 116 139 / 0.75);
+}
+
+aside ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.22);
+}
+
+aside ::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 0.4);
+}
+
+button:not(:disabled),
+a[href],
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+button,
+nav,
+aside {
+  user-select: none;
 }
 
 /* Modern Web Guidance: native <dialog> scroll containment & backdrop */
