@@ -279,6 +279,8 @@ export interface StockMovement {
   product_id: string;
   product_name: string | null;
   variant_id: string | null;
+  variant_name?: string | null;
+  unit?: string | null;
   user_id: string;
   user_name: string | null;
   movement_type: StockMovementType;

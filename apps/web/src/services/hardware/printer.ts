@@ -162,17 +162,94 @@ export async function printThermalText(
     }
   }
 
-  // Trigger clean thermal CSS print on Web / Desktop fallback
-  if (typeof window !== 'undefined' && typeof window.print === 'function') {
-    const existing = document.getElementById('kasmini-thermal-print-node');
-    if (existing) existing.remove();
-    const pre = document.createElement('pre');
-    pre.id = 'kasmini-thermal-print-node';
-    pre.className = 'thermal-print-area';
-    pre.textContent = receiptText;
-    document.body.appendChild(pre);
-    window.print();
-    setTimeout(() => pre.remove(), 500);
+  // Trigger clean thermal HTML print via hidden iframe on Web / Desktop (eliminates browser headers & wide margins)
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const paperMm = paperWidth >= 80 ? 80 : 58;
+    const padX = paperWidth >= 80 ? '4mm' : '3mm';
+    const fontSize = paperWidth >= 80 ? '11px' : '9.5px';
+    const docHtml =
+      htmlFallback ??
+      `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(jobTitle)}</title>
+  <style>
+    @page { size: ${paperMm}mm auto; margin: 0mm; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: ${paperMm}mm;
+      background: #ffffff;
+      color: #000000;
+    }
+    pre {
+      margin: 0;
+      padding: 2.5mm ${padX} 5mm ${padX};
+      width: ${paperMm}mm;
+      font-family: "Courier New", Courier, monospace;
+      font-size: ${fontSize};
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body><pre>${esc(receiptText)}</pre></body>
+</html>`;
+
+    try {
+      const existingFrame = document.getElementById('kasmini-thermal-print-frame');
+      if (existingFrame) existingFrame.remove();
+      const iframe = document.createElement('iframe');
+      iframe.id = 'kasmini-thermal-print-frame';
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      document.body.appendChild(iframe);
+
+      const frameWin = iframe.contentWindow;
+      const frameDoc = frameWin?.document;
+      if (frameWin && frameDoc && typeof frameWin.print === 'function') {
+        frameDoc.open();
+        frameDoc.write(docHtml);
+        frameDoc.close();
+        const cleanup = () => {
+          setTimeout(() => iframe.remove(), 300);
+        };
+        frameWin.addEventListener('afterprint', cleanup, { once: true });
+        frameWin.focus();
+        frameWin.print();
+        setTimeout(() => {
+          if (document.getElementById('kasmini-thermal-print-frame')) {
+            iframe.remove();
+          }
+        }, 60_000);
+        return { mode: 'browser' };
+      }
+      iframe.remove();
+    } catch {
+      // Fall back to direct window.print below (e.g. restricted sandbox or jsdom)
+    }
+
+    if (typeof window.print === 'function') {
+      const existing = document.getElementById('kasmini-thermal-print-node');
+      if (existing) existing.remove();
+      const pre = document.createElement('pre');
+      pre.id = 'kasmini-thermal-print-node';
+      pre.className = `thermal-print-area ${paperWidth >= 80 ? 'thermal-80mm' : 'thermal-58mm'}`;
+      pre.textContent = receiptText;
+      document.body.appendChild(pre);
+      window.print();
+      setTimeout(() => pre.remove(), 500);
+    }
   }
   return { mode: 'browser' };
 }

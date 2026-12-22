@@ -247,31 +247,36 @@ class MainActivity : TauriActivity() {
     fun printReceipt(title: String, receiptText: String, paperWidthMm: Int): Boolean {
       val safeTitle = if (title.isBlank()) "Struk Arisca POS" else title
       val escaped = TextUtils.htmlEncode(receiptText)
-      val widthCss = if (paperWidthMm >= 80) "76mm" else "54mm"
+      val paperMm = if (paperWidthMm >= 80) 80 else 58
+      val padX = if (paperWidthMm >= 80) "4mm" else "3mm"
+      val fontSize = if (paperWidthMm >= 80) "11px" else "9.5px"
       val html = """
         <!DOCTYPE html>
         <html lang="id">
         <head>
           <meta charset="utf-8" />
           <style>
-            @page { margin: 4mm; }
-            body {
+            @page { size: ${paperMm}mm auto; margin: 0mm; }
+            * { box-sizing: border-box; }
+            html, body {
               margin: 0;
-              padding: 8px;
+              padding: 0;
+              width: ${paperMm}mm;
               background: #ffffff;
               color: #000000;
               font-family: "Courier New", Courier, monospace;
-              font-size: 11px;
+              font-size: $fontSize;
               line-height: 1.35;
             }
             pre {
-              margin: 0 auto;
-              width: $widthCss;
+              margin: 0;
+              padding: 2.5mm $padX 5mm $padX;
+              width: ${paperMm}mm;
               max-width: 100%;
               white-space: pre-wrap;
               word-break: break-word;
               font-family: "Courier New", Courier, monospace;
-              font-size: 11px;
+              font-size: $fontSize;
               line-height: 1.35;
             }
           </style>

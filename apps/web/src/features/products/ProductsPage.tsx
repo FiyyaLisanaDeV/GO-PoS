@@ -23,7 +23,12 @@ import { PageHeader } from '../../components/PageHeader';
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
 import type { Category, Product, ProductQuery } from '../../types/pos';
-import { canUser, formatRp } from '../../utils/format';
+import {
+  canUser,
+  formatProductPriceSummary,
+  formatProductStockSummary,
+  isProductUnpriced,
+} from '../../utils/format';
 
 export function ProductsPage() {
   const { user, showToast } = usePosStore();
@@ -280,28 +285,28 @@ export function ProductsPage() {
                       <p className="text-xs text-gray-600">
                         Stok :{' '}
                         <strong className="tabular-nums text-gray-900">
-                          {prod.track_stock ? `${prod.stock_qty} ${prod.unit}` : 'Tanpa Hitung Stok'}
+                          {formatProductStockSummary(prod)}
                         </strong>
                       </p>
                       {canViewPrices ? (
-                        prod.sell_price <= 0 ? (
+                        isProductUnpriced(prod) ? (
                           <span className="mt-1 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800">
                             BELUM DIBERI HARGA
                           </span>
                         ) : (
                           <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#1F7A5A]">
-                            {formatRp(prod.sell_price)}
+                            {formatProductPriceSummary(prod)}
                           </p>
                         )
                       ) : (
                         <span
                           className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                            prod.sell_price <= 0
+                            isProductUnpriced(prod)
                               ? 'bg-amber-100 text-amber-800'
                               : 'bg-gray-100 text-gray-600'
                           }`}
                         >
-                          {prod.sell_price <= 0 ? 'MENUNGGU HARGA PEMILIK' : 'HARGA DIATUR PEMILIK'}
+                          {isProductUnpriced(prod) ? 'MENUNGGU HARGA PEMILIK' : 'HARGA DIATUR PEMILIK'}
                         </span>
                       )}
                     </div>
@@ -544,7 +549,7 @@ export function ProductsPage() {
               <div>
                 <p className="text-sm font-bold text-gray-900">{p.name}</p>
                 {canViewPrices ? (
-                  <p className="text-xs font-semibold text-[#1F7A5A]">{formatRp(p.sell_price)}</p>
+                  <p className="text-xs font-semibold text-[#1F7A5A]">{formatProductPriceSummary(p)}</p>
                 ) : (
                   <p className="text-xs text-gray-500">Harga diatur Pemilik Toko</p>
                 )}

@@ -44,7 +44,14 @@ import type {
   ShiftReconciliation,
   Transaction,
 } from '../../types/pos';
-import { formatRp, formatShiftStatusLabel, formatTxStatusLabel } from '../../utils/format';
+import {
+  formatProductPriceSummary,
+  formatProductStockSummary,
+  formatRp,
+  formatShiftStatusLabel,
+  formatTxStatusLabel,
+  isProductUnpriced,
+} from '../../utils/format';
 
 function resolveDefaultCashMethodId(methods: PaymentMethod[]): string {
   const cashByKind = methods.find((m) => m.kind === 'CASH');
@@ -1378,18 +1385,19 @@ export function CashierPage() {
         </div>
       </footer>
 
-      {/* Pilih Varian Ukuran */}
+      {/* Pilih Varian / Satuan */}
       <ModalDialog
         open={!!variantProduct}
         onClose={() => {
           setVariantProduct(null);
           focusSearchBar();
         }}
-        title={`Pilih Ukuran / Varian: ${variantProduct?.name ?? ''}`}
+        title={`Pilih Varian / Satuan: ${variantProduct?.name ?? ''}`}
       >
         <div className="space-y-2">
           {variantProduct?.variants.map((v, idx) => {
             const vUnpriced = v.sell_price <= 0;
+            const vUnit = (v.unit || v.variant_name).trim();
             return (
               <button
                 key={v.id}
@@ -1407,7 +1415,9 @@ export function CashierPage() {
                 <div>
                   <p className="font-bold text-gray-900">{v.variant_name}</p>
                   <p className="text-xs text-gray-500">
-                    Sisa Stok: {v.stock_qty} {v.unit}
+                    {variantProduct.track_stock
+                      ? `Sisa Stok: ${v.stock_qty} ${vUnit}`
+                      : `Satuan: ${vUnit} • Tanpa Hitung Stok`}
                   </p>
                 </div>
                 {vUnpriced ? (

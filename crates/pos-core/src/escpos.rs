@@ -21,11 +21,80 @@ pub fn format_rupiah(amount: i64) -> String {
 fn pad_line(left: &str, right: &str, width: usize) -> String {
     let l_len = left.chars().count();
     let r_len = right.chars().count();
-    if l_len + r_len + 1 >= width {
+    if l_len + r_len + 1 > width {
         format!("{left} {right}")
     } else {
         format!("{left}{}{right}", " ".repeat(width - l_len - r_len))
     }
+}
+
+fn push_two_col(lines: &mut Vec<String>, left: &str, right: &str, width: usize) {
+    let l_len = left.chars().count();
+    let r_len = right.chars().count();
+    if l_len + r_len + 1 <= width {
+        lines.push(pad_line(left, right, width));
+    } else {
+        for wrapped in wrap_text(left, width) {
+            lines.push(wrapped);
+        }
+        if r_len >= width {
+            lines.push(right.to_string());
+        } else {
+            lines.push(format!("{}{right}", " ".repeat(width - r_len)));
+        }
+    }
+}
+
+fn wrap_text(text: &str, width: usize) -> Vec<String> {
+    if width == 0 {
+        return vec![text.to_string()];
+    }
+    let mut out = Vec::new();
+    for raw_line in text.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut current = String::new();
+        for word in trimmed.split_whitespace() {
+            let word_len = word.chars().count();
+            if current.is_empty() {
+                if word_len <= width {
+                    current.push_str(word);
+                } else {
+                    let chars: Vec<char> = word.chars().collect();
+                    for chunk in chars.chunks(width) {
+                        out.push(chunk.iter().collect());
+                    }
+                }
+            } else if current.chars().count() + 1 + word_len <= width {
+                current.push(' ');
+                current.push_str(word);
+            } else {
+                out.push(std::mem::take(&mut current));
+                if word_len <= width {
+                    current = word.to_string();
+                } else {
+                    let chars: Vec<char> = word.chars().collect();
+                    let mut iter = chars.chunks(width).peekable();
+                    while let Some(chunk) = iter.next() {
+                        if iter.peek().is_some() {
+                            out.push(chunk.iter().collect());
+                        } else {
+                            current = chunk.iter().collect();
+                        }
+                    }
+                }
+            }
+        }
+        if !current.is_empty() {
+            out.push(current);
+        }
+    }
+    if out.is_empty() {
+        out.push(String::new());
+    }
+    out
 }
 
 fn center_line(text: &str, width: usize) -> String {
@@ -38,6 +107,19 @@ fn center_line(text: &str, width: usize) -> String {
     }
 }
 
+fn push_centered_wrapped(lines: &mut Vec<String>, text: &str, width: usize) {
+    for line in wrap_text(text, width) {
+        if !line.is_empty() {
+            lines.push(center_line(&line, width));
+        }
+    }
+}
+
+fn has_valid_phone(phone: &str) -> bool {
+    let t = phone.trim();
+    !t.is_empty() && t != "-" && t != "—"
+}
+
 /// Formats a crisp plain-text receipt (32 cols for 58mm, 48 cols for 80mm) for ESC/POS thermal printers.
 pub fn format_receipt_text(store: &Store, tx: &Transaction, cols: usize) -> String {
     let sep = "-".repeat(cols);
@@ -45,15 +127,15 @@ pub fn format_receipt_text(store: &Store, tx: &Transaction, cols: usize) -> Stri
     let mut lines = Vec::new();
 
     lines.push(dbl.clone());
-    lines.push(center_line(&store.name.to_uppercase(), cols));
-    if !store.address.is_empty() {
-        lines.push(center_line(&store.address, cols));
+    push_centered_wrapped(&mut lines, &store.name.to_uppercase(), cols);
+    if !store.address.trim().is_empty() {
+        push_centered_wrapped(&mut lines, store.address.trim(), cols);
     }
-    if !store.phone.is_empty() {
-        lines.push(center_line(&format!("Telp/WA: {}", store.phone), cols));
+    if has_valid_phone(&store.phone) {
+        push_centered_wrapped(&mut lines, &format!("Telp/WA: {}", store.phone.trim()), cols);
     }
-    if !store.receipt_header.is_empty() {
-        lines.push(center_line(&store.receipt_header, cols));
+    if !store.receipt_header.trim().is_empty() {
+        push_centered_wrapped(&mut lines, store.receipt_header.trim(), cols);
     }
     lines.push(dbl.clone());
 
@@ -71,17 +153,21 @@ pub fn format_receipt_text(store: &Store, tx: &Transaction, cols: usize) -> Stri
         other => other,
     };
 
-    lines.push(pad_line(&format!("ANTRIAN #{}", tx.queue_number), status_lbl, cols));
-    lines.push(pad_line("Nota:", &tx.receipt_no, cols));
-    lines.push(pad_line("Tgl :", &clean_time, cols));
-    lines.push(pad_line("Kasir:", &tx.cashier_name, cols));
+    push_two_col(&mut lines, &format!("ANTRIAN #{}", tx.queue_number), status_lbl, cols);
+    push_two_col(&mut lines, "Nota :", &tx.receipt_no, cols);
+    push_two_col(&mut lines, "Tgl  :", &clean_time, cols);
+    push_two_col(&mut lines, "Kasir:", &tx.cashier_name, cols);
     if let Some(cust) = &tx.customer_name {
-        lines.push(pad_line("Pembeli:", cust, cols));
+        if !cust.trim().is_empty() {
+            push_two_col(&mut lines, "Pembeli:", cust.trim(), cols);
+        }
     }
     lines.push(sep.clone());
 
     for item in &tx.items {
-        lines.push(item.product_name.clone());
+        for wrapped_name in wrap_text(&item.product_name, cols) {
+            lines.push(wrapped_name);
+        }
         let qty_str = if (item.qty - item.qty.round()).abs() < 1e-6 {
             format!("{} {}", item.qty as i64, item.unit)
         } else {
@@ -89,41 +175,57 @@ pub fn format_receipt_text(store: &Store, tx: &Transaction, cols: usize) -> Stri
         };
         let left = format!("  {qty_str} x {}", format_rupiah(item.unit_price));
         let right = format_rupiah(item.subtotal);
-        lines.push(pad_line(&left, &right, cols));
+        push_two_col(&mut lines, &left, &right, cols);
         if item.discount_amount > 0 {
-            lines.push(pad_line("  Diskon item", &format!("-{}", format_rupiah(item.discount_amount)), cols));
+            push_two_col(
+                &mut lines,
+                "  Diskon item",
+                &format!("-{}", format_rupiah(item.discount_amount)),
+                cols,
+            );
         }
     }
 
     lines.push(dbl.clone());
-    lines.push(pad_line(&format!("Subtotal ({} item)", tx.total_items), &format_rupiah(tx.subtotal), cols));
+    push_two_col(
+        &mut lines,
+        &format!("Subtotal ({} item)", tx.total_items),
+        &format_rupiah(tx.subtotal),
+        cols,
+    );
     if tx.discount_amount > 0 {
-        lines.push(pad_line("Diskon", &format!("-{}", format_rupiah(tx.discount_amount)), cols));
+        push_two_col(&mut lines, "Diskon", &format!("-{}", format_rupiah(tx.discount_amount)), cols);
     }
     if tx.tax_amount > 0 {
-        lines.push(pad_line("Pajak / PPN", &format_rupiah(tx.tax_amount), cols));
+        push_two_col(&mut lines, "Pajak / PPN", &format_rupiah(tx.tax_amount), cols);
     }
-    lines.push(pad_line("TOTAL", &format_rupiah(tx.total_amount), cols));
+    push_two_col(&mut lines, "TOTAL", &format_rupiah(tx.total_amount), cols);
     lines.push(sep.clone());
     if !tx.payments.is_empty() {
         for p in &tx.payments {
-            lines.push(pad_line(
+            push_two_col(
+                &mut lines,
                 &format!("Bayar ({})", p.payment_method_name),
                 &format_rupiah(p.amount),
                 cols,
-            ));
+            );
         }
         if tx.payments.len() > 1 {
-            lines.push(pad_line("Total Diterima", &format_rupiah(tx.paid_amount), cols));
+            push_two_col(&mut lines, "Total Diterima", &format_rupiah(tx.paid_amount), cols);
         }
     } else {
-        lines.push(pad_line(&format!("Bayar ({})", tx.primary_payment), &format_rupiah(tx.paid_amount), cols));
+        push_two_col(
+            &mut lines,
+            &format!("Bayar ({})", tx.primary_payment),
+            &format_rupiah(tx.paid_amount),
+            cols,
+        );
     }
     let remaining = (tx.total_amount - tx.paid_amount).max(0);
     if remaining > 0 && tx.status.as_str() != "CANCELLED" {
-        lines.push(pad_line("Sisa Tagihan", &format_rupiah(remaining), cols));
+        push_two_col(&mut lines, "Sisa Tagihan", &format_rupiah(remaining), cols);
     } else {
-        lines.push(pad_line("Kembalian", &format_rupiah(tx.change_amount), cols));
+        push_two_col(&mut lines, "Kembalian", &format_rupiah(tx.change_amount), cols);
     }
     lines.push(sep);
     let footer = if store.receipt_footer.trim().is_empty() {
@@ -131,8 +233,8 @@ pub fn format_receipt_text(store: &Store, tx: &Transaction, cols: usize) -> Stri
     } else {
         store.receipt_footer.trim()
     };
-    lines.push(center_line(footer, cols));
-    lines.push(center_line("Mohon periksa kembali barang Anda", cols));
+    push_centered_wrapped(&mut lines, footer, cols);
+    push_centered_wrapped(&mut lines, "Mohon periksa kembali barang Anda", cols);
 
     lines.join("\n")
 }

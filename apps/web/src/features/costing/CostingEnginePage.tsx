@@ -23,7 +23,7 @@ import {
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
 import type { Category, CostingRule, CostingScope, PricingModel, Product } from '../../types/pos';
-import { formatRp } from '../../utils/format';
+import { formatRp, isProductUnpriced } from '../../utils/format';
 
 type CostingTab = 'catalog' | 'rules';
 

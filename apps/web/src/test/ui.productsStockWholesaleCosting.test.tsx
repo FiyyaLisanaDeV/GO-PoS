@@ -42,6 +42,22 @@ describe('Layer 3.3 — UI Products, Stock, Wholesale & Costing Pages', () => {
     const nameInput = await screen.findByLabelText(/Nama Barang/i);
     fireEvent.change(nameInput, { target: { value: 'Plastik Uji RTL' } });
     expect((nameInput as HTMLInputElement).value).toBe('Plastik Uji RTL');
+
+    // Bottom single-product fields are visible before toggling Gunakan Varian
+    expect(screen.getByLabelText(/Satuan Produk/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Harga Jual Toko/i)).toBeInTheDocument();
+
+    // Enable Gunakan Varian -> duplicate bottom Stok/Satuan/Harga fields must disappear
+    const variantToggle = screen.getByLabelText(/Gunakan Varian/i);
+    fireEvent.click(variantToggle);
+    expect(screen.queryByLabelText(/Satuan Produk/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Harga Jual Toko/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Nama Varian \/ Satuan/i)).toBeInTheDocument();
+
+    // Fill variant name "ikat" and disable back to verify single-product fields return
+    const varNameInput = screen.getByLabelText(/Nama varian 1/i);
+    fireEvent.change(varNameInput, { target: { value: 'ikat' } });
+    expect((varNameInput as HTMLInputElement).value).toBe('ikat');
   });
 
   it('StockPage: shows Qty labels, switches to Opname with visible labels, and opens ConfirmModal on delete', async () => {

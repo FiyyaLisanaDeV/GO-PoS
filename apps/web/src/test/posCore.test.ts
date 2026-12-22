@@ -545,4 +545,60 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
     await webOfflineTransport.cancelTransaction(tx.id, 'Uji batal');
     await expect(webOfflineTransport.deleteTransaction(tx.id)).resolves.toBeUndefined();
   });
+
+  it('deducts per-variant stock with accurate variant unit and renders zero-margin thermal receipt HTML', async () => {
+    const { buildReceiptPrintHtml } = await import('../services/hardware/receiptRenderer');
+    await webOfflineTransport.loginPassword('owner', 'owner123');
+    const dash = await webOfflineTransport.getDashboardSummary();
+    await webOfflineTransport.updateStore({ ...dash.store, phone: '-' });
+
+    const prod = await webOfflineTransport.upsertProduct({
+      name: 'k atom bening',
+      unit: '',
+      has_variants: true,
+      track_stock: true,
+      stock_qty: 0,
+      cost_price: 0,
+      sell_price: 0,
+      variants: [
+        { variant_name: 'ikat', unit: 'ikat', stock_qty: 10, cost_price: 12000, sell_price: 15000 },
+        { variant_name: 'karung', unit: 'karung', stock_qty: 5, cost_price: 1000000, sell_price: 1120000 },
+      ],
+    });
+
+    const ikat = prod.variants.find((v) => v.variant_name === 'ikat')!;
+    const karung = prod.variants.find((v) => v.variant_name === 'karung')!;
+    const methods = await webOfflineTransport.listPaymentMethods();
+
+    const tx = await webOfflineTransport.createTransaction({
+      payment_method_id: methods[0].id,
+      paid_amount: 1180000,
+      items: [
+        { product_id: prod.id, variant_id: ikat.id, qty: 4 },
+        { product_id: prod.id, variant_id: karung.id, qty: 1 },
+      ],
+    });
+
+    expect(tx.items[0].unit).toBe('ikat');
+    expect(tx.items[1].unit).toBe('karung');
+
+    const movs = await webOfflineTransport.listStockMovements({ product_id: prod.id });
+    const ikatMov = movs.find((m) => m.variant_id === ikat.id)!;
+    const karungMov = movs.find((m) => m.variant_id === karung.id)!;
+    expect(ikatMov.variant_name).toBe('ikat');
+    expect(ikatMov.unit).toBe('ikat');
+    expect(ikatMov.stock_after).toBe(6);
+    expect(karungMov.variant_name).toBe('karung');
+    expect(karungMov.unit).toBe('karung');
+    expect(karungMov.stock_after).toBe(4);
+
+    const updatedDash = await webOfflineTransport.getDashboardSummary();
+    const html58 = buildReceiptPrintHtml(updatedDash.store, tx, 58);
+    expect(html58).toContain('size: 58mm auto');
+    expect(html58).toContain('margin: 0mm');
+    expect(html58).toContain('4 ikat');
+    expect(html58).toContain('1 karung');
+    expect(html58).not.toContain('Telp/WA:');
+  });
 });
+

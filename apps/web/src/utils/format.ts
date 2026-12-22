@@ -1,4 +1,4 @@
-import type { PermissionKey, Role, WholesaleTier } from '../types/pos';
+import type { PermissionKey, Product, Role, WholesaleTier } from '../types/pos';
 
 /**
  * Returns local calendar date as YYYY-MM-DD (prevents UTC midnight drift in WIB/WITA/WIT).
@@ -277,3 +277,73 @@ export function downloadTextFile(filename: string, content: string, mime = 'text
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Formats a concise stock summary for both single-unit and multi-variant products.
+ * For variant products, shows per-variant units (e.g. "6 ikat • 4 karung") instead of
+ * summing heterogeneous units under the parent unit.
+ */
+export function formatProductStockSummary(prod: Product, maxItems = 3): string {
+  if (!prod.track_stock) return 'Tanpa Hitung Stok';
+  if (prod.has_variants && prod.variants.length > 0) {
+    const parts = prod.variants.slice(0, maxItems).map((v) => {
+      const unitLabel = (v.unit || v.variant_name || prod.unit || '').trim();
+      const qtyClean = Number.isInteger(v.stock_qty)
+        ? String(v.stock_qty)
+        : v.stock_qty.toFixed(2).replace(/\.?0+$/, '');
+      return `${qtyClean} ${unitLabel}`.trim();
+    });
+    if (prod.variants.length > maxItems) {
+      parts.push(`+${prod.variants.length - maxItems} lainnya`);
+    }
+    return parts.join(' • ');
+  }
+  const qtyClean = Number.isInteger(prod.stock_qty)
+    ? String(prod.stock_qty)
+    : prod.stock_qty.toFixed(2).replace(/\.?0+$/, '');
+  return `${qtyClean} ${prod.unit}`.trim();
+}
+
+/**
+ * Formats sell price or price range for multi-variant products.
+ */
+export function formatProductPriceSummary(prod: Product): string {
+  if (prod.has_variants && prod.variants.length > 0) {
+    const prices = prod.variants.map((v) => v.sell_price).filter((p) => p > 0);
+    if (prices.length === 0) return formatRp(0);
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    return min === max ? formatRp(min) : `${formatRp(min)} – ${formatRp(max)}`;
+  }
+  return formatRp(prod.sell_price);
+}
+
+/**
+ * Returns true if a product (or any of its variants) still lacks a sell price (> 0).
+ */
+export function isProductUnpriced(prod: Product): boolean {
+  if (prod.has_variants && prod.variants.length > 0) {
+    return prod.variants.some((v) => v.sell_price <= 0);
+  }
+  return prod.sell_price <= 0;
+}
+
+/**
+ * Returns true if a tracked product (or any of its variants) is at or below min_stock_alert.
+ */
+export function isProductLowStock(prod: Product): boolean {
+  if (!prod.track_stock) return false;
+  if (prod.has_variants && prod.variants.length > 0) {
+    return prod.variants.some((v) => v.stock_qty <= prod.min_stock_alert);
+  }
+  return prod.stock_qty <= prod.min_stock_alert;
+}
+
+/**
+ * Returns true when a store phone string is meaningful (not empty or placeholder "-").
+ */
+export function isValidPhoneDisplay(phone: string | null | undefined): boolean {
+  const t = (phone ?? '').trim();
+  return t.length > 0 && t !== '-' && t !== '—';
+}
+

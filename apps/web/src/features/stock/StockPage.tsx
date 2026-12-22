@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { CurrencyInput } from '../../components/CurrencyInput';
@@ -41,8 +42,12 @@ import {
   canUser,
   formatDateId,
   formatMovementLabel,
+  formatProductPriceSummary,
+  formatProductStockSummary,
   formatRp,
   formatTimeId,
+  isProductLowStock,
+  isProductUnpriced,
   localDateIso,
   localDaysAgoIso,
 } from '../../utils/format';
@@ -62,6 +67,7 @@ const REASON_OPTIONS: Array<{ code: StockReasonCode; label: string }> = [
 
 export function StockPage() {
   const { user, showToast } = usePosStore();
+  const navigate = useNavigate();
   const canManageProducts = canUser(user?.role, user?.permissions, 'manage_products');
   const canDeleteProducts = canUser(user?.role, user?.permissions, 'delete_products');
   const canManagePricing =
@@ -134,6 +140,7 @@ export function StockPage() {
 
   const [adjustModal, setAdjustModal] = useState<StockMovementType | null>(null);
   const [adjustVariantId, setAdjustVariantId] = useState<string | null>(null);
+  const [variantMovementFilter, setVariantMovementFilter] = useState<string>('ALL');
   const [adjustQty, setAdjustQty] = useState('');
   const [adjustReason, setAdjustReason] = useState<StockReasonCode>('SUPPLIER_IN');
   const [adjustNote, setAdjustNote] = useState('');
@@ -181,6 +188,10 @@ export function StockPage() {
   }, [loadMovements]);
 
   useEffect(() => {
+    setVariantMovementFilter('ALL');
+  }, [selectedProduct?.id]);
+
+  useEffect(() => {
     if (tab === 'history') void loadAllHistory();
   }, [tab, loadAllHistory]);
 
@@ -194,13 +205,13 @@ export function StockPage() {
   };
 
   const lowStockCount = useMemo(
-    () => products.filter((p) => p.track_stock && p.stock_qty <= p.min_stock_alert).length,
+    () => products.filter((p) => isProductLowStock(p)).length,
     [products],
   );
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      if (stockFilter === 'low' && (!p.track_stock || p.stock_qty > p.min_stock_alert)) return false;
+      if (stockFilter === 'low' && !isProductLowStock(p)) return false;
       if (stockFilter === 'tracked' && !p.track_stock) return false;
       if (stockFilter === 'untracked' && p.track_stock) return false;
       if (catFilter !== 'ALL' && p.category_id !== catFilter) return false;
@@ -592,6 +603,12 @@ export function StockPage() {
 
   /* ── SUB-HALAMAN: DETAIL KARTU STOK SATU BARANG ─────────────────────────── */
   if (selectedProduct) {
+    const hasVarList = selectedProduct.has_variants && selectedProduct.variants.length > 0;
+    const filteredMovements =
+      hasVarList && variantMovementFilter !== 'ALL'
+        ? movements.filter((m) => m.variant_id === variantMovementFilter)
+        : movements;
+
     return (
       <div className="flex min-h-dvh flex-col bg-[#F4F6F8] pb-10">
         <PageHeader
@@ -614,50 +631,87 @@ export function StockPage() {
         />
 
         <main className="mx-auto w-full max-w-4xl space-y-4 p-4">
-          <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3.5">
-              {selectedProduct.photo_path ? (
-                <img
-                  src={selectedProduct.photo_path}
-                  alt={selectedProduct.name}
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-gray-200 object-cover"
-                />
-              ) : (
-                <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#134E3E] text-white">
-                  <Camera className="h-5 w-5" />
-                  <span className="mt-0.5 rounded-full bg-white px-2 text-[9px] font-bold text-[#134E3E]">
-                    {selectedProduct.unit}
-                  </span>
-                </div>
-              )}
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {selectedProduct.sku_code && (
-                    <span className="rounded bg-[#134E3E] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                      {selectedProduct.sku_code}
-                    </span>
-                  )}
-                  <h2 className="text-base font-extrabold text-gray-900">{selectedProduct.name}</h2>
-                </div>
-                {canViewPrices ? (
-                  <p className="text-sm font-bold text-[#1F7A5A]">{formatRp(selectedProduct.sell_price)}</p>
+          <div className="kasmini-card space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                {selectedProduct.photo_path ? (
+                  <img
+                    src={selectedProduct.photo_path}
+                    alt={selectedProduct.name}
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-gray-200 object-cover"
+                  />
                 ) : (
-                  <p className="text-xs font-bold text-gray-500">Harga jual diatur Pemilik Toko</p>
+                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#134E3E] text-white">
+                    <Camera className="h-5 w-5" />
+                    <span className="mt-0.5 rounded-full bg-white px-2 text-[9px] font-bold text-[#134E3E]">
+                      {hasVarList ? `${selectedProduct.variants.length} var` : selectedProduct.unit}
+                    </span>
+                  </div>
                 )}
-                <p className="mt-0.5 text-xs text-gray-500">
-                  Sisa Stok Saat Ini: <strong className="text-[#134E3E]">{selectedProduct.stock_qty} {selectedProduct.unit}</strong>
-                </p>
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedProduct.sku_code && (
+                      <span className="rounded bg-[#134E3E] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                        {selectedProduct.sku_code}
+                      </span>
+                    )}
+                    <h2 className="text-base font-extrabold text-gray-900">{selectedProduct.name}</h2>
+                  </div>
+                  {canViewPrices ? (
+                    <p className="text-sm font-bold text-[#1F7A5A]">{formatProductPriceSummary(selectedProduct)}</p>
+                  ) : (
+                    <p className="text-xs font-bold text-gray-500">Harga jual diatur Pemilik Toko</p>
+                  )}
+                  {!hasVarList && (
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      Sisa Stok Saat Ini:{' '}
+                      <strong className="text-[#134E3E]">
+                        {selectedProduct.stock_qty} {selectedProduct.unit}
+                      </strong>
+                    </p>
+                  )}
+                </div>
               </div>
+
+              {canManageProducts && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasVarList ? navigate(`/products/${selectedProduct.id}/edit`) : openItemCrudModal(selectedProduct)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6F4EF] px-3.5 py-2 text-xs font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                >
+                  <Edit3 className="h-4 w-4" /> {hasVarList ? 'Atur Varian & Harga' : 'Ubah Info Barang'}
+                </button>
+              )}
             </div>
 
-            {canManageProducts && (
-              <button
-                type="button"
-                onClick={() => openItemCrudModal(selectedProduct)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6F4EF] px-3.5 py-2 text-xs font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
-              >
-                <Edit3 className="h-4 w-4" /> Ubah Info Barang
-              </button>
+            {hasVarList && (
+              <div className="grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 sm:grid-cols-3">
+                {selectedProduct.variants.map((v) => {
+                  const vUnit = (v.unit || v.variant_name).trim();
+                  const vLow = selectedProduct.track_stock && v.stock_qty <= selectedProduct.min_stock_alert;
+                  return (
+                    <div
+                      key={v.id}
+                      className={`rounded-xl border px-3 py-2 text-xs ${
+                        vLow ? 'border-red-200 bg-red-50/70' : 'border-gray-100 bg-[#F4F6F8]'
+                      }`}
+                    >
+                      <p className="font-extrabold text-gray-900">{v.variant_name}</p>
+                      <p className="mt-0.5 text-gray-600">
+                        Sisa:{' '}
+                        <strong className={vLow ? 'text-[#E5484D]' : 'text-[#134E3E]'}>
+                          {v.stock_qty} {vUnit}
+                        </strong>
+                      </p>
+                      {canViewPrices && (
+                        <p className="text-[11px] font-bold text-[#1F7A5A]">{formatRp(v.sell_price)}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
 
@@ -665,7 +719,9 @@ export function StockPage() {
             <button
               type="button"
               onClick={() => {
-                setAdjustVariantId(selectedProduct.variants[0]?.id ?? null);
+                setAdjustVariantId(
+                  variantMovementFilter !== 'ALL' ? variantMovementFilter : (selectedProduct.variants[0]?.id ?? null),
+                );
                 setAdjustReason('SUPPLIER_IN');
                 setAdjustModal('RESTOCK');
               }}
@@ -677,7 +733,9 @@ export function StockPage() {
             <button
               type="button"
               onClick={() => {
-                setAdjustVariantId(selectedProduct.variants[0]?.id ?? null);
+                setAdjustVariantId(
+                  variantMovementFilter !== 'ALL' ? variantMovementFilter : (selectedProduct.variants[0]?.id ?? null),
+                );
                 setAdjustReason('OPNAME_SURPLUS');
                 setAdjustModal('REVISION');
               }}
@@ -689,7 +747,9 @@ export function StockPage() {
             <button
               type="button"
               onClick={() => {
-                setAdjustVariantId(selectedProduct.variants[0]?.id ?? null);
+                setAdjustVariantId(
+                  variantMovementFilter !== 'ALL' ? variantMovementFilter : (selectedProduct.variants[0]?.id ?? null),
+                );
                 setAdjustReason('DAMAGED');
                 setAdjustModal('WASTE');
               }}
@@ -727,7 +787,37 @@ export function StockPage() {
             </div>
           </div>
 
-          {movements.length === 0 ? (
+          {hasVarList && (
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setVariantMovementFilter('ALL')}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  variantMovementFilter === 'ALL'
+                    ? 'bg-[#134E3E] text-white'
+                    : 'bg-white text-gray-600 shadow-2xs'
+                }`}
+              >
+                Semua Varian
+              </button>
+              {selectedProduct.variants.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setVariantMovementFilter(v.id)}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    variantMovementFilter === v.id
+                      ? 'bg-[#134E3E] text-white'
+                      : 'bg-white text-gray-600 shadow-2xs'
+                  }`}
+                >
+                  {v.variant_name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {filteredMovements.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center">
               <SearchX className="mb-3 h-14 w-14 text-[#134E3E]/70" strokeWidth={1.6} />
               <p className="text-base font-bold text-gray-800">Belum ada catatan keluar-masuk</p>
@@ -735,28 +825,44 @@ export function StockPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {movements.map((m) => (
-                <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3">
-                  <div>
-                    <p className="text-sm font-bold text-gray-900">
-                      {formatMovementLabel(m.movement_type)} • {m.note || 'Perubahan stok'}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {formatDateId(m.created_at)} {formatTimeId(m.created_at)} • Dicatat oleh {m.user_name ?? 'Sistem'}
-                    </p>
+              {filteredMovements.map((m) => {
+                const matchedVar = m.variant_id
+                  ? selectedProduct.variants.find((v) => v.id === m.variant_id)
+                  : null;
+                const varLabel = m.variant_name ?? matchedVar?.variant_name ?? null;
+                const unitLabel = (m.unit ?? matchedVar?.unit ?? matchedVar?.variant_name ?? selectedProduct.unit ?? '').trim();
+                return (
+                  <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {varLabel && (
+                          <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                            {varLabel}
+                          </span>
+                        )}
+                        <p className="text-sm font-bold text-gray-900">
+                          {formatMovementLabel(m.movement_type)} • {m.note || 'Perubahan stok'}
+                        </p>
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        {formatDateId(m.created_at)} {formatTimeId(m.created_at)} • Dicatat oleh {m.user_name ?? 'Sistem'}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p
+                        className={`text-sm font-extrabold ${
+                          m.qty_delta >= 0 ? 'text-[#1F7A5A]' : 'text-[#E5484D]'
+                        }`}
+                      >
+                        {m.qty_delta >= 0 ? `+${m.qty_delta}` : m.qty_delta} {unitLabel}
+                      </p>
+                      <p className="text-[11px] text-gray-500">
+                        Sisa: {m.stock_after} {unitLabel}
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p
-                      className={`text-sm font-extrabold ${
-                        m.qty_delta >= 0 ? 'text-[#1F7A5A]' : 'text-[#E5484D]'
-                      }`}
-                    >
-                      {m.qty_delta >= 0 ? `+${m.qty_delta}` : m.qty_delta}
-                    </p>
-                    <p className="text-[11px] text-gray-500">Sisa: {m.stock_after}</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </main>
@@ -972,7 +1078,9 @@ export function StockPage() {
             ) : (
               <div className="space-y-2.5">
                 {filteredProducts.map((prod) => {
-                  const isLow = prod.track_stock && prod.stock_qty <= prod.min_stock_alert;
+                  const isLow = isProductLowStock(prod);
+                  const hasVarList = prod.has_variants && prod.variants.length > 0;
+                  const unpriced = isProductUnpriced(prod);
                   return (
                     <div
                       key={prod.id}
@@ -996,7 +1104,7 @@ export function StockPage() {
                             <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[#134E3E] text-white">
                               <Camera className="h-4 w-4" />
                               <span className="mt-0.5 rounded-full bg-white px-1.5 text-[8px] font-bold text-[#134E3E]">
-                                {prod.unit}
+                                {hasVarList ? `${prod.variants.length} var` : prod.unit}
                               </span>
                             </div>
                           )}
@@ -1021,7 +1129,7 @@ export function StockPage() {
                                 <span className="whitespace-nowrap">
                                   Sisa Stok:{' '}
                                   <strong className={isLow ? 'text-[#E5484D]' : 'text-[#1F7A5A]'}>
-                                    {prod.stock_qty} {prod.unit}
+                                    {formatProductStockSummary(prod)}
                                   </strong>
                                 </span>
                               ) : (
@@ -1029,12 +1137,12 @@ export function StockPage() {
                                   Tanpa Hitung Stok
                                 </span>
                               )}
-                              {canViewPrices && prod.sell_price > 0 && (
+                              {canViewPrices && !unpriced && (
                                 <span className="whitespace-nowrap text-gray-500">
-                                  • <strong className="text-gray-800">{formatRp(prod.sell_price)}</strong>
+                                  • <strong className="text-gray-800">{formatProductPriceSummary(prod)}</strong>
                                 </span>
                               )}
-                              {prod.sell_price <= 0 && (
+                              {unpriced && (
                                 <span className="whitespace-nowrap font-bold text-amber-700">
                                   • Menunggu Harga Pemilik
                                 </span>
@@ -1053,7 +1161,7 @@ export function StockPage() {
                               >
                                 Aktifkan Hitung Stok
                               </button>
-                            ) : !prod.has_variants || prod.variants.length === 0 ? (
+                            ) : !hasVarList ? (
                               <>
                                 <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500">
                                   <span>Qty</span>
@@ -1137,20 +1245,21 @@ export function StockPage() {
                         </div>
                       </div>
 
-                      {/* Baris Varian jika punya ukuran/varian */}
-                      {prod.track_stock && prod.has_variants && prod.variants.length > 0 && (
+                      {/* Baris Varian jika punya satuan/varian */}
+                      {prod.track_stock && hasVarList && (
                         <div className="space-y-1.5 rounded-xl bg-[#F4F6F8] p-2.5">
                           {prod.variants.map((v) => {
                             const key = `${prod.id}::${v.id}`;
+                            const vUnit = (v.unit || v.variant_name).trim();
                             return (
                               <div
                                 key={v.id}
                                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs"
                               >
                                 <span className="font-bold text-gray-800">
-                                  Ukuran {v.variant_name} • Sisa:{' '}
+                                  {v.variant_name} • Sisa:{' '}
                                   <strong className="text-[#134E3E]">
-                                    {v.stock_qty} {v.unit}
+                                    {v.stock_qty} {vUnit}
                                   </strong>
                                 </span>
                                 <div className="flex items-center gap-1.5">
@@ -1441,25 +1550,37 @@ export function StockPage() {
                   Belum ada catatan keluar-masuk barang pada rentang tanggal ini.
                 </div>
               ) : (
-                allMovements.map((m) => (
-                  <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3 text-xs">
-                    <div>
-                      <p className="font-extrabold text-gray-900">
-                        {m.product_name ?? m.product_id} • {formatMovementLabel(m.movement_type)}
-                      </p>
-                      <p className="text-gray-600">{m.note}</p>
-                      <p className="text-[11px] text-gray-400">
-                        {formatDateId(m.created_at)} {formatTimeId(m.created_at)} • Oleh {m.user_name ?? 'Sistem'}
-                      </p>
+                allMovements.map((m) => {
+                  const unitLabel = (m.unit ?? '').trim();
+                  return (
+                    <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3 text-xs">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-extrabold text-gray-900">
+                            {m.product_name ?? m.product_id} • {formatMovementLabel(m.movement_type)}
+                          </p>
+                          {m.variant_name && !(m.product_name ?? '').includes(m.variant_name) && (
+                            <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                              {m.variant_name}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-gray-600">{m.note}</p>
+                        <p className="text-[11px] text-gray-400">
+                          {formatDateId(m.created_at)} {formatTimeId(m.created_at)} • Oleh {m.user_name ?? 'Sistem'}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className={`text-sm font-black ${m.qty_delta >= 0 ? 'text-[#1F7A5A]' : 'text-[#E5484D]'}`}>
+                          {m.qty_delta >= 0 ? `+${m.qty_delta}` : m.qty_delta} {unitLabel}
+                        </p>
+                        <p className="text-[11px] text-gray-500">
+                          Sisa: {m.stock_after} {unitLabel}
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className={`text-sm font-black ${m.qty_delta >= 0 ? 'text-[#1F7A5A]' : 'text-[#E5484D]'}`}>
-                        {m.qty_delta >= 0 ? `+${m.qty_delta}` : m.qty_delta}
-                      </p>
-                      <p className="text-[11px] text-gray-500">Sisa: {m.stock_after}</p>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -1536,133 +1657,215 @@ export function StockPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div>
-              <label htmlFor="st-item-unit" className="mb-1 block text-xs font-bold text-gray-700">
-                Satuan Jual
-              </label>
-              <input
-                id="st-item-unit"
-                required
-                value={itemUnit}
-                onChange={(e) => setItemUnit(e.target.value)}
-                placeholder="pcs / bks / dos / krg"
-                className="kasmini-input text-xs font-bold"
-              />
-            </div>
-            <div className="col-span-2">
-              <label htmlFor="st-item-bc" className="mb-1 block text-xs font-bold text-gray-700">
-                Nomor Barcode (Opsional)
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  id="st-item-bc"
-                  value={itemBarcode}
-                  onChange={(e) => setItemBarcode(e.target.value)}
-                  placeholder="Scan atau buat otomatis"
-                  className="kasmini-input flex-1 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={async () => setItemBarcode(await posApi.generateBarcode())}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-2.5 text-[11px] font-bold text-[#134E3E]"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> Buat
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScannerTarget('form');
-                    setScannerOpen(true);
-                  }}
-                  aria-label="Scan barcode barang"
-                  className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
-                >
-                  <ScanBarcode className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[#F4F6F8] p-3.5 space-y-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-gray-800">
-              <input
-                type="checkbox"
-                checked={itemTrackStock}
-                onChange={(e) => setItemTrackStock(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#134E3E]"
-              />
-              Hitung &amp; pantau sisa stok barang ini
-            </label>
-            {itemTrackStock && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="st-item-qty" className="mb-1 block text-xs font-bold text-gray-700">
-                    {editingItem ? 'Jumlah Stok Saat Ini' : 'Jumlah Stok Awal'}
-                  </label>
+          {editingItem?.has_variants && editingItem.variants.length > 0 ? (
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="st-item-bc" className="mb-1 block text-xs font-bold text-gray-700">
+                  Nomor Barcode (Opsional)
+                </label>
+                <div className="flex gap-1.5">
                   <input
-                    id="st-item-qty"
-                    type="number"
-                    min="0"
-                    step="1"
-                    disabled={Boolean(editingItem?.has_variants && editingItem.variants.length > 0)}
-                    value={itemStockQty}
-                    onChange={(e) => setItemStockQty(e.target.value)}
-                    className="kasmini-input font-extrabold text-[#134E3E] disabled:bg-gray-100 disabled:text-gray-500"
+                    id="st-item-bc"
+                    value={itemBarcode}
+                    onChange={(e) => setItemBarcode(e.target.value)}
+                    placeholder="Scan atau buat otomatis"
+                    className="kasmini-input flex-1 font-mono text-xs"
                   />
-                  {editingItem?.has_variants && editingItem.variants.length > 0 && (
-                    <p className="mt-1 text-[10px] font-semibold text-amber-700">
-                      Total otomatis dari semua varian. Ubah stok per varian di daftar utama.
+                  <button
+                    type="button"
+                    onClick={async () => setItemBarcode(await posApi.generateBarcode())}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-2.5 text-[11px] font-bold text-[#134E3E]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" /> Buat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScannerTarget('form');
+                      setScannerOpen(true);
+                    }}
+                    aria-label="Scan barcode barang"
+                    className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
+                  >
+                    <ScanBarcode className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#134E3E]/20 bg-[#E6F4EF]/50 p-3.5 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-extrabold text-[#134E3E]">
+                      Produk Multi-Varian ({editingItem.variants.length} varian)
                     </p>
+                    <p className="text-[11px] text-gray-600">
+                      Satuan, stok, dan harga dikelola langsung per varian.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = editingItem.id;
+                      setItemModalOpen(false);
+                      navigate(`/products/${targetId}/edit`);
+                    }}
+                    className="rounded-xl bg-[#134E3E] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#0E3B2F]"
+                  >
+                    Atur Varian &amp; Harga →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-bold text-gray-800">
+                    <input
+                      type="checkbox"
+                      checked={itemTrackStock}
+                      onChange={(e) => setItemTrackStock(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[#134E3E]"
+                    />
+                    Hitung &amp; pantau stok varian
+                  </label>
+                  {itemTrackStock && (
+                    <label className="flex items-center gap-2 font-bold text-gray-700">
+                      <span className="shrink-0">Ingatkan &le;</span>
+                      <input
+                        id="st-item-min"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={itemMinAlert}
+                        onChange={(e) => setItemMinAlert(e.target.value)}
+                        className="kasmini-input py-1.5 font-bold"
+                      />
+                    </label>
                   )}
                 </div>
-                <div>
-                  <label htmlFor="st-item-min" className="mb-1 block text-xs font-bold text-gray-700">
-                    Ingatkan Jika Sisa &le;
-                  </label>
-                  <input
-                    id="st-item-min"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={itemMinAlert}
-                    onChange={(e) => setItemMinAlert(e.target.value)}
-                    className="kasmini-input font-bold"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {canManagePricing ? (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="st-item-cost" className="mb-1 block text-xs font-bold text-gray-700">
-                  Harga Modal Beli
-                </label>
-                <CurrencyInput
-                  id="st-item-cost"
-                  value={itemCostPrice}
-                  onValueChange={setItemCostPrice}
-                  className="kasmini-input text-xs font-bold"
-                />
-              </div>
-              <div>
-                <label htmlFor="st-item-sell" className="mb-1 block text-xs font-bold text-gray-700">
-                  Harga Jual Toko
-                </label>
-                <CurrencyInput
-                  id="st-item-sell"
-                  value={itemSellPrice}
-                  onValueChange={setItemSellPrice}
-                  className="kasmini-input text-xs font-extrabold text-[#1F7A5A]"
-                />
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800">
-              Harga Modal &amp; Harga Jual akan diisi oleh <strong>Pemilik Toko</strong> melalui menu <em>Modal &amp; Harga Jual</em>.
-            </div>
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="st-item-unit" className="mb-1 block text-xs font-bold text-gray-700">
+                    Satuan Jual
+                  </label>
+                  <input
+                    id="st-item-unit"
+                    required
+                    value={itemUnit}
+                    onChange={(e) => setItemUnit(e.target.value)}
+                    placeholder="pcs / bks / dos / krg"
+                    className="kasmini-input text-xs font-bold"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label htmlFor="st-item-bc" className="mb-1 block text-xs font-bold text-gray-700">
+                    Nomor Barcode (Opsional)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      id="st-item-bc"
+                      value={itemBarcode}
+                      onChange={(e) => setItemBarcode(e.target.value)}
+                      placeholder="Scan atau buat otomatis"
+                      className="kasmini-input flex-1 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => setItemBarcode(await posApi.generateBarcode())}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-2.5 text-[11px] font-bold text-[#134E3E]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" /> Buat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScannerTarget('form');
+                        setScannerOpen(true);
+                      }}
+                      aria-label="Scan barcode barang"
+                      className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
+                    >
+                      <ScanBarcode className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-[#F4F6F8] p-3.5 space-y-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={itemTrackStock}
+                    onChange={(e) => setItemTrackStock(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[#134E3E]"
+                  />
+                  Hitung &amp; pantau sisa stok barang ini
+                </label>
+                {itemTrackStock && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="st-item-qty" className="mb-1 block text-xs font-bold text-gray-700">
+                        {editingItem ? 'Jumlah Stok Saat Ini' : 'Jumlah Stok Awal'}
+                      </label>
+                      <input
+                        id="st-item-qty"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={itemStockQty}
+                        onChange={(e) => setItemStockQty(e.target.value)}
+                        className="kasmini-input font-extrabold text-[#134E3E]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="st-item-min" className="mb-1 block text-xs font-bold text-gray-700">
+                        Ingatkan Jika Sisa &le;
+                      </label>
+                      <input
+                        id="st-item-min"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={itemMinAlert}
+                        onChange={(e) => setItemMinAlert(e.target.value)}
+                        className="kasmini-input font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {canManagePricing ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="st-item-cost" className="mb-1 block text-xs font-bold text-gray-700">
+                      Harga Modal Beli
+                    </label>
+                    <CurrencyInput
+                      id="st-item-cost"
+                      value={itemCostPrice}
+                      onValueChange={setItemCostPrice}
+                      className="kasmini-input text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="st-item-sell" className="mb-1 block text-xs font-bold text-gray-700">
+                      Harga Jual Toko
+                    </label>
+                    <CurrencyInput
+                      id="st-item-sell"
+                      value={itemSellPrice}
+                      onValueChange={setItemSellPrice}
+                      className="kasmini-input text-xs font-extrabold text-[#1F7A5A]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+                  Harga Modal &amp; Harga Jual akan diisi oleh <strong>Pemilik Toko</strong> melalui menu <em>Modal &amp; Harga Jual</em>.
+                </div>
+              )}
+            </>
           )}
 
           <button

@@ -195,6 +195,7 @@ impl Database {
                                 sku_code = COALESCE(excluded.sku_code, products.sku_code),
                                 barcode = excluded.barcode,
                                 unit = excluded.unit,
+                                has_variants = excluded.has_variants,
                                 track_stock = excluded.track_stock,
                                 stock_qty = excluded.stock_qty,
                                 min_stock_alert = excluded.min_stock_alert,
@@ -224,6 +225,51 @@ impl Database {
                             ],
                         )
                         .map_err(map_db_err)?;
+
+                        if let Some(variants) = v["variants"].as_array() {
+                            let _ = tx.execute(
+                                "UPDATE product_variants SET deleted_at = ?1 WHERE product_id = ?2",
+                                params![now, id],
+                            );
+                            for var in variants {
+                                let vid = var["id"].as_str().unwrap_or_default();
+                                let vname = var["variant_name"].as_str().unwrap_or_default().trim();
+                                if vid.is_empty() || vname.is_empty() {
+                                    continue;
+                                }
+                                let vunit = var["unit"]
+                                    .as_str()
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .unwrap_or(vname);
+                                let _ = tx.execute(
+                                    "INSERT INTO product_variants (id, product_id, variant_name, barcode, unit, stock_qty, cost_price, sell_price, deleted_at, updated_hlc, created_at, updated_at)
+                                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, ?9, ?10, ?10)
+                                     ON CONFLICT(id) DO UPDATE SET
+                                        variant_name = excluded.variant_name,
+                                        barcode = excluded.barcode,
+                                        unit = excluded.unit,
+                                        stock_qty = excluded.stock_qty,
+                                        cost_price = excluded.cost_price,
+                                        sell_price = excluded.sell_price,
+                                        deleted_at = NULL,
+                                        updated_hlc = excluded.updated_hlc,
+                                        updated_at = excluded.updated_at",
+                                    params![
+                                        vid,
+                                        id,
+                                        vname,
+                                        var["barcode"].as_str(),
+                                        vunit,
+                                        var["stock_qty"].as_f64().unwrap_or(0.0),
+                                        var["cost_price"].as_i64().unwrap_or(0),
+                                        var["sell_price"].as_i64().unwrap_or(0),
+                                        d.hlc_ts,
+                                        now,
+                                    ],
+                                );
+                            }
+                        }
                         applied += 1;
                     }
                 }

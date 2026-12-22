@@ -527,3 +527,185 @@ fn negative_stock_guard_delete_guard_and_log_center_json_contract() {
     assert!(health_json.get("failed_count").is_some());
     assert_eq!(health_json.get("items").unwrap().as_array().unwrap().len(), 8);
 }
+
+#[test]
+fn variant_unit_stock_deduction_and_58mm_receipt_wrapping() {
+    let db = Database::open_in_memory().expect("open in-memory db");
+    let (_, owner_ctx) = db.login_with_password("owner", "owner123").expect("owner login");
+    let (_, dev_ctx) = db.login_with_password("dev", "dev12345").expect("dev login");
+
+    // Set store phone to "-" to verify placeholder phone is omitted on receipt
+    let store = db.get_dashboard_summary(&owner_ctx).unwrap().store;
+    db.update_store(
+        &owner_ctx,
+        pos_db::operations::UpdateStoreInput {
+            name: store.name,
+            address: store.address,
+            phone: "-".into(),
+            receipt_header: store.receipt_header,
+            receipt_footer: store.receipt_footer,
+            tax_rate_bps: 0,
+            allow_neg_stock: false,
+        },
+    )
+    .unwrap();
+
+    // Create multi-variant product with single-entry variant units ("ikat" & "karung")
+    let prod = db
+        .upsert_product(
+            &owner_ctx,
+            pos_db::catalog::UpsertProductInput {
+                id: None,
+                category_id: None,
+                name: "k atom bening".into(),
+                sku_code: Some("BRG-ATOM".into()),
+                barcode: None,
+                barcode_type: None,
+                photo_path: None,
+                unit: "".into(),
+                has_variants: true,
+                track_stock: true,
+                stock_qty: 0.0,
+                min_stock_alert: Some(3.0),
+                cost_price: 0,
+                sell_price: 0,
+                is_favorite: Some(false),
+                variants: Some(vec![
+                    pos_db::catalog::VariantInput {
+                        id: None,
+                        variant_name: "ikat".into(),
+                        barcode: None,
+                        unit: "".into(), // should fall back to variant_name ("ikat")
+                        stock_qty: 10.0,
+                        cost_price: 12_000,
+                        sell_price: 15_000,
+                    },
+                    pos_db::catalog::VariantInput {
+                        id: None,
+                        variant_name: "karung".into(),
+                        barcode: None,
+                        unit: "karung".into(),
+                        stock_qty: 5.0,
+                        cost_price: 1_000_000,
+                        sell_price: 1_120_000,
+                    },
+                ]),
+            },
+        )
+        .expect("upsert variant product");
+
+    assert_eq!(prod.variants.len(), 2);
+    let ikat = prod.variants.iter().find(|v| v.variant_name == "ikat").unwrap();
+    let karung = prod.variants.iter().find(|v| v.variant_name == "karung").unwrap();
+    assert_eq!(ikat.unit, "ikat");
+    assert_eq!(karung.unit, "karung");
+    assert_eq!(prod.stock_qty, 15.0);
+    assert_eq!(prod.sell_price, 15_000);
+
+    // Checkout 4 ikat + 1 karung
+    let tx = db
+        .create_transaction(
+            &owner_ctx,
+            CheckoutRequest {
+                customer_id: None,
+                shift_id: None,
+                items: vec![
+                    CheckoutItemRequest {
+                        product_id: prod.id.clone(),
+                        variant_id: Some(ikat.id.clone()),
+                        qty: 4.0,
+                        line_discount: None,
+                    },
+                    CheckoutItemRequest {
+                        product_id: prod.id.clone(),
+                        variant_id: Some(karung.id.clone()),
+                        qty: 1.0,
+                        line_discount: None,
+                    },
+                ],
+                order_discount: None,
+                payment_method_id: "01JPOSPMETHODCASH000000001".into(),
+                paid_amount: 1_180_000,
+                payment_reference: None,
+                payments: None,
+                discount_override_pin: None,
+                discount_approval_id: None,
+            },
+        )
+        .expect("checkout variants");
+
+    assert_eq!(tx.items.len(), 2);
+    assert_eq!(tx.items[0].product_name, "k atom bening - ikat");
+    assert_eq!(tx.items[0].unit, "ikat");
+    assert_eq!(tx.items[1].product_name, "k atom bening - karung");
+    assert_eq!(tx.items[1].unit, "karung");
+
+    // Verify 58mm ESC/POS receipt has zero line overflow (> 32 chars), prints "4 ikat", and omits "Telp/WA: -"
+    let updated_store = db.get_dashboard_summary(&owner_ctx).unwrap().store;
+    let receipt_58 = pos_core::escpos::format_receipt_text(&updated_store, &tx, 32);
+    assert!(receipt_58.contains("4 ikat x Rp. 15,000"));
+    assert!(receipt_58.contains("1 karung x Rp. 1,120,000"));
+    assert!(!receipt_58.contains("Telp/WA:"));
+    for line in receipt_58.lines() {
+        assert!(
+            line.chars().count() <= 32,
+            "58mm receipt line exceeded 32 chars ({}): '{}'",
+            line.chars().count(),
+            line
+        );
+    }
+
+    // Verify variant stock deduction & movement metadata
+    let refreshed = db
+        .list_products(
+            &owner_ctx,
+            &pos_db::catalog::ProductQuery {
+                search: Some("k atom bening".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let p_after = refreshed.into_iter().find(|p| p.id == prod.id).unwrap();
+    let ikat_after = p_after.variants.iter().find(|v| v.id == ikat.id).unwrap();
+    let karung_after = p_after.variants.iter().find(|v| v.id == karung.id).unwrap();
+    assert_eq!(ikat_after.stock_qty, 6.0);
+    assert_eq!(karung_after.stock_qty, 4.0);
+    assert_eq!(p_after.stock_qty, 10.0);
+
+    let movs = db
+        .list_stock_movements(&owner_ctx, Some(&prod.id), None, None, None)
+        .unwrap();
+    assert_eq!(movs.len(), 2);
+    let ikat_mov = movs.iter().find(|m| m.variant_id.as_deref() == Some(&ikat.id)).unwrap();
+    assert_eq!(ikat_mov.variant_name.as_deref(), Some("ikat"));
+    assert_eq!(ikat_mov.unit.as_deref(), Some("ikat"));
+    assert_eq!(ikat_mov.stock_after, 6.0);
+
+    let karung_mov = movs.iter().find(|m| m.variant_id.as_deref() == Some(&karung.id)).unwrap();
+    assert_eq!(karung_mov.variant_name.as_deref(), Some("karung"));
+    assert_eq!(karung_mov.unit.as_deref(), Some("karung"));
+    assert_eq!(karung_mov.stock_after, 4.0);
+
+    let health = db.run_backend_health_check(&dev_ctx).unwrap();
+    let variant_check = health
+        .items
+        .iter()
+        .find(|i| i.code == "variant_stock_parity")
+        .unwrap();
+    assert!(
+        variant_check.passed,
+        "variant_stock_parity health check must pass: {}",
+        variant_check.detail
+    );
+    let pay_check = health
+        .items
+        .iter()
+        .find(|i| i.code == "transaction_payment_parity")
+        .unwrap();
+    assert!(
+        pay_check.passed,
+        "transaction_payment_parity health check must pass: {}",
+        pay_check.detail
+    );
+}
+

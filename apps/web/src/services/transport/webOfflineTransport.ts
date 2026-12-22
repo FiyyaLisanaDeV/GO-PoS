@@ -366,6 +366,27 @@ class WebOfflineDatabase {
             prod.sku_code = `BRG-${String(idx + 1).padStart(3, '0')}`;
             migrated = true;
           }
+          if (prod.has_variants && prod.variants.length > 0) {
+            const parentUnitLower = (prod.unit ?? '').trim().toLowerCase();
+            let hasPositiveVariantStock = false;
+            for (const v of prod.variants) {
+              const vName = (v.variant_name ?? '').trim();
+              const vUnit = (v.unit ?? '').trim();
+              if (
+                vName &&
+                (!vUnit || (vUnit.toLowerCase() === parentUnitLower && vName.toLowerCase() !== vUnit.toLowerCase()))
+              ) {
+                v.unit = vName;
+                migrated = true;
+              }
+              if ((v.stock_qty ?? 0) > 0) hasPositiveVariantStock = true;
+            }
+            if (!prod.track_stock && hasPositiveVariantStock) {
+              prod.track_stock = true;
+              prod.stock_qty = prod.variants.reduce((s, v) => s + (v.stock_qty ?? 0), 0);
+              migrated = true;
+            }
+          }
         });
         if (migrated) this.save(parsed);
         return parsed;
@@ -718,22 +739,44 @@ class WebOfflineDatabase {
 
         const mappedVariants = (input.variants ?? existing?.variants ?? []).map((v) => {
           const origVar = existing?.variants.find((ev) => ev.id === v.id);
+          const cleanName = v.variant_name.trim();
           return {
             id: v.id || uid('01JVAR'),
             product_id: id,
-            variant_name: v.variant_name,
+            variant_name: cleanName,
             barcode: v.barcode ?? null,
-            unit: v.unit || input.unit || 'pcs',
+            unit: v.unit?.trim() || cleanName || input.unit?.trim() || 'pcs',
             stock_qty: v.stock_qty,
             cost_price: canPrice ? v.cost_price : (origVar?.cost_price ?? 0),
             sell_price: canPrice ? v.sell_price : (origVar?.sell_price ?? 0),
           };
         });
 
-        const totalVariantStock =
-          input.has_variants && mappedVariants.length > 0
-            ? mappedVariants.reduce((s, v) => s + v.stock_qty, 0)
-            : input.stock_qty;
+        const hasActiveVariants = input.has_variants && mappedVariants.length > 0;
+        const totalVariantStock = hasActiveVariants
+          ? mappedVariants.reduce((s, v) => s + v.stock_qty, 0)
+          : input.stock_qty;
+
+        const derivedUnit = hasActiveVariants
+          ? input.unit?.trim() || mappedVariants[0]?.unit || mappedVariants[0]?.variant_name || 'pcs'
+          : input.unit?.trim() || 'pcs';
+
+        const positiveVariantSells = mappedVariants.map((v) => v.sell_price).filter((p) => p > 0);
+        const positiveVariantCosts = mappedVariants.map((v) => v.cost_price ?? 0).filter((p) => p > 0);
+        const resolvedCost = canPrice
+          ? input.cost_price > 0
+            ? input.cost_price
+            : hasActiveVariants && positiveVariantCosts.length > 0
+              ? Math.min(...positiveVariantCosts)
+              : input.cost_price
+          : (existing?.cost_price ?? 0);
+        const resolvedSell = canPrice
+          ? input.sell_price > 0
+            ? input.sell_price
+            : hasActiveVariants && positiveVariantSells.length > 0
+              ? Math.min(...positiveVariantSells)
+              : input.sell_price
+          : (existing?.sell_price ?? 0);
 
         const nextSkuNumber = this.data.products.length + 1;
         const resolvedSku =
@@ -751,14 +794,14 @@ class WebOfflineDatabase {
           barcode: input.barcode?.trim() || null,
           barcode_type: input.barcode_type || 'EAN13',
           photo_path: input.photo_path !== undefined ? input.photo_path : (existing?.photo_path ?? null),
-          unit: input.unit.trim() || 'pcs',
+          unit: derivedUnit,
           has_variants: input.has_variants,
           track_stock: input.track_stock,
           stock_qty: totalVariantStock,
           min_stock_alert: input.min_stock_alert ?? existing?.min_stock_alert ?? 5,
           // Anti Price-Wiping Guard: Non-Owner (ADMIN_STOK) NEVER overwrites existing cost_price or sell_price!
-          cost_price: canPrice ? input.cost_price : (existing?.cost_price ?? 0),
-          sell_price: canPrice ? input.sell_price : (existing?.sell_price ?? 0),
+          cost_price: resolvedCost,
+          sell_price: resolvedSell,
           is_favorite: input.is_favorite ?? existing?.is_favorite ?? false,
           variants: mappedVariants,
           wholesale_tiers: existing?.wholesale_tiers ?? [],
@@ -868,8 +911,10 @@ class WebOfflineDatabase {
           id: uid('01JMOV'),
           store_id: this.data.store.id,
           product_id: prod.id,
-          product_name: targetVar ? `${prod.name} (${targetVar.variant_name})` : prod.name,
+          product_name: targetVar ? `${prod.name} - ${targetVar.variant_name}` : prod.name,
           variant_id: targetVar?.id ?? input.variant_id ?? null,
+          variant_name: targetVar?.variant_name ?? null,
+          unit: targetVar ? (targetVar.unit || targetVar.variant_name || prod.unit) : prod.unit,
           user_id: u.id,
           user_name: u.full_name,
           movement_type: input.movement_type,
@@ -963,13 +1008,17 @@ class WebOfflineDatabase {
           totalCost += Math.round(baseCost * item.qty);
           totalItems += Math.ceil(item.qty);
 
+          const resolvedUnit = variant
+            ? (variant.unit?.trim() || variant.variant_name?.trim() || prod.unit)
+            : prod.unit;
+
           items.push({
             id: uid('01JTXI'),
             transaction_id: txId,
             product_id: prod.id,
             variant_id: variant?.id ?? null,
             product_name: variant ? `${prod.name} - ${variant.variant_name}` : prod.name,
-            unit: variant?.unit ?? prod.unit,
+            unit: resolvedUnit,
             qty: item.qty,
             cost_price: baseCost,
             unit_price: unitPrice,
@@ -979,19 +1028,28 @@ class WebOfflineDatabase {
           });
 
           if (prod.track_stock) {
-            if (variant) variant.stock_qty -= item.qty;
-            prod.stock_qty -= item.qty;
+            let stockAfter: number;
+            if (variant) {
+              variant.stock_qty -= item.qty;
+              stockAfter = variant.stock_qty;
+              prod.stock_qty = prod.variants.reduce((s, v) => s + v.stock_qty, 0);
+            } else {
+              prod.stock_qty -= item.qty;
+              stockAfter = prod.stock_qty;
+            }
             const mov: StockMovement = {
               id: uid('01JMOV'),
               store_id: this.data.store.id,
               product_id: prod.id,
-              product_name: prod.name,
+              product_name: variant ? `${prod.name} - ${variant.variant_name}` : prod.name,
               variant_id: variant?.id ?? null,
+              variant_name: variant?.variant_name ?? null,
+              unit: resolvedUnit,
               user_id: u.id,
               user_name: u.full_name,
               movement_type: 'USAGE',
               qty_delta: -item.qty,
-              stock_after: prod.stock_qty,
+              stock_after: stockAfter,
               reference_id: txId,
               note: 'Penjualan Kasir',
               created_at: now,
@@ -1187,8 +1245,10 @@ class WebOfflineDatabase {
               id: uid('01JMOV'),
               store_id: this.data.store.id,
               product_id: prod.id,
-              product_name: targetVar ? `${prod.name} (${targetVar.variant_name})` : prod.name,
+              product_name: targetVar ? `${prod.name} - ${targetVar.variant_name}` : prod.name,
               variant_id: item.variant_id,
+              variant_name: targetVar?.variant_name ?? null,
+              unit: targetVar ? (targetVar.unit || targetVar.variant_name || prod.unit) : prod.unit,
               user_id: u.id,
               user_name: u.full_name,
               movement_type: 'VOID_RETURN',

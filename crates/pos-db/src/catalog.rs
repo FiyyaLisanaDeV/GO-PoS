@@ -517,6 +517,8 @@ impl Database {
 
             for v in variants {
                 let vid = v.id.clone().unwrap_or_else(new_ulid);
+                let v_name = v.variant_name.trim();
+                let v_unit = if v.unit.trim().is_empty() { v_name } else { v.unit.trim() };
                 let (v_cost, v_sell) = if !can_view_cost {
                     tx.query_row(
                         "SELECT cost_price, sell_price FROM product_variants WHERE id = ?1 AND product_id = ?2",
@@ -543,9 +545,9 @@ impl Database {
                     params![
                         vid,
                         id,
-                        v.variant_name.trim(),
+                        v_name,
                         v.barcode.as_deref().filter(|b| !b.trim().is_empty()),
-                        v.unit.trim(),
+                        v_unit,
                         v.stock_qty,
                         v_cost,
                         v_sell,
@@ -557,9 +559,32 @@ impl Database {
             }
 
             if input.has_variants && !variants.is_empty() {
+                let first_unit = variants
+                    .first()
+                    .map(|v| {
+                        if v.unit.trim().is_empty() {
+                            v.variant_name.trim()
+                        } else {
+                            v.unit.trim()
+                        }
+                    })
+                    .filter(|u| !u.is_empty())
+                    .unwrap_or(unit);
+
                 tx.execute(
-                    "UPDATE products SET stock_qty = COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL), 0) WHERE id = ?1",
-                    params![id],
+                    "UPDATE products
+                     SET stock_qty = COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL), 0),
+                         unit = CASE WHEN TRIM(COALESCE(unit, '')) = '' THEN ?2 ELSE unit END,
+                         sell_price = CASE
+                           WHEN sell_price <= 0 THEN COALESCE((SELECT MIN(sell_price) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL AND sell_price > 0), 0)
+                           ELSE sell_price
+                         END,
+                         cost_price = CASE
+                           WHEN cost_price <= 0 THEN COALESCE((SELECT MIN(cost_price) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL AND cost_price > 0), 0)
+                           ELSE cost_price
+                         END
+                     WHERE id = ?1",
+                    params![id, first_unit],
                 )
                 .map_err(map_db_err)?;
             }
@@ -751,11 +776,11 @@ impl Database {
             )
             .unwrap_or(true);
 
-        let (p_has_variants, p_stock_qty): (bool, f64) = tx
+        let (p_name, p_unit, p_has_variants, p_stock_qty): (String, String, bool, f64) = tx
             .query_row(
-                "SELECT has_variants, stock_qty FROM products WHERE id = ?1 AND store_id = ?2 AND deleted_at IS NULL",
+                "SELECT name, unit, has_variants, stock_qty FROM products WHERE id = ?1 AND store_id = ?2 AND deleted_at IS NULL",
                 params![input.product_id, ctx.store_id],
-                |r| Ok((r.get::<_, i64>(0)? != 0, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? != 0, r.get(3)?)),
             )
             .map_err(|_| DomainError::NotFound(format!("Produk {}", input.product_id)))?;
 
@@ -765,18 +790,26 @@ impl Database {
             ));
         }
 
-        let current_stock: f64 = if let Some(vid) = &input.variant_id {
-            tx.query_row(
-                "SELECT v.stock_qty FROM product_variants v
-                 JOIN products p ON p.id = v.product_id
-                 WHERE v.id = ?1 AND v.product_id = ?2 AND p.store_id = ?3 AND v.deleted_at IS NULL AND p.deleted_at IS NULL",
-                params![vid, input.product_id, ctx.store_id],
-                |r| r.get(0),
-            )
-            .map_err(|_| DomainError::NotFound(format!("Varian {vid}")))?
-        } else {
-            p_stock_qty
-        };
+        let (current_stock, resolved_variant_name, resolved_unit): (f64, Option<String>, String) =
+            if let Some(vid) = &input.variant_id {
+                let (v_stock, v_name, v_unit): (f64, String, String) = tx
+                    .query_row(
+                        "SELECT v.stock_qty, v.variant_name, v.unit FROM product_variants v
+                         JOIN products p ON p.id = v.product_id
+                         WHERE v.id = ?1 AND v.product_id = ?2 AND p.store_id = ?3 AND v.deleted_at IS NULL AND p.deleted_at IS NULL",
+                        params![vid, input.product_id, ctx.store_id],
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                    )
+                    .map_err(|_| DomainError::NotFound(format!("Varian {vid}")))?;
+                let eff_unit = if v_unit.trim().is_empty() {
+                    v_name.trim().to_string()
+                } else {
+                    v_unit.trim().to_string()
+                };
+                (v_stock, Some(v_name), eff_unit)
+            } else {
+                (p_stock_qty, None, p_unit)
+            };
 
         let (delta, new_stock) = match input.movement_type {
             StockMovementType::Restock => {
@@ -853,12 +886,18 @@ impl Database {
         )
         .map_err(map_db_err)?;
 
+        let display_name = match &resolved_variant_name {
+            Some(vn) => format!("{p_name} - {vn}"),
+            None => p_name,
+        };
         let mov = StockMovement {
             id: mov_id.clone(),
             store_id: ctx.store_id.clone(),
             product_id: input.product_id,
-            product_name: None,
+            product_name: Some(display_name),
             variant_id: input.variant_id,
+            variant_name: resolved_variant_name,
+            unit: Some(resolved_unit),
             user_id: ctx.user_id.clone(),
             user_name: Some(ctx.full_name.clone()),
             movement_type: input.movement_type,
@@ -885,10 +924,19 @@ impl Database {
         let conn = self.conn()?;
         let mut stmt = conn
             .prepare(
-                "SELECT m.id, m.store_id, m.product_id, p.name, m.variant_id, m.user_id, u.full_name,
+                "SELECT m.id, m.store_id, m.product_id,
+                        CASE
+                          WHEN pv.variant_name IS NOT NULL AND TRIM(pv.variant_name) <> ''
+                          THEN p.name || ' - ' || pv.variant_name
+                          ELSE p.name
+                        END AS display_name,
+                        m.variant_id, pv.variant_name,
+                        COALESCE(NULLIF(TRIM(pv.unit), ''), NULLIF(TRIM(pv.variant_name), ''), p.unit) AS resolved_unit,
+                        m.user_id, u.full_name,
                         m.movement_type, m.qty_delta, m.stock_after, m.reference_id, m.note, m.created_at
                  FROM stock_movements m
                  JOIN products p ON p.id = m.product_id
+                 LEFT JOIN product_variants pv ON pv.id = m.variant_id
                  LEFT JOIN users u ON u.id = m.user_id
                  WHERE m.store_id = ?1
                    AND (?2 IS NULL OR m.product_id = ?2)
@@ -904,7 +952,7 @@ impl Database {
             .query_map(
                 params![ctx.store_id, product_id, movement_type, date_from, date_to],
                 |r| {
-                    let mt_str: String = r.get(7)?;
+                    let mt_str: String = r.get(9)?;
                     let mt = match mt_str.as_str() {
                         "RESTOCK" => StockMovementType::Restock,
                         "REVISION" => StockMovementType::Revision,
@@ -918,14 +966,16 @@ impl Database {
                         product_id: r.get(2)?,
                         product_name: r.get(3)?,
                         variant_id: r.get(4)?,
-                        user_id: r.get(5)?,
-                        user_name: r.get(6)?,
+                        variant_name: r.get(5)?,
+                        unit: r.get(6)?,
+                        user_id: r.get(7)?,
+                        user_name: r.get(8)?,
                         movement_type: mt,
-                        qty_delta: r.get(8)?,
-                        stock_after: r.get(9)?,
-                        reference_id: r.get(10)?,
-                        note: r.get(11)?,
-                        created_at: r.get(12)?,
+                        qty_delta: r.get(10)?,
+                        stock_after: r.get(11)?,
+                        reference_id: r.get(12)?,
+                        note: r.get(13)?,
+                        created_at: r.get(14)?,
                     })
                 },
             )

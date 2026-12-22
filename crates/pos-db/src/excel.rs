@@ -93,7 +93,7 @@ impl Database {
             .set_background_color(0x134E3E)
             .set_font_color(0xFFFFFF);
 
-        let headers = ["Tanggal", "Produk", "Jenis", "Perubahan", "Stok Akhir", "Petugas", "Catatan"];
+        let headers = ["Tanggal", "Produk", "Satuan", "Jenis", "Perubahan", "Stok Akhir", "Petugas", "Catatan"];
         for (col, title) in headers.iter().enumerate() {
             sheet
                 .write_string_with_format(0, col as u16, *title, &header_fmt)
@@ -106,13 +106,16 @@ impl Database {
             sheet
                 .write_string(row, 1, m.product_name.as_deref().unwrap_or(&m.product_id))
                 .map_err(map_xlsx)?;
-            sheet.write_string(row, 2, m.movement_type.as_str()).map_err(map_xlsx)?;
-            sheet.write_number(row, 3, m.qty_delta).map_err(map_xlsx)?;
-            sheet.write_number(row, 4, m.stock_after).map_err(map_xlsx)?;
             sheet
-                .write_string(row, 5, m.user_name.as_deref().unwrap_or(&m.user_id))
+                .write_string(row, 2, m.unit.as_deref().unwrap_or("-"))
                 .map_err(map_xlsx)?;
-            sheet.write_string(row, 6, &m.note).map_err(map_xlsx)?;
+            sheet.write_string(row, 3, m.movement_type.as_str()).map_err(map_xlsx)?;
+            sheet.write_number(row, 4, m.qty_delta).map_err(map_xlsx)?;
+            sheet.write_number(row, 5, m.stock_after).map_err(map_xlsx)?;
+            sheet
+                .write_string(row, 6, m.user_name.as_deref().unwrap_or(&m.user_id))
+                .map_err(map_xlsx)?;
+            sheet.write_string(row, 7, &m.note).map_err(map_xlsx)?;
         }
 
         sheet.autofit();

@@ -54,6 +54,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0009_log_center_diagnostics",
         include_str!("../../../migrations/0009_log_center_diagnostics.sql"),
     ),
+    (
+        "0010_fix_variant_units_and_stock",
+        include_str!("../../../migrations/0010_fix_variant_units_and_stock.sql"),
+    ),
 ];
 
 #[derive(Debug, Clone)]

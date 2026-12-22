@@ -190,7 +190,12 @@ impl Database {
                         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                     )
                     .map_err(|_| DomainError::NotFound(format!("Varian {vid}")))?;
-                (format!("{p_name} - {v_name}"), v_unit, v_cost, v_sell)
+                let resolved_unit = if v_unit.trim().is_empty() {
+                    v_name.trim().to_string()
+                } else {
+                    v_unit.trim().to_string()
+                };
+                (format!("{p_name} - {v_name}"), resolved_unit, v_cost, v_sell)
             } else {
                 (p_name, p_unit, p_cost, p_sell)
             };

@@ -1,5 +1,11 @@
 import type { Store, Transaction } from '../types/pos';
-import { formatDateId, formatRp, formatTimeId, formatTxStatusLabel } from '../utils/format';
+import {
+  formatDateId,
+  formatRp,
+  formatTimeId,
+  formatTxStatusLabel,
+  isValidPhoneDisplay,
+} from '../utils/format';
 
 interface ReceiptPreviewCardProps {
   store?: Store;
@@ -31,7 +37,9 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
         </span>
         <p className="mt-1.5 text-base font-black tracking-wide">{storeName}</p>
         {store?.address && <p className="mt-0.5 text-[11px] text-white/85">{store.address}</p>}
-        {store?.phone && <p className="text-[11px] font-semibold text-emerald-200">Telp / WA: {store.phone}</p>}
+        {isValidPhoneDisplay(store?.phone) && (
+          <p className="text-[11px] font-semibold text-emerald-200">Telp / WA: {store?.phone?.trim()}</p>
+        )}
         {store?.receipt_header && (
           <p className="mt-0.5 text-[11px] italic text-white/80">{store.receipt_header}</p>
         )}
@@ -85,9 +93,9 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
               : item.qty.toFixed(2).replace(/\.?0+$/, '');
             return (
               <div key={item.id} className="py-2 first:pt-0 last:pb-0">
-                <p className="text-xs font-bold text-gray-900">{item.product_name}</p>
+                <p className="text-xs font-bold text-gray-900 break-words">{item.product_name}</p>
                 <div className="mt-0.5 flex items-baseline justify-between gap-2 text-xs">
-                  <span className="tabular-nums text-gray-500">
+                  <span className="min-w-0 tabular-nums text-gray-500">
                     {qtyClean} {item.unit} &times; {formatRp(item.unit_price)}
                     {item.is_wholesale && (
                       <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-[#134E3E]">
@@ -95,7 +103,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 font-extrabold tabular-nums text-gray-900">
+                  <span className="shrink-0 whitespace-nowrap font-extrabold tabular-nums text-gray-900">
                     {formatRp(item.subtotal)}
                   </span>
                 </div>

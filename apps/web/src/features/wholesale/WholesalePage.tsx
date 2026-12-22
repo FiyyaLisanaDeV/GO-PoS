@@ -6,7 +6,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
 import type { Product } from '../../types/pos';
-import { formatRp } from '../../utils/format';
+import { formatProductPriceSummary, formatProductStockSummary, formatRp } from '../../utils/format';
 
 export function WholesalePage() {
   const { showToast } = usePosStore();
@@ -125,9 +125,11 @@ export function WholesalePage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-gray-900">{prod.name}</p>
                   <p className="text-xs tabular-nums text-gray-500">
-                    Stok : {prod.track_stock ? `${prod.stock_qty} ${prod.unit}` : 'Tanpa Stok'}
+                    Stok : {formatProductStockSummary(prod)}
                   </p>
-                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#1F7A5A]">{formatRp(prod.sell_price)}</p>
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#1F7A5A]">
+                    {formatProductPriceSummary(prod)}
+                  </p>
                 </div>
               </div>
               <div className="text-right shrink-0">

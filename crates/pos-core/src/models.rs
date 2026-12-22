@@ -131,6 +131,10 @@ pub struct StockMovement {
     pub product_id: String,
     pub product_name: Option<String>,
     pub variant_id: Option<String>,
+    #[serde(default)]
+    pub variant_name: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
     pub user_id: String,
     pub user_name: Option<String>,
     pub movement_type: StockMovementType,

@@ -1,5 +1,11 @@
 import type { Store, Transaction } from '../../types/pos';
-import { formatDateId, formatRp, formatTimeId, formatTxStatusLabel } from '../../utils/format';
+import {
+  formatDateId,
+  formatRp,
+  formatTimeId,
+  formatTxStatusLabel,
+  isValidPhoneDisplay,
+} from '../../utils/format';
 
 export interface RenderedReceiptImage {
   base64: string;
@@ -111,7 +117,7 @@ export async function renderReceiptToPng(
 
   const storeName = (store?.name?.trim() || 'TOKO PLASTIK ARISCA').toUpperCase();
   const storeAddress = store?.address?.trim() || '';
-  const storePhone = store?.phone?.trim() || '';
+  const storePhone = isValidPhoneDisplay(store?.phone) ? store!.phone.trim() : '';
   const storeHeader = store?.receipt_header?.trim() || '';
   const storeFooter = store?.receipt_footer?.trim() || DEFAULT_STORE_GREETING;
 
@@ -453,15 +459,26 @@ export async function renderReceiptToPng(
 }
 
 /**
- * Generates clean, high-contrast printable HTML for Android PrintManager (PDF / Wi-Fi / Thermal service).
+ * Generates clean, high-contrast, zero-page-margin printable HTML for 58mm & 80mm thermal printers
+ * (Desktop WebView2 / Browser hidden iframe & Android PrintManager).
  */
 export function buildReceiptPrintHtml(
   store: Store | undefined,
   tx: Transaction,
   paperWidth: 58 | 80 = 58,
 ): string {
+  const is80 = paperWidth >= 80;
+  const paperMm = is80 ? 80 : 58;
+  const padTop = is80 ? '3mm' : '2.5mm';
+  const padX = is80 ? '4mm' : '3mm';
+  const padBottom = is80 ? '6mm' : '5mm';
+  const baseFontPx = is80 ? '11.5px' : '9.8px';
+  const storeFontPx = is80 ? '16px' : '13.5px';
+  const totalFontPx = is80 ? '14.5px' : '12.5px';
+  const metaFontPx = is80 ? '10.5px' : '9px';
+
   const storeName = (store?.name?.trim() || 'TOKO PLASTIK ARISCA').toUpperCase();
-  const widthCss = paperWidth >= 80 ? '76mm' : '54mm';
+  const storePhone = isValidPhoneDisplay(store?.phone) ? store!.phone.trim() : '';
   const remainingDue = Math.max(0, tx.total_amount - tx.paid_amount);
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -471,11 +488,11 @@ export function buildReceiptPrintHtml(
       (item) => `
       <div class="item">
         <div class="item-name">${esc(item.product_name)}</div>
-        <div class="row">
-          <span class="muted">${esc(formatQtyText(item.qty, item.unit))} &times; ${esc(formatRp(item.unit_price))}${item.is_wholesale ? ' (Grosir)' : ''}</span>
-          <span class="bold">${esc(formatRp(item.subtotal))}</span>
+        <div class="item-detail">
+          <span class="item-qty">${esc(formatQtyText(item.qty, item.unit))} &times; ${esc(formatRp(item.unit_price))}${item.is_wholesale ? ' <span class="tag-ws">Grosir</span>' : ''}</span>
+          <span class="item-sub">${esc(formatRp(item.subtotal))}</span>
         </div>
-        ${item.discount_amount > 0 ? `<div class="disc">Diskon: -${esc(formatRp(item.discount_amount))}</div>` : ''}
+        ${item.discount_amount > 0 ? `<div class="disc">Diskon item: -${esc(formatRp(item.discount_amount))}</div>` : ''}
       </div>`,
     )
     .join('');
@@ -484,90 +501,279 @@ export function buildReceiptPrintHtml(
 <html lang="id">
 <head>
   <meta charset="utf-8" />
+  <title>Struk ${esc(tx.receipt_no)}</title>
   <style>
-    @page { margin: 3mm; }
-    * { box-sizing: border-box; }
-    body {
+    @page {
+      size: ${paperMm}mm auto;
+      margin: 0mm;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    html, body {
       margin: 0;
-      padding: 6px;
+      padding: 0;
+      width: ${paperMm}mm;
       background: #ffffff;
       color: #000000;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 11px;
-      line-height: 1.4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: ${baseFontPx};
+      line-height: 1.35;
     }
     .receipt {
-      width: ${widthCss};
+      width: ${paperMm}mm;
       max-width: 100%;
       margin: 0 auto;
+      padding: ${padTop} ${padX} ${padBottom} ${padX};
+      overflow-wrap: break-word;
+      word-wrap: break-word;
     }
-    .center { text-align: center; }
-    .store-name { font-size: 15px; font-weight: 900; letter-spacing: 0.4px; }
-    .muted { color: #333333; font-size: 10px; }
-    .sep { border-top: 1px dashed #222; margin: 7px 0; }
-    .sep-strong { border-top: 2px solid #000; margin: 7px 0; }
-    .row { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
-    .bold { font-weight: 800; }
-    .queue-box {
+    .header {
+      text-align: center;
+      padding-bottom: 5px;
+      border-bottom: 1.5px solid #000;
+    }
+    .store-name {
+      font-size: ${storeFontPx};
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+    }
+    .store-sub {
+      font-size: ${metaFontPx};
+      color: #111;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .store-slogan {
+      font-size: ${metaFontPx};
+      font-style: italic;
+      color: #222;
+      margin-top: 2px;
+    }
+    .queue-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 4px;
       border: 1.5px solid #000;
-      border-radius: 6px;
-      padding: 4px 8px;
+      border-radius: 4px;
+      padding: 4px 6px;
       margin: 6px 0;
     }
-    .queue-no { font-size: 15px; font-weight: 900; font-family: monospace; }
-    .status { font-size: 10px; font-weight: 800; text-transform: uppercase; }
-    .item { margin-bottom: 6px; }
-    .item-name { font-weight: 700; font-size: 11px; }
-    .disc { font-size: 10px; font-style: italic; }
-    .total-row { font-size: 14px; font-weight: 900; margin: 4px 0; }
-    .footer { margin-top: 8px; text-align: center; font-size: 10.5px; font-weight: 700; }
+    .queue-no {
+      font-size: ${is80 ? '14px' : '12px'};
+      font-weight: 900;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.3px;
+    }
+    .status-pill {
+      background: #000;
+      color: #fff;
+      font-size: ${is80 ? '9.5px' : '8.5px'};
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .meta {
+      margin: 4px 0 6px 0;
+      font-size: ${metaFontPx};
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 1px 0;
+    }
+    .meta-label {
+      color: #333;
+      flex-shrink: 0;
+    }
+    .meta-val {
+      text-align: right;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: ${is80 ? '9.5px' : '8.5px'};
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-top: 1px dashed #000;
+      border-bottom: 1px dashed #000;
+      padding: 3px 0;
+      margin-bottom: 5px;
+    }
+    .item {
+      margin-bottom: 5px;
+      padding-bottom: 4px;
+      border-bottom: 1px dotted #aaa;
+    }
+    .item:last-child {
+      margin-bottom: 2px;
+      padding-bottom: 2px;
+      border-bottom: none;
+    }
+    .item-name {
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 1px;
+    }
+    .item-detail {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .item-qty {
+      font-size: ${metaFontPx};
+      color: #222;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .item-sub {
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-align: right;
+    }
+    .tag-ws {
+      font-weight: 800;
+      border: 1px solid #000;
+      border-radius: 2px;
+      padding: 0 3px;
+      font-size: 8px;
+      margin-left: 2px;
+    }
+    .disc {
+      font-size: ${metaFontPx};
+      font-style: italic;
+      margin-top: 1px;
+    }
+    .totals {
+      border-top: 1.5px solid #000;
+      margin-top: 4px;
+      padding-top: 5px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      padding: 1.5px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .row > span:last-child {
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-align: right;
+    }
+    .bold { font-weight: 800; }
+    .grand-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      border-top: 1px dashed #000;
+      border-bottom: 1.5px solid #000;
+      padding: 5px 0;
+      margin: 4px 0;
+      font-size: ${totalFontPx};
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+    .grand-total > span:last-child {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .payments {
+      font-size: ${baseFontPx};
+      padding-bottom: 4px;
+    }
+    .footer {
+      border-top: 1px dashed #000;
+      margin-top: 6px;
+      padding-top: 6px;
+      text-align: center;
+    }
+    .footer-thanks {
+      font-size: ${metaFontPx};
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .footer-note {
+      font-size: ${is80 ? '9.5px' : '8.5px'};
+      color: #333;
+      margin-top: 3px;
+    }
   </style>
 </head>
 <body>
   <div class="receipt">
-    <div class="center">
+    <div class="header">
       <div class="store-name">${esc(storeName)}</div>
-      ${store?.address ? `<div class="muted">${esc(store.address)}</div>` : ''}
-      ${store?.phone ? `<div class="muted">Telp/WA: ${esc(store.phone)}</div>` : ''}
-      ${store?.receipt_header ? `<div class="muted">${esc(store.receipt_header)}</div>` : ''}
+      ${store?.address?.trim() ? `<div class="store-sub">${esc(store.address.trim())}</div>` : ''}
+      ${storePhone ? `<div class="store-sub">Telp/WA: ${esc(storePhone)}</div>` : ''}
+      ${store?.receipt_header?.trim() ? `<div class="store-slogan">${esc(store.receipt_header.trim())}</div>` : ''}
     </div>
 
-    <div class="queue-box">
+    <div class="queue-bar">
       <span class="queue-no">ANTRIAN #${tx.queue_number}</span>
-      <span class="status">${esc(formatTxStatusLabel(tx.status))}</span>
+      <span class="status-pill">${esc(formatTxStatusLabel(tx.status))}</span>
     </div>
 
-    <div class="row"><span class="muted">No. Nota</span><span class="bold" style="font-family:monospace">${esc(tx.receipt_no)}</span></div>
-    <div class="row"><span class="muted">Tanggal</span><span>${esc(formatDateId(tx.transacted_at))} ${esc(formatTimeId(tx.transacted_at))}</span></div>
-    <div class="row"><span class="muted">Kasir</span><span>${esc(tx.cashier_name)}</span></div>
-    ${tx.customer_name ? `<div class="row"><span class="muted">Pelanggan</span><span class="bold">${esc(tx.customer_name)}</span></div>` : ''}
+    <div class="meta">
+      <div class="meta-row"><span class="meta-label">No. Nota</span><span class="meta-val mono">${esc(tx.receipt_no)}</span></div>
+      <div class="meta-row"><span class="meta-label">Tanggal</span><span class="meta-val">${esc(formatDateId(tx.transacted_at))} ${esc(formatTimeId(tx.transacted_at))}</span></div>
+      <div class="meta-row"><span class="meta-label">Kasir</span><span class="meta-val">${esc(tx.cashier_name)}</span></div>
+      ${tx.customer_name ? `<div class="meta-row"><span class="meta-label">Pelanggan</span><span class="meta-val">${esc(tx.customer_name)}</span></div>` : ''}
+    </div>
 
-    <div class="sep"></div>
-    ${itemsHtml}
-    <div class="sep-strong"></div>
+    <div class="section-head">
+      <span>Item (${tx.total_items})</span>
+      <span>Subtotal</span>
+    </div>
 
-    <div class="row"><span>Subtotal (${tx.total_items} item)</span><span>${esc(formatRp(tx.subtotal))}</span></div>
-    ${tx.discount_amount > 0 ? `<div class="row"><span>Diskon</span><span>-${esc(formatRp(tx.discount_amount))}</span></div>` : ''}
-    ${tx.tax_amount > 0 ? `<div class="row"><span>Pajak / PPN</span><span>${esc(formatRp(tx.tax_amount))}</span></div>` : ''}
-    <div class="row total-row"><span>TOTAL</span><span>${esc(formatRp(tx.total_amount))}</span></div>
-    <div class="sep"></div>
-    ${
-      tx.payments.length > 1
-        ? tx.payments.map((p) => `<div class="row"><span>Bayar (${esc(p.payment_method_name)})</span><span>${esc(formatRp(p.amount))}</span></div>`).join('')
-        : `<div class="row"><span>Bayar (${esc(tx.primary_payment)})</span><span class="bold">${esc(formatRp(tx.paid_amount))}</span></div>`
-    }
-    ${
-      remainingDue > 0 && tx.status !== 'CANCELLED'
-        ? `<div class="row bold"><span>Sisa Tagihan</span><span>${esc(formatRp(remainingDue))}</span></div>`
-        : `<div class="row bold"><span>Kembalian</span><span>${esc(formatRp(tx.change_amount))}</span></div>`
-    }
+    <div class="items">
+      ${itemsHtml}
+    </div>
 
-    <div class="sep"></div>
-    <div class="footer">${esc(store?.receipt_footer?.trim() || DEFAULT_STORE_GREETING)}</div>
-    <div class="center muted" style="margin-top:4px">Mohon periksa kembali barang belanjaan Anda</div>
+    <div class="totals">
+      <div class="row"><span>Subtotal (${tx.total_items} item)</span><span class="bold">${esc(formatRp(tx.subtotal))}</span></div>
+      ${tx.discount_amount > 0 ? `<div class="row"><span>Diskon</span><span class="bold">-${esc(formatRp(tx.discount_amount))}</span></div>` : ''}
+      ${tx.tax_amount > 0 ? `<div class="row"><span>Pajak / PPN</span><span class="bold">${esc(formatRp(tx.tax_amount))}</span></div>` : ''}
+      <div class="grand-total"><span>TOTAL</span><span>${esc(formatRp(tx.total_amount))}</span></div>
+    </div>
+
+    <div class="payments">
+      ${
+        tx.payments.length > 1
+          ? tx.payments.map((p) => `<div class="row"><span>Bayar (${esc(p.payment_method_name)})</span><span class="bold">${esc(formatRp(p.amount))}</span></div>`).join('')
+          : `<div class="row"><span>Bayar (${esc(tx.primary_payment)})</span><span class="bold">${esc(formatRp(tx.paid_amount))}</span></div>`
+      }
+      ${
+        remainingDue > 0 && tx.status !== 'CANCELLED'
+          ? `<div class="row bold"><span>Sisa Tagihan</span><span>${esc(formatRp(remainingDue))}</span></div>`
+          : `<div class="row bold"><span>Kembalian</span><span>${esc(formatRp(tx.change_amount))}</span></div>`
+      }
+    </div>
+
+    <div class="footer">
+      <div class="footer-thanks">${esc(store?.receipt_footer?.trim() || DEFAULT_STORE_GREETING)}</div>
+      <div class="footer-note">Mohon periksa kembali barang Anda</div>
+    </div>
   </div>
 </body>
 </html>`;
