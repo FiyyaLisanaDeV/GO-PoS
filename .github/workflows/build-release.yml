@@ -3,6 +3,7 @@ name: Build & Test Cross-Platform POS (Windows, Android, Web)
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   pull_request:
 
 jobs:
@@ -42,7 +43,26 @@ jobs:
           cache: pnpm
       - run: pnpm install
       - run: pnpm build:web
-      - run: pnpm tauri build --bundles msi,nsis
+      - name: Build Tauri Windows installers (with optional updater signing)
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
+        run: |
+          if ($env:TAURI_SIGNING_PRIVATE_KEY -and $env:TAURI_SIGNING_PUBLIC_KEY) {
+            Write-Host "Signing keys detected — enabling signed Tauri updater artifacts (.sig)."
+            $override = @{
+              bundle  = @{ createUpdaterArtifacts = $true }
+              plugins = @{ updater = @{ pubkey = $env:TAURI_SIGNING_PUBLIC_KEY } }
+            } | ConvertTo-Json -Depth 5
+            $overridePath = Join-Path $env:RUNNER_TEMP "tauri-updater-override.json"
+            Set-Content -Path $overridePath -Value $override -Encoding utf8NoBOM
+            pnpm tauri build --bundles msi,nsis --config $overridePath
+          } else {
+            Write-Host "No TAURI_SIGNING_* secrets configured — building unsigned installers."
+            pnpm tauri build --bundles msi,nsis
+          }
       - run: cargo build --release -p pos-sync-server
       - name: Download Windows runtime installers (WebView2 + VC++ x64)
         shell: pwsh
@@ -62,6 +82,7 @@ jobs:
             dist-windows/*.exe
             target/release/bundle/msi/*.msi
             target/release/bundle/nsis/*.exe
+            target/release/bundle/nsis/*.sig
 
   build-android-apk:
     needs: test-rust-and-web
@@ -93,8 +114,134 @@ jobs:
           cache: pnpm
       - run: pnpm install
       - run: pnpm build:web
+      - name: Configure Android Release Signing (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gopos-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Android release keystore configured for consistent in-place APK upgrades."
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured — building unsigned release APK."
+          fi
       - run: pnpm tauri android build --apk --aab
+      - name: Generate APK SHA-256 checksum
+        run: |
+          for apk in src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk; do
+            [ -f "$apk" ] && sha256sum "$apk" | awk '{print $1}' > "${apk}.sha256"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: kasmini-pos-android
-          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
+          path: |
+            src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
+            src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk.sha256
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows-msi, build-android-apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: kasmini-pos-windows
+          path: release-artifacts/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: kasmini-pos-android
+          path: release-artifacts/android
+      - name: Generate latest.json and upload GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-upload
+
+          # Collect built files into flat release-upload directory
+          find release-artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.sig" -o -name "*.apk" -o -name "*.sha256" \) -exec cp {} release-upload/ \;
+
+          # Fetch existing release notes if release was pre-created, otherwise build from git log
+          NOTES="$(gh release view "$TAG" --json body --jq .body 2>/dev/null || true)"
+          if [ -z "$NOTES" ]; then
+            PREV_TAG="$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n 1 || true)"
+            if [ -n "$PREV_TAG" ]; then
+              NOTES="$(printf '## Pembaruan %s\n\n' "$TAG"; git log "${PREV_TAG}..${TAG}" --pretty=format:'- %s')"
+            else
+              NOTES="$(printf '## Pembaruan %s\n\n' "$TAG"; git log -n 15 --pretty=format:'- %s')"
+            fi
+          fi
+          export RELEASE_NOTES="$NOTES"
+
+          # Generate Tauri v2 + Android latest.json manifest
+          python3 - <<'PYEOF'
+          import datetime, glob, json, os
+
+          tag = os.environ["TAG"]
+          version = tag.lstrip("v")
+          repo = os.environ["REPO"]
+          notes = os.environ.get("RELEASE_NOTES", "").strip()
+          base_url = f"https://github.com/{repo}/releases/download/{tag}"
+
+          nsis_exes = sorted(glob.glob("release-upload/*setup*.exe") + glob.glob("release-upload/*Setup*.exe"))
+          all_exes = sorted(glob.glob("release-upload/*.exe"))
+          win_exe = nsis_exes[0] if nsis_exes else (all_exes[0] if all_exes else None)
+
+          win_sig_files = sorted(glob.glob("release-upload/*.exe.sig"))
+          win_sig = ""
+          if win_sig_files:
+              with open(win_sig_files[0], "r", encoding="utf-8") as f:
+                  win_sig = f.read().strip()
+
+          apks = sorted(glob.glob("release-upload/*.apk"))
+          apk_path = apks[0] if apks else None
+          apk_sha = ""
+          apk_size = 0
+          if apk_path:
+              apk_size = os.path.getsize(apk_path)
+              sha_path = apk_path + ".sha256"
+              if os.path.exists(sha_path):
+                  with open(sha_path, "r", encoding="utf-8") as f:
+                      apk_sha = f.read().strip()
+
+          manifest = {
+              "version": version,
+              "notes": notes,
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": {},
+          }
+          if win_exe:
+              manifest["platforms"]["windows-x86_64"] = {
+                  "signature": win_sig,
+                  "url": f"{base_url}/{os.path.basename(win_exe)}",
+              }
+          if apk_path:
+              manifest["android"] = {
+                  "url": f"{base_url}/{os.path.basename(apk_path)}",
+                  "sha256": apk_sha,
+                  "size_bytes": apk_size,
+              }
+
+          with open("release-upload/latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PYEOF
+
+          # Create GitHub Release if not yet created, then upload all assets including latest.json
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "GO PoS $TAG" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" release-upload/* --clobber

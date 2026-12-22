@@ -39,7 +39,13 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import android.net.Uri
+import android.provider.Settings
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 
 class MainActivity : TauriActivity() {
   private var appWebView: WebView? = null
@@ -332,6 +338,127 @@ class MainActivity : TauriActivity() {
         return "error"
       }
       return persistAndShareBytes(filename, bytes, mime)
+    }
+
+    @JavascriptInterface
+    fun getAppVersion(): String {
+      return BuildConfig.VERSION_NAME
+    }
+
+    @JavascriptInterface
+    fun downloadAndInstallApk(apkUrl: String, expectedSha256: String, version: String): String {
+      if (apkUrl.isBlank() || !apkUrl.startsWith("https://")) {
+        return "invalid_url"
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+        runOnUiThread {
+          try {
+            val permIntent = Intent(
+              Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+              Uri.parse("package:$packageName")
+            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            startActivity(permIntent)
+          } catch (_: Exception) {
+            // Ignore if settings cannot be opened
+          }
+        }
+        return "permission_required"
+      }
+
+      val cleanVer = version.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "latest" }
+      Thread {
+        var conn: HttpURLConnection? = null
+        try {
+          emitUpdateProgress("downloading", 0, "Mengunduh pembaruan v$cleanVer...")
+          val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+          // Clean old cached APKs
+          updatesDir.listFiles()?.forEach { f -> if (f.name.endsWith(".apk")) f.delete() }
+          val apkFile = File(updatesDir, "GO-PoS-v$cleanVer.apk")
+
+          conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 20_000
+            readTimeout = 60_000
+            requestMethod = "GET"
+          }
+          val status = conn.responseCode
+          if (status !in 200..299) {
+            emitUpdateProgress("error", 0, "Gagal mengunduh APK (HTTP $status)")
+            return@Thread
+          }
+
+          val totalLen = conn.contentLengthLong
+          val digest = MessageDigest.getInstance("SHA-256")
+          var downloaded = 0L
+          var lastPct = -1
+
+          conn.inputStream.use { input ->
+            FileOutputStream(apkFile).use { output ->
+              val buf = ByteArray(16 * 1024)
+              while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                output.write(buf, 0, read)
+                digest.update(buf, 0, read)
+                downloaded += read
+                if (totalLen > 0) {
+                  val pct = ((downloaded * 100) / totalLen).toInt().coerceIn(0, 100)
+                  if (pct != lastPct) {
+                    lastPct = pct
+                    emitUpdateProgress("downloading", pct, "Mengunduh... $pct%")
+                  }
+                }
+              }
+            }
+          }
+
+          val cleanExpected = expectedSha256.trim().lowercase()
+          if (cleanExpected.isNotEmpty()) {
+            val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actualHex != cleanExpected) {
+              apkFile.delete()
+              emitUpdateProgress("error", 0, "Verifikasi keamanan SHA-256 APK gagal")
+              return@Thread
+            }
+          }
+
+          emitUpdateProgress("installing", 100, "Membuka pemasang pembaruan...")
+          runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            try {
+              val uri = FileProvider.getUriForFile(
+                this@MainActivity,
+                "$packageName.fileprovider",
+                apkFile
+              )
+              val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              }
+              startActivity(installIntent)
+            } catch (e: Exception) {
+              emitUpdateProgress("error", 0, "Gagal membuka installer Android: ${e.message}")
+            }
+          }
+        } catch (e: Exception) {
+          emitUpdateProgress("error", 0, "Gagal mengunduh pembaruan: ${e.message}")
+        } finally {
+          conn?.disconnect()
+        }
+      }.start()
+
+      return "started"
+    }
+  }
+
+  private fun emitUpdateProgress(stage: String, percent: Int, message: String) {
+    val safeMsg = message.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
+    runOnUiThread {
+      appWebView?.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('arisca:update-progress',{detail:{stage:'$stage',percent:$percent,message:'$safeMsg'}}));",
+        null
+      )
     }
   }
 

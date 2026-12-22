@@ -607,6 +607,36 @@ pub async fn backup_database_base64(app: AppHandle, state: State<'_, AppState>) 
 }
 
 #[tauri::command]
+pub async fn prepare_pre_update_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    target_version: String,
+) -> CmdResult<serde_json::Value> {
+    let ctx = state.current_ctx()?;
+    let db = state.db.clone();
+    let backup_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| DomainError::Database(e.to_string()))?
+        .join("backups");
+    let clean_ver: String = target_version
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
+        .collect();
+    let ver_label = if clean_ver.is_empty() { "next".into() } else { clean_ver };
+    let ts = now_iso().replace([':', '+'], "-");
+    let stamp = ts.get(..19).unwrap_or(&ts);
+    let filename = format!("pre-update-v{ver_label}-{stamp}.db");
+    let dest = backup_dir.join(&filename);
+    let dest_clone = dest.clone();
+    run_blocking(move || db.backup_to_file(&ctx, &dest_clone)).await?;
+    Ok(serde_json::json!({
+        "filename": filename,
+        "path": dest.to_string_lossy().to_string()
+    }))
+}
+
+#[tauri::command]
 pub async fn restore_database(
     state: State<'_, AppState>,
     ent: State<'_, crate::guards::EnterpriseState>,

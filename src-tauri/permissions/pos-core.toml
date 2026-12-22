@@ -53,6 +53,7 @@ commands.allow = [
   "export_stock_movements_xlsx",
   "backup_database",
   "backup_database_base64",
+  "prepare_pre_update_backup",
   "restore_database",
   "restore_database_base64",
   "reset_demo_data",

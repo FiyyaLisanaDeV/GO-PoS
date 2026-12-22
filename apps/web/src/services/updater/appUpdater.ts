@@ -1,0 +1,499 @@
+import pkg from '../../../package.json';
+import { isTauriRuntime } from '../hardware/scanner';
+
+export const CURRENT_APP_VERSION: string = pkg.version || '2.5.1';
+export const GITHUB_REPO_SLUG = 'FiyyaLisanaDeV/GO-PoS';
+export const LATEST_MANIFEST_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`;
+export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`;
+
+const AUTO_CHECK_PREF_KEY = 'gopos_auto_update_check_v1';
+const LAST_CHECK_AT_KEY = 'gopos_update_last_check_v1';
+const DISMISSED_VERSION_KEY = 'gopos_update_dismissed_ver_v1';
+const POST_UPDATE_NOTICE_KEY = 'gopos_post_update_notice_v1';
+const SEEN_POST_UPDATE_KEY = 'gopos_post_update_seen_ver_v1';
+
+export type UpdatePlatform = 'windows-desktop' | 'android' | 'web';
+
+export interface ReleaseNoteItem {
+  category?: string;
+  text: string;
+}
+
+export interface LatestManifestPayload {
+  version: string;
+  notes?: string;
+  pub_date?: string;
+  mandatory?: boolean;
+  platforms?: Record<string, { signature?: string; url?: string }>;
+  android?: {
+    url?: string;
+    sha256?: string;
+    size_bytes?: number;
+  };
+}
+
+export interface UpdateCheckResult {
+  status: 'update_available' | 'up_to_date' | 'offline' | 'error';
+  platform: UpdatePlatform;
+  currentVersion: string;
+  latestVersion: string;
+  publishedAt: string | null;
+  releaseNotes: string;
+  releaseItems: ReleaseNoteItem[];
+  mandatory: boolean;
+  canInstallInApp: boolean;
+  downloadUrl: string | null;
+  androidSha256: string | null;
+  downloadSizeBytes: number | null;
+  errorMessage?: string;
+  /** Opaque handle returned by @tauri-apps/plugin-updater when native signed update is ready */
+  _nativeHandle?: unknown;
+}
+
+export interface UpdateProgressEvent {
+  stage: 'backing_up' | 'downloading' | 'installing' | 'restarting' | 'permission_required' | 'error';
+  percent: number;
+  message: string;
+}
+
+interface AndroidUpdaterBridge {
+  getAppVersion?: () => string;
+  downloadAndInstallApk?: (apkUrl: string, expectedSha256: string, version: string) => string;
+}
+
+function getAndroidBridge(): AndroidUpdaterBridge | null {
+  if (typeof window === 'undefined') return null;
+  return ((window as unknown as { AriscaNative?: AndroidUpdaterBridge }).AriscaNative) ?? null;
+}
+
+export function detectUpdatePlatform(): UpdatePlatform {
+  if (typeof window === 'undefined') return 'web';
+  if (getAndroidBridge()?.downloadAndInstallApk) return 'android';
+  if (isTauriRuntime()) {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+    if (ua.includes('android')) return 'android';
+    return 'windows-desktop';
+  }
+  return 'web';
+}
+
+export function getInstalledAppVersion(): string {
+  const androidVer = getAndroidBridge()?.getAppVersion?.();
+  if (androidVer && androidVer.trim()) return androidVer.trim().replace(/^v/i, '');
+  return CURRENT_APP_VERSION.replace(/^v/i, '');
+}
+
+/**
+ * Compares two semver strings (e.g. "2.5.1" vs "2.6.0").
+ * Returns 1 if a > b, -1 if a < b, 0 if equal.
+ */
+export function compareSemver(a: string, b: string): number {
+  const norm = (v: string) =>
+    v
+      .trim()
+      .replace(/^v/i, '')
+      .split('-')[0]
+      .split('.')
+      .map((n) => {
+        const parsed = Number.parseInt(n, 10);
+        return Number.isFinite(parsed) ? parsed : 0;
+      });
+  const pa = norm(a);
+  const pb = norm(b);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const va = pa[i] ?? 0;
+    const vb = pb[i] ?? 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
+
+/**
+ * Parses GitHub Release markdown notes into clean, readable items for store owners & cashiers.
+ */
+export function parseReleaseNotes(rawNotes: string | null | undefined): ReleaseNoteItem[] {
+  const raw = (rawNotes ?? '').trim();
+  if (!raw) return [];
+
+  const items: ReleaseNoteItem[] = [];
+  let activeCategory: string | undefined;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    // Markdown heading (e.g. "## Perbaikan Utama v2.6.0")
+    const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      const h = headingMatch[1].replace(/\*\*/g, '').trim();
+      if (h) activeCategory = h;
+      continue;
+    }
+
+    // Bullet item ("- ..." or "* ..." or "• ...")
+    const bulletMatch = trimmed.match(/^(?:[-*•]|\d+\.)\s+(.+)$/);
+    const content = (bulletMatch ? bulletMatch[1] : trimmed)
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .trim();
+
+    if (!content) continue;
+
+    // Optional inline bold prefix ("Perbaikan Stok: ...")
+    const colonIdx = content.indexOf(':');
+    if (colonIdx > 2 && colonIdx <= 36) {
+      const prefix = content.slice(0, colonIdx).trim();
+      const rest = content.slice(colonIdx + 1).trim();
+      if (rest.length > 0 && !prefix.includes('http')) {
+        items.push({ category: prefix, text: rest });
+        continue;
+      }
+    }
+
+    items.push({ category: activeCategory, text: content });
+  }
+
+  return items;
+}
+
+export function formatBytesShort(bytes: number | null | undefined): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${mb.toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function isAutoUpdateCheckEnabled(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true;
+    const raw = localStorage.getItem(AUTO_CHECK_PREF_KEY);
+    return raw === null ? true : raw !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoUpdateCheckEnabled(enabled: boolean): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(AUTO_CHECK_PREF_KEY, String(enabled));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getLastUpdateCheckAt(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_CHECK_AT_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function dismissUpdateVersionForSession(version: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(DISMISSED_VERSION_KEY, version);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function isUpdateVersionDismissed(version: string): boolean {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DISMISSED_VERSION_KEY) === version;
+  } catch {
+    return false;
+  }
+}
+
+export interface PostUpdateNotice {
+  version: string;
+  notes: string;
+  installedAt: string;
+}
+
+export function savePostUpdateNotice(version: string, notes: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const payload: PostUpdateNotice = {
+        version: version.replace(/^v/i, ''),
+        notes,
+        installedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(POST_UPDATE_NOTICE_KEY, JSON.stringify(payload));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getPendingPostUpdateNotice(): PostUpdateNotice | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(POST_UPDATE_NOTICE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PostUpdateNotice;
+    const installed = getInstalledAppVersion();
+    const seen = localStorage.getItem(SEEN_POST_UPDATE_KEY);
+    if (parsed.version && compareSemver(installed, parsed.version) >= 0 && seen !== parsed.version) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function getSavedCurrentVersionNotes(): PostUpdateNotice | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(POST_UPDATE_NOTICE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PostUpdateNotice;
+  } catch {
+    return null;
+  }
+}
+
+export function markPostUpdateNoticeSeen(version: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SEEN_POST_UPDATE_KEY, version.replace(/^v/i, ''));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function fetchLatestManifest(manifestUrl = LATEST_MANIFEST_URL): Promise<LatestManifestPayload> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(manifestUrl, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return (await res.json()) as LatestManifestPayload;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Checks for an available GO PoS update across Windows Desktop (Tauri Updater),
+ * Android (GitHub latest.json + APK), and Web. Never throws on offline networks.
+ */
+export async function checkForAppUpdate(
+  manifestUrl = LATEST_MANIFEST_URL,
+): Promise<UpdateCheckResult> {
+  const platform = detectUpdatePlatform();
+  const currentVersion = getInstalledAppVersion();
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LAST_CHECK_AT_KEY, new Date().toISOString());
+    }
+  } catch {
+    // ignore
+  }
+
+  // 1. Desktop Windows Tauri: try native signed updater first
+  if (platform === 'windows-desktop' && isTauriRuntime()) {
+    try {
+      const { check } = await import('@tauri-apps/plugin-updater');
+      const nativeUpdate = await check();
+      if (nativeUpdate) {
+        const notes = nativeUpdate.body ?? '';
+        return {
+          status: 'update_available',
+          platform,
+          currentVersion,
+          latestVersion: nativeUpdate.version.replace(/^v/i, ''),
+          publishedAt: nativeUpdate.date ?? null,
+          releaseNotes: notes,
+          releaseItems: parseReleaseNotes(notes),
+          mandatory: false,
+          canInstallInApp: true,
+          downloadUrl: RELEASES_PAGE_URL,
+          androidSha256: null,
+          downloadSizeBytes: null,
+          _nativeHandle: nativeUpdate,
+        };
+      }
+      return {
+        status: 'up_to_date',
+        platform,
+        currentVersion,
+        latestVersion: currentVersion,
+        publishedAt: null,
+        releaseNotes: '',
+        releaseItems: [],
+        mandatory: false,
+        canInstallInApp: true,
+        downloadUrl: null,
+        androidSha256: null,
+        downloadSizeBytes: null,
+      };
+    } catch {
+      // Fall through to manifest fetch (e.g. dev build without pubkey configured yet)
+    }
+  }
+
+  // 2. Android / Web / Desktop fallback: fetch latest.json from GitHub Releases
+  try {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return {
+        status: 'offline',
+        platform,
+        currentVersion,
+        latestVersion: currentVersion,
+        publishedAt: null,
+        releaseNotes: '',
+        releaseItems: [],
+        mandatory: false,
+        canInstallInApp: false,
+        downloadUrl: null,
+        androidSha256: null,
+        downloadSizeBytes: null,
+      };
+    }
+
+    const manifest = await fetchLatestManifest(manifestUrl);
+    const latestVersion = (manifest.version ?? currentVersion).replace(/^v/i, '');
+    const hasNewer = compareSemver(latestVersion, currentVersion) > 0;
+    const notes = manifest.notes ?? '';
+
+    const winUrl = manifest.platforms?.['windows-x86_64']?.url ?? RELEASES_PAGE_URL;
+    const androidUrl = manifest.android?.url ?? null;
+    const androidSha256 = manifest.android?.sha256 ?? null;
+    const canInstallAndroid = platform === 'android' && Boolean(androidUrl && getAndroidBridge()?.downloadAndInstallApk);
+
+    return {
+      status: hasNewer ? 'update_available' : 'up_to_date',
+      platform,
+      currentVersion,
+      latestVersion,
+      publishedAt: manifest.pub_date ?? null,
+      releaseNotes: notes,
+      releaseItems: parseReleaseNotes(notes),
+      mandatory: Boolean(manifest.mandatory),
+      canInstallInApp: canInstallAndroid,
+      downloadUrl: platform === 'android' ? (androidUrl ?? RELEASES_PAGE_URL) : winUrl,
+      androidSha256,
+      downloadSizeBytes: platform === 'android' ? (manifest.android?.size_bytes ?? null) : null,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isOffline =
+      msg.toLowerCase().includes('network') ||
+      msg.toLowerCase().includes('fetch') ||
+      msg.toLowerCase().includes('abort');
+    return {
+      status: isOffline ? 'offline' : 'error',
+      platform,
+      currentVersion,
+      latestVersion: currentVersion,
+      publishedAt: null,
+      releaseNotes: '',
+      releaseItems: [],
+      mandatory: false,
+      canInstallInApp: false,
+      downloadUrl: null,
+      androidSha256: null,
+      downloadSizeBytes: null,
+      errorMessage: msg,
+    };
+  }
+}
+
+async function runPreUpdateBackup(targetVersion: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('prepare_pre_update_backup', { targetVersion });
+  } catch {
+    // Non-fatal: continue update even if user is not logged in yet
+  }
+}
+
+/**
+ * Performs automatic pre-update SQLite backup, then downloads and installs the update.
+ */
+export async function installAppUpdate(
+  info: UpdateCheckResult,
+  onProgress?: (ev: UpdateProgressEvent) => void,
+): Promise<{ status: 'restarting' | 'installer_launched' | 'opened_release_page' | 'permission_required' }> {
+  onProgress?.({
+    stage: 'backing_up',
+    percent: 5,
+    message: 'Mencadangkan database lokal sebelum pembaruan...',
+  });
+  await runPreUpdateBackup(info.latestVersion);
+  savePostUpdateNotice(info.latestVersion, info.releaseNotes);
+
+  // 1. Native Desktop Tauri signed updater
+  if (info.platform === 'windows-desktop' && info._nativeHandle) {
+    const nativeUpdate = info._nativeHandle as {
+      downloadAndInstall: (cb: (event: { event: string; data?: { contentLength?: number; chunkLength?: number } }) => void) => Promise<void>;
+    };
+    let totalBytes = 0;
+    let downloadedBytes = 0;
+    await nativeUpdate.downloadAndInstall((ev) => {
+      if (ev.event === 'Started') {
+        totalBytes = ev.data?.contentLength ?? 0;
+        downloadedBytes = 0;
+        onProgress?.({ stage: 'downloading', percent: 10, message: 'Mengunduh pembaruan...' });
+      } else if (ev.event === 'Progress') {
+        downloadedBytes += ev.data?.chunkLength ?? 0;
+        const pct = totalBytes > 0 ? Math.min(95, Math.round((downloadedBytes / totalBytes) * 90) + 5) : 50;
+        onProgress?.({ stage: 'downloading', percent: pct, message: `Mengunduh... ${pct}%` });
+      } else if (ev.event === 'Finished') {
+        onProgress?.({ stage: 'installing', percent: 98, message: 'Memasang pembaruan...' });
+      }
+    });
+    onProgress?.({ stage: 'restarting', percent: 100, message: 'Memulai ulang GO PoS...' });
+    const { relaunch } = await import('@tauri-apps/plugin-process');
+    await relaunch();
+    return { status: 'restarting' };
+  }
+
+  // 2. Android native in-place APK updater
+  const bridge = getAndroidBridge();
+  if (info.platform === 'android' && info.downloadUrl && bridge?.downloadAndInstallApk) {
+    const listener = (e: Event) => {
+      const detail = (e as CustomEvent<UpdateProgressEvent>).detail;
+      if (detail) onProgress?.(detail);
+    };
+    window.addEventListener('arisca:update-progress', listener);
+    const res = bridge.downloadAndInstallApk(
+      info.downloadUrl,
+      info.androidSha256 ?? '',
+      info.latestVersion,
+    );
+    if (res === 'permission_required') {
+      window.removeEventListener('arisca:update-progress', listener);
+      onProgress?.({
+        stage: 'permission_required',
+        percent: 0,
+        message: 'Izinkan "Pasang aplikasi yang tidak dikenal" untuk GO PoS, lalu tekan Pasang lagi.',
+      });
+      return { status: 'permission_required' };
+    }
+    return { status: 'installer_launched' };
+  }
+
+  // 3. Fallback: open GitHub Releases / direct installer URL
+  if (typeof window !== 'undefined') {
+    window.open(info.downloadUrl || RELEASES_PAGE_URL, '_blank', 'noopener,noreferrer');
+  }
+  return { status: 'opened_release_page' };
+}

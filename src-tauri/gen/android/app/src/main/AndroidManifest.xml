@@ -4,6 +4,8 @@
     <!-- Network & Local Store LAN Sync -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- In-App APK Self-Update -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Native Camera Barcode / QR Scanner -->
     <uses-permission android:name="android.permission.CAMERA" />

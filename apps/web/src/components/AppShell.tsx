@@ -1,10 +1,14 @@
 import {
   Activity,
+  AlertTriangle,
+  ArrowUpCircle,
   BarChart3,
   BookOpenCheck,
   Boxes,
   Calculator,
+  CheckCircle2,
   ChevronRight,
+  Download,
   Keyboard,
   KeyRound,
   Landmark,
@@ -21,6 +25,7 @@ import {
   Shield,
   ShieldAlert,
   ShoppingCart,
+  Sparkles,
   Store,
   Users,
   Wallet,
@@ -29,9 +34,24 @@ import {
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ModalDialog } from './ModalDialog';
+import { ReleaseNotesList } from './ReleaseNotesList';
 import { logCenter } from '../services/diagnostics/logCenter';
 import { posApi } from '../services/transport';
 import { triggerHaptic } from '../services/hardware/haptics';
+import {
+  checkForAppUpdate,
+  dismissUpdateVersionForSession,
+  formatBytesShort,
+  getInstalledAppVersion,
+  getPendingPostUpdateNotice,
+  installAppUpdate,
+  isAutoUpdateCheckEnabled,
+  isUpdateVersionDismissed,
+  markPostUpdateNoticeSeen,
+  type PostUpdateNotice,
+  type UpdateCheckResult,
+  type UpdateProgressEvent,
+} from '../services/updater/appUpdater';
 import { usePosStore } from '../stores/usePosStore';
 import type { PermissionKey } from '../types/pos';
 import { canUser, formatRoleLabel } from '../utils/format';
@@ -92,6 +112,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
   const {
     user,
     dashboard,
+    cart,
     resetSession,
     recordRoute,
     setOnboardingOpen,
@@ -142,6 +163,14 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const cmdInputRef = useRef<HTMLInputElement>(null);
 
+  // In-App Update state (silent auto-check banner + Keterangan Pembaruan modal + post-update notice)
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgressEvent | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [postUpdateNotice, setPostUpdateNotice] = useState<PostUpdateNotice | null>(null);
+  const autoCheckedRef = useRef(false);
+
   // Floating tooltip pill for collapsed desktop sidebar (never clipped, never shifts layout)
   const [floatingTip, setFloatingTip] = useState<{ label: string; top: number } | null>(null);
   const [diagAlertCount, setDiagAlertCount] = useState<number>(() =>
@@ -158,6 +187,68 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
       setDiagAlertCount(logCenter.getAlertCount());
     });
   }, [user?.role]);
+
+  // Show one-time "Berhasil Diperbarui" dialog after restart into the new version
+  useEffect(() => {
+    if (!user) return;
+    const pending = getPendingPostUpdateNotice();
+    if (pending) {
+      setPostUpdateNotice(pending);
+    }
+  }, [user]);
+
+  // Silent background update check 5s after login (never blocks offline POS usage)
+  useEffect(() => {
+    if (!user || autoCheckedRef.current || !isAutoUpdateCheckEnabled()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      autoCheckedRef.current = true;
+      void checkForAppUpdate().then((res) => {
+        if (cancelled) return;
+        if (res.status === 'update_available' && !isUpdateVersionDismissed(res.latestVersion)) {
+          setUpdateInfo(res);
+        }
+      });
+    }, 5000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [user]);
+
+  const handleInstallUpdate = async () => {
+    if (!updateInfo || installingUpdate) return;
+    if (cart.length > 0) {
+      showToast('Selesaikan atau parkir transaksi kasir terlebih dahulu sebelum memperbarui.', 'error');
+      return;
+    }
+    setInstallingUpdate(true);
+    setUpdateProgress({
+      stage: 'backing_up',
+      percent: 5,
+      message: 'Menyiapkan cadangan data & unduhan pembaruan...',
+    });
+    try {
+      const outcome = await installAppUpdate(updateInfo, (ev) => {
+        setUpdateProgress(ev);
+        if (ev.stage === 'error' || ev.stage === 'permission_required') {
+          setInstallingUpdate(false);
+        }
+      });
+      if (outcome.status === 'opened_release_page') {
+        showToast('Halaman unduhan pembaruan dibuka di browser.', 'info');
+        setInstallingUpdate(false);
+      } else if (outcome.status === 'permission_required') {
+        showToast('Izinkan pemasangan aplikasi untuk GO PoS, lalu tekan Pasang lagi.', 'info');
+        setInstallingUpdate(false);
+      }
+    } catch (err) {
+      setInstallingUpdate(false);
+      const msg = err instanceof Error ? err.message : 'Gagal mengunduh pembaruan.';
+      setUpdateProgress({ stage: 'error', percent: 0, message: msg });
+      showToast(msg, 'error');
+    }
+  };
 
   // Record every distinct visited route so the Header Back button always knows the exact previous page
   useEffect(() => {
@@ -488,7 +579,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         {!collapsed && (
           <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-white/65">
             <span>
-              GO PoS • v2.5.0
+              GO PoS • v{getInstalledAppVersion()}
             </span>
             {!isMobile && (
               <button
@@ -648,7 +739,44 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         </div>
       </dialog>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-[72px] md:pb-0">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col pb-[72px] md:pb-0">
+        {updateInfo && updateInfo.status === 'update_available' && (
+          <div
+            role="region"
+            aria-label="Notifikasi pembaruan aplikasi"
+            className="flex flex-wrap items-center justify-between gap-2 bg-[#134E3E] px-4 py-2 text-xs text-white shadow-xs"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <ArrowUpCircle className="h-4 w-4 shrink-0 text-[#5CC98D]" />
+              <span className="font-semibold truncate">
+                Pembaruan <strong>GO PoS v{updateInfo.latestVersion}</strong> tersedia
+                {updateInfo.releaseItems[0] ? ` — ${updateInfo.releaseItems[0].text}` : ''}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setUpdateModalOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#5CC98D] px-3 py-1 text-[11px] font-extrabold text-[#0E3B2F] hover:bg-[#72d8a0] transition"
+              >
+                <Sparkles className="h-3 w-3" /> Lihat Keterangan & Pasang
+              </button>
+              <button
+                type="button"
+                aria-label="Tutup notifikasi pembaruan"
+                onClick={() => {
+                  dismissUpdateVersionForSession(updateInfo.latestVersion);
+                  setUpdateInfo(null);
+                }}
+                className="rounded-full p-1 text-white/75 hover:bg-white/15 hover:text-white transition"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+        {children}
+      </div>
 
       {/* M3 Flexible Bottom Navigation Bar (Compact Phones < 768px) — Active Indicator Pill 56x32dp */}
       {!isFormSubRoute && user && (
@@ -839,6 +967,138 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
             Mengerti
           </button>
         </div>
+      </ModalDialog>
+
+      {/* In-App Update Modal with Keterangan Pembaruan */}
+      <ModalDialog
+        open={Boolean(updateModalOpen && updateInfo)}
+        onClose={() => {
+          if (!installingUpdate) setUpdateModalOpen(false);
+        }}
+        title={updateInfo ? `Pembaruan GO PoS v${updateInfo.latestVersion}` : 'Pembaruan Aplikasi'}
+      >
+        {updateInfo && (
+          <div className="space-y-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 bg-[#F8FAFC] px-3.5 py-2.5">
+              <div>
+                <p className="text-[11px] font-bold text-gray-500">Versi Aplikasi</p>
+                <p className="text-sm font-extrabold text-gray-900">
+                  v{updateInfo.currentVersion} <span className="text-[#1F7A5A]">→ v{updateInfo.latestVersion}</span>
+                </p>
+              </div>
+              <div className="text-right text-[11px] text-gray-500">
+                {updateInfo.publishedAt && (
+                  <p>
+                    Rilis:{' '}
+                    {new Date(updateInfo.publishedAt).toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </p>
+                )}
+                {updateInfo.downloadSizeBytes ? (
+                  <p className="font-semibold text-gray-700">
+                    Ukuran: {formatBytesShort(updateInfo.downloadSizeBytes)}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <ReleaseNotesList
+              items={updateInfo.releaseItems}
+              rawNotes={updateInfo.releaseNotes}
+            />
+
+            <p className="rounded-xl bg-blue-50/80 px-3 py-2 text-[11px] text-blue-900">
+              Data transaksi, stok, dan pengaturan toko Anda tetap aman. Aplikasi akan membuat cadangan lokal otomatis sebelum memasang pembaruan.
+            </p>
+
+            {cart.length > 0 && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <p className="text-[11px] font-semibold">
+                  Keranjang kasir masih berisi {cart.length} item. Selesaikan atau parkir transaksi terlebih dahulu sebelum memasang pembaruan.
+                </p>
+              </div>
+            )}
+
+            {updateProgress && (
+              <div className="space-y-1.5 rounded-xl border border-emerald-100 bg-white p-3">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[#134E3E]">
+                  <span>{updateProgress.message}</span>
+                  <span>{Math.max(0, Math.min(100, updateProgress.percent))}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      updateProgress.stage === 'error' ? 'bg-rose-500' : 'bg-[#1F7A5A]'
+                    }`}
+                    style={{ width: `${Math.max(4, Math.min(100, updateProgress.percent))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={installingUpdate}
+                onClick={() => setUpdateModalOpen(false)}
+                className="flex-1 rounded-full border border-gray-200 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Nanti Saja
+              </button>
+              <button
+                type="button"
+                disabled={installingUpdate || cart.length > 0}
+                onClick={() => void handleInstallUpdate()}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {installingUpdate
+                  ? 'Memproses...'
+                  : updateInfo.canInstallInApp
+                    ? 'Unduh & Pasang Sekarang'
+                    : 'Buka Halaman Unduhan'}
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* Post-Update "Berhasil Diperbarui" What's New Modal */}
+      <ModalDialog
+        open={Boolean(postUpdateNotice)}
+        onClose={() => {
+          if (postUpdateNotice) markPostUpdateNoticeSeen(postUpdateNotice.version);
+          setPostUpdateNotice(null);
+        }}
+        title={postUpdateNotice ? `GO PoS Berhasil Diperbarui ke v${postUpdateNotice.version}` : 'Pembaruan Selesai'}
+      >
+        {postUpdateNotice && (
+          <div className="space-y-3.5 text-xs">
+            <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 p-3 text-emerald-900">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+              <p className="font-semibold">
+                Aplikasi Anda kini menggunakan versi terbaru <strong>v{postUpdateNotice.version}</strong> tanpa perlu install ulang.
+              </p>
+            </div>
+
+            <ReleaseNotesList rawNotes={postUpdateNotice.notes} />
+
+            <button
+              type="button"
+              onClick={() => {
+                markPostUpdateNoticeSeen(postUpdateNotice.version);
+                setPostUpdateNotice(null);
+              }}
+              className="w-full rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F]"
+            >
+              Mulai Menggunakan
+            </button>
+          </div>
+        )}
       </ModalDialog>
     </div>
   );

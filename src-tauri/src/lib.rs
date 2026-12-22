@@ -20,6 +20,11 @@ pub fn run() {
         .setup(|app| {
             #[cfg(mobile)]
             app.handle().plugin(tauri_plugin_barcode_scanner::init())?;
+            #[cfg(desktop)]
+            {
+                app.handle().plugin(tauri_plugin_process::init())?;
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
 
             let data_dir = app
                 .path()
@@ -161,6 +166,7 @@ pub fn run() {
             commands::export_stock_movements_xlsx,
             commands::backup_database,
             commands::backup_database_base64,
+            commands::prepare_pre_update_backup,
             commands::restore_database,
             commands::restore_database_base64,
             commands::reset_demo_data,

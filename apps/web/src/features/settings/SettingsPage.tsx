@@ -1,12 +1,16 @@
 import {
+  AlertTriangle,
+  ArrowUpCircle,
   BookOpenCheck,
   Boxes,
+  CheckCircle2,
   ChevronRight,
   Cloud,
   CreditCard,
   Database,
   Download,
   Edit3,
+  ExternalLink,
   FileText,
   Info,
   KeyRound,
@@ -16,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Shield,
+  Sparkles,
   Store,
   Upload,
   UserPlus,
@@ -26,12 +31,27 @@ import { useNavigate } from 'react-router-dom';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
+import { ReleaseNotesList } from '../../components/ReleaseNotesList';
 import {
   getAndroidNativeBridge,
   listThermalPrinters,
   printThermalText,
   type ThermalPrinterDevice,
 } from '../../services/hardware/printer';
+import {
+  checkForAppUpdate,
+  detectUpdatePlatform,
+  formatBytesShort,
+  getInstalledAppVersion,
+  getLastUpdateCheckAt,
+  getSavedCurrentVersionNotes,
+  installAppUpdate,
+  isAutoUpdateCheckEnabled,
+  RELEASES_PAGE_URL,
+  setAutoUpdateCheckEnabled,
+  type UpdateCheckResult,
+  type UpdateProgressEvent,
+} from '../../services/updater/appUpdater';
 import { canUser } from '../../utils/format';
 import { posApi } from '../../services/transport';
 import { enterpriseApi } from '../../services/enterprise/enterpriseApi';
@@ -63,12 +83,14 @@ type SettingSection =
   | 'backup'
   | 'staff'
   | 'metode'
-  | 'password';
+  | 'password'
+  | 'update';
 
 export function SettingsPage({ initialSection = 'hub' }: { initialSection?: SettingSection }) {
   const {
     user,
     dashboard,
+    cart,
     refreshDashboard,
     printerName,
     paperWidth,
@@ -124,6 +146,15 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   // Change Password
   const [oldPw, setOldPw] = useState('');
   const [newPw, setNewPw] = useState('');
+
+  // In-App Update
+  const [autoUpdateEnabled, setAutoUpdateEnabled] = useState<boolean>(() => isAutoUpdateCheckEnabled());
+  const [lastCheckAt, setLastCheckAt] = useState<string | null>(() => getLastUpdateCheckAt());
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgressEvent | null>(null);
+  const [currentNotesOpen, setCurrentNotesOpen] = useState(false);
 
   useEffect(() => {
     setSection(initialSection);
@@ -993,7 +1024,312 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     );
   }
 
+  // ── 10. PEMBARUAN APLIKASI (IN-APP UPDATE) ───────────────────────────────
+  if (section === 'update') {
+    const installedVersion = getInstalledAppVersion();
+    const platform = detectUpdatePlatform();
+    const platformLabel =
+      platform === 'windows-desktop'
+        ? 'Windows Desktop (Tauri Auto-Updater)'
+        : platform === 'android'
+          ? 'Android (Pembaruan APK Langsung)'
+          : 'Web Browser';
+    const savedCurrentNotes = getSavedCurrentVersionNotes();
+
+    const handleCheckNow = async () => {
+      setCheckingUpdate(true);
+      setUpdateProgress(null);
+      try {
+        const res = await checkForAppUpdate();
+        setUpdateResult(res);
+        setLastCheckAt(getLastUpdateCheckAt());
+        if (res.status === 'update_available') {
+          showToast(`Pembaruan GO PoS v${res.latestVersion} tersedia!`, 'info');
+        } else if (res.status === 'up_to_date') {
+          showToast(`GO PoS v${res.currentVersion} sudah versi terbaru`);
+        } else if (res.status === 'offline') {
+          showToast('Perangkat sedang offline. Cek pembaruan saat terhubung internet.', 'info');
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    };
+
+    const handleInstallNow = async () => {
+      if (!updateResult || installingUpdate) return;
+      if (cart.length > 0) {
+        showToast('Selesaikan atau parkir transaksi kasir terlebih dahulu sebelum memperbarui.', 'error');
+        return;
+      }
+      setInstallingUpdate(true);
+      setUpdateProgress({
+        stage: 'backing_up',
+        percent: 5,
+        message: 'Mencadangkan database lokal sebelum pembaruan...',
+      });
+      try {
+        const outcome = await installAppUpdate(updateResult, (ev) => {
+          setUpdateProgress(ev);
+          if (ev.stage === 'error' || ev.stage === 'permission_required') {
+            setInstallingUpdate(false);
+          }
+        });
+        if (outcome.status === 'opened_release_page') {
+          showToast('Halaman unduhan pembaruan dibuka di browser.', 'info');
+          setInstallingUpdate(false);
+        } else if (outcome.status === 'permission_required') {
+          showToast('Izinkan pemasangan aplikasi untuk GO PoS, lalu tekan Pasang lagi.', 'info');
+          setInstallingUpdate(false);
+        }
+      } catch (err) {
+        setInstallingUpdate(false);
+        const msg = err instanceof Error ? err.message : 'Gagal memasang pembaruan.';
+        setUpdateProgress({ stage: 'error', percent: 0, message: msg });
+        showToast(msg, 'error');
+      }
+    };
+
+    return (
+      <div className="flex min-h-dvh flex-col pb-12">
+        <PageHeader
+          title="Pembaruan Aplikasi"
+          onBack={initialSection === 'hub' ? () => setSection('hub') : undefined}
+        />
+        <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
+          {initialSection === 'hub' && (
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+              ← Kembali ke Pengaturan
+            </button>
+          )}
+
+          {/* Installed Version Summary Card */}
+          <div className="kasmini-card space-y-4 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
+                  Versi Terpasang Saat Ini
+                </p>
+                <p className="mt-0.5 text-xl font-black text-gray-900">
+                  GO PoS v{installedVersion}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-gray-500">
+                  Platform: {platformLabel}
+                </p>
+                {lastCheckAt && (
+                  <p className="mt-0.5 text-[11px] text-gray-400">
+                    Terakhir diperiksa:{' '}
+                    {new Date(lastCheckAt).toLocaleString('id-ID', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </p>
+                )}
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EF] px-3 py-1 text-[11px] font-extrabold text-[#134E3E]">
+                <ArrowUpCircle className="h-3.5 w-3.5" /> In-App Update
+              </span>
+            </div>
+
+            <label className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-[#F8FAFC] p-3.5 cursor-pointer">
+              <div>
+                <p className="text-xs font-extrabold text-gray-900">
+                  Cek pembaruan otomatis saat aplikasi dibuka
+                </p>
+                <p className="mt-0.5 text-[11px] text-gray-500">
+                  Pemeriksaan berjalan diam-diam di latar belakang dan tidak mengganggu transaksi offline.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={autoUpdateEnabled}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAutoUpdateEnabled(next);
+                  setAutoUpdateCheckEnabled(next);
+                  showToast(next ? 'Cek pembaruan otomatis diaktifkan' : 'Cek pembaruan otomatis dimatikan', 'info');
+                }}
+                className="mt-0.5 h-5 w-5 rounded accent-[#134E3E]"
+              />
+            </label>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={checkingUpdate || installingUpdate}
+                onClick={() => void handleCheckNow()}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#134E3E] px-4 py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                {checkingUpdate ? 'Memeriksa Pembaruan...' : 'Cek Pembaruan Sekarang'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentNotesOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-3 text-xs font-bold text-gray-700 hover:bg-gray-50"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#134E3E]" /> Lihat Keterangan Versi Ini
+              </button>
+            </div>
+          </div>
+
+          {/* Check Result Card */}
+          {updateResult && updateResult.status === 'up_to_date' && (
+            <div className="kasmini-card flex items-center gap-3 border border-emerald-100 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+              <div>
+                <p className="font-extrabold">Aplikasi sudah menggunakan versi terbaru</p>
+                <p className="mt-0.5 text-emerald-800/80">
+                  GO PoS v{updateResult.currentVersion} adalah versi stabil paling baru saat ini.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {updateResult && updateResult.status === 'offline' && (
+            <div className="kasmini-card flex items-center gap-3 border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-extrabold">Perangkat sedang offline</p>
+                <p className="mt-0.5 text-amber-800">
+                  Tidak dapat menghubungi server pembaruan. Anda tetap dapat bertransaksi kasir secara offline.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {updateResult && updateResult.status === 'error' && (
+            <div className="kasmini-card space-y-2 border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+              <p className="font-extrabold">Gagal memeriksa pembaruan</p>
+              <p className="text-rose-800">{updateResult.errorMessage || 'Terjadi kesalahan saat memeriksa manifest rilis.'}</p>
+              <a
+                href={RELEASES_PAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-[#134E3E] underline"
+              >
+                Buka Halaman Rilis GitHub <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          )}
+
+          {updateResult && updateResult.status === 'update_available' && (
+            <div className="kasmini-card space-y-4 border-2 border-[#1F7A5A]/40 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A5A]">
+                    Pembaruan Tersedia
+                  </p>
+                  <p className="text-base font-black text-gray-900">
+                    v{updateResult.currentVersion} → v{updateResult.latestVersion}
+                  </p>
+                </div>
+                <div className="text-right text-[11px] text-gray-500">
+                  {updateResult.publishedAt && (
+                    <p>
+                      Rilis:{' '}
+                      {new Date(updateResult.publishedAt).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </p>
+                  )}
+                  {updateResult.downloadSizeBytes ? (
+                    <p className="font-bold text-gray-700">
+                      Ukuran: {formatBytesShort(updateResult.downloadSizeBytes)}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <ReleaseNotesList
+                items={updateResult.releaseItems}
+                rawNotes={updateResult.releaseNotes}
+              />
+
+              <p className="rounded-xl bg-blue-50/80 px-3 py-2 text-[11px] text-blue-900">
+                Pembaruan dilakukan langsung di atas aplikasi tanpa menghapus data transaksi, stok, maupun pengaturan toko. Cadangan lokal otomatis dibuat sebelum pemasangan.
+              </p>
+
+              {cart.length > 0 && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 text-xs">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <p className="font-semibold">
+                    Keranjang kasir masih berisi {cart.length} item. Selesaikan atau parkir transaksi terlebih dahulu sebelum memasang pembaruan.
+                  </p>
+                </div>
+              )}
+
+              {updateProgress && (
+                <div className="space-y-1.5 rounded-xl border border-emerald-100 bg-white p-3">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[#134E3E]">
+                    <span>{updateProgress.message}</span>
+                    <span>{Math.max(0, Math.min(100, updateProgress.percent))}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className={`h-full rounded-full transition-all duration-200 ${
+                        updateProgress.stage === 'error' ? 'bg-rose-500' : 'bg-[#1F7A5A]'
+                      }`}
+                      style={{ width: `${Math.max(4, Math.min(100, updateProgress.percent))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={installingUpdate || cart.length > 0}
+                onClick={() => void handleInstallNow()}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                {installingUpdate
+                  ? 'Memproses Pembaruan...'
+                  : updateResult.canInstallInApp
+                    ? `Unduh & Pasang GO PoS v${updateResult.latestVersion}`
+                    : `Buka Halaman Unduhan v${updateResult.latestVersion}`}
+              </button>
+            </div>
+          )}
+        </main>
+
+        {/* Modal Keterangan Versi Terpasang */}
+        <ModalDialog
+          open={currentNotesOpen}
+          onClose={() => setCurrentNotesOpen(false)}
+          title={`Keterangan Versi GO PoS v${installedVersion}`}
+        >
+          <div className="space-y-3.5 text-xs">
+            <ReleaseNotesList
+              rawNotes={savedCurrentNotes?.notes}
+              emptyText={`GO PoS v${installedVersion} — Aplikasi kasir, manajemen stok multi-varian, pembukuan, dan pajak toko. Klik tautan di bawah untuk melihat riwayat rilis lengkap di GitHub.`}
+            />
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <a
+                href={RELEASES_PAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-[#134E3E] hover:underline"
+              >
+                Riwayat Rilis GitHub <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setCurrentNotesOpen(false)}
+                className="rounded-full bg-[#134E3E] px-5 py-2 text-xs font-extrabold text-white"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </ModalDialog>
+      </div>
+    );
+  }
+
   /* PENGATURAN HUB — Setiap item kini membuka modul khusus yang fungsional penuh */
+  const installedVersion = getInstalledAppVersion();
   const groups = [
     { group: 'PANDUAN AWAL', label: 'Panduan Pemakaian & Persiapan Toko (Onboarding)', icon: BookOpenCheck, bg: 'bg-[#1F7A5A]', onClick: () => setOnboardingOpen(true) },
     { group: 'TOKO', label: 'Identitas Toko (Nama, Alamat, No. HP)', icon: Store, bg: 'bg-amber-500', onClick: () => setSection('toko') },
@@ -1007,7 +1343,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       ? [{ group: 'KARYAWAN & AKSES', label: 'Kelola Akun Karyawan & PIN Toko', icon: Shield, bg: 'bg-[#134E3E]', onClick: () => setSection('staff') }]
       : []),
     { group: 'KEAMANAN AKUN', label: 'Ganti Password Akun Saya', icon: KeyRound, bg: 'bg-slate-700', onClick: () => setSection('password') },
-    { group: 'TENTANG APLIKASI', label: 'Informasi Aplikasi GO PoS v2.5.0', icon: Info, bg: 'bg-emerald-500', onClick: () => showToast('GO PoS v2.5.0 — Aplikasi Kasir, Stok, Pembukuan & Pajak Toko', 'info') },
+    { group: 'PEMBARUAN APLIKASI', label: `Pembaruan Aplikasi & Info Versi (GO PoS v${installedVersion})`, icon: ArrowUpCircle, bg: 'bg-emerald-600', onClick: () => setSection('update') },
   ].filter((g) => !search.trim() || g.label.toLowerCase().includes(search.toLowerCase()));
 
   return (
