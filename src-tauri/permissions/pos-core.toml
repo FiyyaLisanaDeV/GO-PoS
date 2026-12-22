@@ -75,5 +75,11 @@ commands.allow = [
   "run_backend_health_check",
   "enterprise_login_password",
   "enterprise_login_pin",
-  "enterprise_logout"
+  "enterprise_logout",
+  "get_patch_status",
+  "stage_web_patch",
+  "schedule_patch_on_next_launch",
+  "activate_staged_patch_now",
+  "confirm_patch_boot_healthy",
+  "rollback_web_patch"
 ]

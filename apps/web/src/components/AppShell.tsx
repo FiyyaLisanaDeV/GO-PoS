@@ -39,15 +39,22 @@ import { logCenter } from '../services/diagnostics/logCenter';
 import { posApi } from '../services/transport';
 import { triggerHaptic } from '../services/hardware/haptics';
 import {
+  applyStagedWebPatchSafely,
   checkForAppUpdate,
   dismissUpdateVersionForSession,
   formatBytesShort,
   getInstalledAppVersion,
+  getPatchStatus,
   getPendingPostUpdateNotice,
   installAppUpdate,
+  isAutoStagePatchEnabled,
   isAutoUpdateCheckEnabled,
   isUpdateVersionDismissed,
   markPostUpdateNoticeSeen,
+  notifyPatchBootHealthy,
+  scheduleStagedPatchForNextLaunch,
+  stageWebPatchInBackground,
+  type PatchStatusSnapshot,
   type PostUpdateNotice,
   type UpdateCheckResult,
   type UpdateProgressEvent,
@@ -163,8 +170,9 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const cmdInputRef = useRef<HTMLInputElement>(null);
 
-  // In-App Update state (silent auto-check banner + Keterangan Pembaruan modal + post-update notice)
+  // In-App Update state (silent auto-check + background staging + Keterangan Pembaruan modal + post-update notice)
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [patchStatus, setPatchStatus] = useState<PatchStatusSnapshot | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<UpdateProgressEvent | null>(null);
   const [installingUpdate, setInstallingUpdate] = useState(false);
@@ -188,25 +196,47 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     });
   }, [user?.role]);
 
-  // Show one-time "Berhasil Diperbarui" dialog after restart into the new version
+  // Disarm 2-boot crash rollback watchdog & load active/staged patch status once UI mounts cleanly
+  useEffect(() => {
+    let active = true;
+    void notifyPatchBootHealthy().then(() => getPatchStatus()).then((snap) => {
+      if (!active) return;
+      setPatchStatus(snap);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Show one-time "Berhasil Diperbarui" dialog after restart/reload into the new version
   useEffect(() => {
     if (!user) return;
-    const pending = getPendingPostUpdateNotice();
+    const effectiveVer = patchStatus?.active_version || getInstalledAppVersion();
+    const pending = getPendingPostUpdateNotice(effectiveVer);
     if (pending) {
       setPostUpdateNotice(pending);
     }
-  }, [user]);
+  }, [user, patchStatus?.active_version]);
 
-  // Silent background update check 5s after login (never blocks offline POS usage)
+  // Silent background update check & auto-staging 5s after login (never interrupts active POS operations)
   useEffect(() => {
     if (!user || autoCheckedRef.current || !isAutoUpdateCheckEnabled()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       autoCheckedRef.current = true;
-      void checkForAppUpdate().then((res) => {
+      void checkForAppUpdate().then(async (res) => {
         if (cancelled) return;
         if (res.status === 'update_available' && !isUpdateVersionDismissed(res.latestVersion)) {
           setUpdateInfo(res);
+          // Tier 1 Web Hot-Patch (< 5 MB): silently download & verify in background without popup
+          if (res.updateKind === 'web_patch' && isAutoStagePatchEnabled()) {
+            try {
+              const snap = await stageWebPatchInBackground(res);
+              if (!cancelled) setPatchStatus(snap);
+            } catch {
+              // Keep banner available so user can retry manually
+            }
+          }
         }
       });
     }, 5000);
@@ -224,29 +254,80 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     }
     setInstallingUpdate(true);
     setUpdateProgress({
-      stage: 'backing_up',
+      stage: 'syncing',
       percent: 5,
-      message: 'Menyiapkan cadangan data & unduhan pembaruan...',
+      message: 'Menyiapkan cadangan data & pembaruan...',
     });
     try {
-      const outcome = await installAppUpdate(updateInfo, (ev) => {
-        setUpdateProgress(ev);
-        if (ev.stage === 'error' || ev.stage === 'permission_required') {
-          setInstallingUpdate(false);
-        }
-      });
+      const outcome = await installAppUpdate(
+        updateInfo,
+        (ev) => {
+          setUpdateProgress(ev);
+          if (ev.stage === 'error' || ev.stage === 'permission_required') {
+            setInstallingUpdate(false);
+          }
+        },
+        runSync,
+      );
       if (outcome.status === 'opened_release_page') {
         showToast('Halaman unduhan pembaruan dibuka di browser.', 'info');
         setInstallingUpdate(false);
       } else if (outcome.status === 'permission_required') {
         showToast('Izinkan pemasangan aplikasi untuk GO PoS, lalu tekan Pasang lagi.', 'info');
         setInstallingUpdate(false);
+      } else if (outcome.status === 'applied_web_mock') {
+        setPatchStatus(await getPatchStatus());
+        setUpdateModalOpen(false);
+        setUpdateInfo(null);
+        setInstallingUpdate(false);
+        showToast(`Patch v${updateInfo.latestVersion} berhasil diterapkan.`);
       }
     } catch (err) {
       setInstallingUpdate(false);
       const msg = err instanceof Error ? err.message : 'Gagal mengunduh pembaruan.';
       setUpdateProgress({ stage: 'error', percent: 0, message: msg });
       showToast(msg, 'error');
+    }
+  };
+
+  const handleScheduleNextLaunch = async () => {
+    if (!updateInfo) return;
+    try {
+      if (updateInfo.updateKind === 'web_patch' && patchStatus?.staged_version !== updateInfo.latestVersion) {
+        const staged = await stageWebPatchInBackground(updateInfo);
+        setPatchStatus(staged);
+      } else {
+        const scheduled = await scheduleStagedPatchForNextLaunch(true);
+        setPatchStatus(scheduled);
+      }
+      setUpdateModalOpen(false);
+      showToast(`Patch v${updateInfo.latestVersion} akan otomatis aktif saat aplikasi dibuka kembali.`, 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menjadwalkan patch.', 'error');
+    }
+  };
+
+  const handleApplyStagedShortcut = async () => {
+    if (!patchStatus?.staged_version || installingUpdate) return;
+    if (cart.length > 0) {
+      showToast('Selesaikan atau parkir transaksi kasir terlebih dahulu sebelum menerapkan patch.', 'error');
+      return;
+    }
+    setInstallingUpdate(true);
+    try {
+      await applyStagedWebPatchSafely(
+        patchStatus.staged_version,
+        patchStatus.staged_notes ?? '',
+        (ev) => setUpdateProgress(ev),
+        runSync,
+      );
+      setPatchStatus(await getPatchStatus());
+      setUpdateModalOpen(false);
+      setUpdateInfo(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menerapkan patch.', 'error');
+    } finally {
+      setInstallingUpdate(false);
     }
   };
 
@@ -577,19 +658,34 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           )}
         </button>
         {!collapsed && (
-          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-white/65">
-            <span>
-              GO PoS • v{getInstalledAppVersion()}
-            </span>
-            {!isMobile && (
+          <div className="space-y-1.5 pt-0.5">
+            {patchStatus?.staged_version && (
               <button
                 type="button"
-                onClick={() => setShortcutsOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/85 hover:bg-white/20 transition"
+                onClick={() => {
+                  if (updateInfo) setUpdateModalOpen(true);
+                  else void handleApplyStagedShortcut();
+                }}
+                className="flex w-full items-center justify-between rounded-lg bg-[#5CC98D]/20 px-2.5 py-1.5 text-[11px] font-extrabold text-[#9AF0C2] hover:bg-[#5CC98D]/30 transition"
               >
-                <Keyboard className="h-3 w-3" /> F1
+                <span className="truncate">Patch v{patchStatus.staged_version} siap</span>
+                <span className="shrink-0 underline">Pasang</span>
               </button>
             )}
+            <div className="flex items-center justify-between gap-2 text-[11px] text-white/65">
+              <span>
+                GO PoS • v{patchStatus?.active_version || getInstalledAppVersion()}
+              </span>
+              {!isMobile && (
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/85 hover:bg-white/20 transition"
+                >
+                  <Keyboard className="h-3 w-3" /> F1
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -981,7 +1077,14 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           <div className="space-y-3.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 bg-[#F8FAFC] px-3.5 py-2.5">
               <div>
-                <p className="text-[11px] font-bold text-gray-500">Versi Aplikasi</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[11px] font-bold text-gray-500">Versi Aplikasi</p>
+                  {updateInfo.updateKind === 'web_patch' && (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                      Patch Ringan (&lt; 2 detik)
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm font-extrabold text-gray-900">
                   v{updateInfo.currentVersion} <span className="text-[#1F7A5A]">→ v{updateInfo.latestVersion}</span>
                 </p>
@@ -1011,7 +1114,9 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
             />
 
             <p className="rounded-xl bg-blue-50/80 px-3 py-2 text-[11px] text-blue-900">
-              Data transaksi, stok, dan pengaturan toko Anda tetap aman. Aplikasi akan membuat cadangan lokal otomatis sebelum memasang pembaruan.
+              {updateInfo.updateKind === 'web_patch'
+                ? 'Patch ringan tidak menghapus data maupun menutup database toko. Anda bisa menerapkannya sekarang saat kasir sepi (< 2 detik) atau menjadwalkannya otomatis saat aplikasi dibuka kembali.'
+                : 'Data transaksi, stok, dan pengaturan toko Anda tetap aman. Aplikasi akan membuat cadangan lokal otomatis sebelum memasang pembaruan.'}
             </p>
 
             {cart.length > 0 && (
@@ -1040,15 +1145,26 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
               </div>
             )}
 
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                disabled={installingUpdate}
-                onClick={() => setUpdateModalOpen(false)}
-                className="flex-1 rounded-full border border-gray-200 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-              >
-                Nanti Saja
-              </button>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {updateInfo.updateKind === 'web_patch' ? (
+                <button
+                  type="button"
+                  disabled={installingUpdate}
+                  onClick={() => void handleScheduleNextLaunch()}
+                  className="flex-1 rounded-full border border-[#134E3E]/30 bg-[#F4FAF7] py-2.5 text-xs font-extrabold text-[#134E3E] hover:bg-[#E6F4EF] disabled:opacity-50"
+                >
+                  Terapkan Saat Buka Ulang
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={installingUpdate}
+                  onClick={() => setUpdateModalOpen(false)}
+                  className="flex-1 rounded-full border border-gray-200 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Nanti Saja
+                </button>
+              )}
               <button
                 type="button"
                 disabled={installingUpdate || cart.length > 0}
@@ -1058,9 +1174,11 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                 <Download className="h-3.5 w-3.5" />
                 {installingUpdate
                   ? 'Memproses...'
-                  : updateInfo.canInstallInApp
-                    ? 'Unduh & Pasang Sekarang'
-                    : 'Buka Halaman Unduhan'}
+                  : updateInfo.updateKind === 'web_patch'
+                    ? 'Terapkan Sekarang (< 2 dtk)'
+                    : updateInfo.canInstallInApp
+                      ? 'Unduh & Pasang Sekarang'
+                      : 'Buka Halaman Unduhan'}
               </button>
             </div>
           </div>

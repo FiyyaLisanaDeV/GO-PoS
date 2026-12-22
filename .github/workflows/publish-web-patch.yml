@@ -1,0 +1,125 @@
+name: Publish Fast Web Hot-Patch (No Native Rebuild)
+
+on:
+  push:
+    tags: ['v*-patch*']
+  workflow_dispatch:
+    inputs:
+      patch_version:
+        description: 'Versi patch baru (mis. 2.6.1)'
+        required: true
+        type: string
+      min_native_version:
+        description: 'Versi native minimum yang kompatibel (mis. 2.6.0)'
+        required: true
+        default: '2.6.0'
+        type: string
+      release_notes:
+        description: 'Keterangan Pembaruan (Markdown bullet list)'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  publish-web-patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install
+      - run: pnpm test:web
+      - run: pnpm build:web
+      - name: Package web-patch zip, merge latest.json, and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_PATCH_VERSION: ${{ inputs.patch_version }}
+          INPUT_MIN_NATIVE: ${{ inputs.min_native_version }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p patch-upload
+
+          if [ -n "$INPUT_PATCH_VERSION" ]; then
+            PATCH_VER="${INPUT_PATCH_VERSION#v}"
+            TAG="v${PATCH_VER}-patch"
+          else
+            TAG="$REF_NAME"
+            PATCH_VER="${REF_NAME#v}"
+            PATCH_VER="${PATCH_VER%-patch*}"
+          fi
+
+          MIN_NATIVE="${INPUT_MIN_NATIVE:-$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')}"
+          PATCH_ZIP="patch-upload/web-patch-v${PATCH_VER}.zip"
+          (cd apps/web/dist && zip -qr "../../../${PATCH_ZIP}" .)
+          sha256sum "${PATCH_ZIP}" | awk '{print $1}' > "${PATCH_ZIP}.sha256"
+
+          NOTES="$INPUT_NOTES"
+          if [ -z "$NOTES" ]; then
+            NOTES="$(gh release view "$TAG" --json body --jq .body 2>/dev/null || true)"
+          fi
+          if [ -z "$NOTES" ]; then
+            NOTES="$(printf '## Patch Ringan v%s\n\n' "$PATCH_VER"; git log -n 8 --pretty=format:'- %s')"
+          fi
+
+          # Preserve existing Windows/Android native links from current latest.json if available
+          curl -fsSL "https://github.com/${REPO}/releases/latest/download/latest.json" -o prev-latest.json || echo '{}' > prev-latest.json
+
+          export TAG PATCH_VER MIN_NATIVE RELEASE_NOTES="$NOTES"
+          python3 - <<'PYEOF'
+          import datetime, json, os
+
+          tag = os.environ["TAG"]
+          patch_ver = os.environ["PATCH_VER"]
+          min_native = os.environ["MIN_NATIVE"].lstrip("v")
+          repo = os.environ["REPO"]
+          notes = os.environ.get("RELEASE_NOTES", "").strip()
+          base_url = f"https://github.com/{repo}/releases/download/{tag}"
+
+          try:
+              with open("prev-latest.json", "r", encoding="utf-8") as f:
+                  prev = json.load(f)
+          except Exception:
+              prev = {}
+
+          zip_path = f"patch-upload/web-patch-v{patch_ver}.zip"
+          with open(zip_path + ".sha256", "r", encoding="utf-8") as f:
+              patch_sha = f.read().strip()
+          patch_size = os.path.getsize(zip_path)
+
+          manifest = {
+              "version": prev.get("version", min_native),
+              "notes": notes,
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": prev.get("platforms", {}),
+              "web_patch": {
+                  "version": patch_ver,
+                  "min_native_version": min_native,
+                  "url": f"{base_url}/web-patch-v{patch_ver}.zip",
+                  "sha256": patch_sha,
+                  "size_bytes": patch_size,
+              },
+          }
+          if "android" in prev:
+              manifest["android"] = prev["android"]
+
+          with open("patch-upload/latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PYEOF
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "GO PoS Patch v${PATCH_VER}" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" patch-upload/* --clobber

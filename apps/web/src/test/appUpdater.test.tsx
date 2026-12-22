@@ -153,4 +153,82 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
       expect(screen.getByRole('button', { name: /v2\.7\.0/i })).toBeInTheDocument();
     });
   });
+
+  it('selects Tier 1 web_patch when min_native_version is compatible and falls back to native when incompatible', async () => {
+    // Compatible min_native_version -> Tier 1 web_patch
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        version: '2.6.0',
+        notes: '- **Struk**: Perbaikan jarak margin.',
+        web_patch: {
+          version: '2.6.1',
+          min_native_version: CURRENT_APP_VERSION,
+          url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v2.6.1-patch/web-patch-v2.6.1.zip',
+          sha256: 'abc123',
+          size_bytes: 1_850_000,
+        },
+      }),
+    } as Response);
+
+    const patchRes = await checkForAppUpdate('https://example.test/latest.json');
+    expect(patchRes.status).toBe('update_available');
+    expect(patchRes.updateKind).toBe('web_patch');
+    expect(patchRes.latestVersion).toBe('2.6.1');
+    expect(patchRes.downloadSizeBytes).toBe(1_850_000);
+
+    // Incompatible min_native_version (needs 3.0.0 native) -> Tier 2 native
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        version: '3.0.0',
+        notes: '- **Migrasi DB**: Skema baru.',
+        web_patch: {
+          version: '3.0.0',
+          min_native_version: '3.0.0',
+          url: 'https://example.test/web-patch-v3.0.0.zip',
+          sha256: 'def456',
+          size_bytes: 1_900_000,
+        },
+      }),
+    } as Response);
+
+    const nativeRes = await checkForAppUpdate('https://example.test/latest.json');
+    expect(nativeRes.status).toBe('update_available');
+    expect(nativeRes.updateKind).toBe('native');
+    expect(nativeRes.latestVersion).toBe('3.0.0');
+  });
+
+  it('SettingsPage stages web_patch for next launch without disrupting operations', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        version: CURRENT_APP_VERSION,
+        pub_date: '2026-12-23T08:00:00Z',
+        notes: '- **Patch Cepat**: Perbaikan tampilan laporan harian.',
+        web_patch: {
+          version: '2.6.1',
+          min_native_version: CURRENT_APP_VERSION,
+          url: 'https://example.test/web-patch-v2.6.1.zip',
+          sha256: 'abc123',
+          size_bytes: 1_800_000,
+        },
+      }),
+    } as Response);
+
+    await loginAsRole('OWNER');
+    renderAtRoute(<SettingsPage initialSection="update" />, { route: '/settings' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Cek Pembaruan Sekarang/i }));
+
+    const scheduleBtn = await screen.findByRole('button', { name: /Unduh & Terapkan Saat Buka Ulang/i });
+    expect(screen.getByText(/Hot-Patch/i)).toBeInTheDocument();
+
+    fireEvent.click(scheduleBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Patch Ringan Siap Dipasang/i)).toBeInTheDocument();
+      expect(screen.getByText(/Terjadwal Saat Buka Ulang/i)).toBeInTheDocument();
+    });
+  });
 });

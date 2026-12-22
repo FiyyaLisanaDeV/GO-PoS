@@ -840,3 +840,61 @@ pub async fn run_backend_health_check(
     let db = state.db.clone();
     run_blocking(move || db.run_backend_health_check(&ctx)).await
 }
+
+// ── ZERO-DISRUPTION WEB HOT-PATCH COMMANDS ──────────────────────────────────
+#[tauri::command]
+pub async fn get_patch_status(
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
+    Ok(patch_state.snapshot())
+}
+
+#[tauri::command]
+pub async fn stage_web_patch(
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+    url: String,
+    expected_sha256: String,
+    version: String,
+    min_native_version: String,
+    notes: String,
+) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
+    patch_state
+        .download_and_stage(&url, &expected_sha256, &version, &min_native_version, &notes)
+        .await
+}
+
+#[tauri::command]
+pub async fn schedule_patch_on_next_launch(
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+    enabled: bool,
+) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
+    patch_state.schedule_next_launch(enabled)
+}
+
+#[tauri::command]
+pub async fn activate_staged_patch_now(
+    app: tauri::AppHandle,
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+) -> CmdResult<String> {
+    let url = patch_state.activate_staged_now()?;
+    if let Some(window) = app.get_webview_window("main") {
+        if let Ok(parsed) = url.parse() {
+            let _ = window.navigate(parsed);
+        }
+    }
+    Ok(url)
+}
+
+#[tauri::command]
+pub async fn confirm_patch_boot_healthy(
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
+    patch_state.confirm_healthy()
+}
+
+#[tauri::command]
+pub async fn rollback_web_patch(
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
+    patch_state.rollback()
+}

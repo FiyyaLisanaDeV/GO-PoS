@@ -4,6 +4,9 @@
   "description": "Desktop-only in-app updater and process restart permissions for Windows/macOS/Linux.",
   "platforms": ["linux", "macOS", "windows"],
   "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*"]
+  },
   "permissions": [
     "updater:default",
     "process:allow-restart"

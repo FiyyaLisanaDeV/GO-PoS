@@ -5,6 +5,7 @@ pub mod diagnostics;
 pub mod excel;
 pub mod operations;
 pub mod outbox;
+pub mod patch;
 pub mod tax;
 pub mod transactions;
 

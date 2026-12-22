@@ -110,6 +110,7 @@ Pilih installer sesuai perangkat toko Anda. Seluruh rilis beserta manifest `late
       <ul>
         <li><strong>Cek Pembaruan Otomatis &amp; Manual</strong>: Pemeriksaan latar belakang diam-diam (tidak mengganggu transaksi offline) serta tombol <em>Cek Pembaruan Sekarang</em> di <strong>Pengaturan → Pembaruan Aplikasi &amp; Info Versi</strong>.</li>
         <li><strong>Keterangan Pembaruan (Yang Baru)</strong>: Setiap rilis menampilkan daftar perubahan terstruktur sebelum pemasangan dan ringkasan <em>"Berhasil Diperbarui"</em> setelah aplikasi dibuka kembali.</li>
+        <li><strong>Web Hot-Patch Tanpa Mengganggu Operasional</strong>: Patch ringan (~1,8 MB) diunduh diam-diam di latar belakang, diverifikasi SHA-256, dan dipasang saat aplikasi dibuka lagi atau satu klik (&lt; 2 detik) setelah tutup shift. Jika patch gagal dimuat 2x berturut-turut, aplikasi rollback otomatis ke versi bawaan (tersedia juga rollback manual di Pengaturan). Installer penuh hanya dipakai bila versi native memang perlu naik.</li>
         <li><strong>Aman untuk Data Toko</strong>: Otomatis membuat cadangan SQLite lokal (<code>pre-update-*.db</code>) sebelum update, memverifikasi integritas SHA-256 (Android) / signature (Windows), dan mencegah update saat keranjang kasir masih berisi transaksi aktif.</li>
       </ul>
     </td>
@@ -202,6 +203,8 @@ pnpm dev:web
 ### Alur Rilis Otomatis & GitHub Secrets (In-App Update)
 
 Setiap kali tag `v*.*.*` di-push (atau dibuat lewat GitHub Release), workflow `.github/workflows/build-release.yml` otomatis membangun installer Windows, APK Android (+ `.sha256`), menghasilkan `latest.json` (mengambil keterangan pembaruan dari body GitHub Release atau fallback `git log`), dan mengunggah seluruh aset ke halaman Release.
+
+**Rilis Web Hot-Patch (tanpa build native)**: untuk perbaikan yang hanya menyentuh frontend, jalankan workflow `.github/workflows/publish-web-patch.yml` (`workflow_dispatch` dengan `patch_version`, `min_native_version`, `release_notes`) atau push tag `vX.Y.Z-patch`. Workflow membuat `web-patch-*.zip` + `.sha256` (~1,8 MB) dan memperbarui `latest.json`. Rilis penuh juga otomatis menyertakan patch web.
 
 Untuk mengaktifkan **tanda tangan kriptografi penuh** (auto-install Windows tanpa dialog manual & upgrade APK Android menimpa versi lama tanpa hapus data), tambahkan secrets berikut di **Settings → Secrets and variables → Actions**:
 

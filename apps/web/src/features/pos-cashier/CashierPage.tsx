@@ -35,6 +35,11 @@ import {
 } from '../../services/hardware/printer';
 import { useHidBarcodeScanner } from '../../services/hardware/scanner';
 import { posApi } from '../../services/transport';
+import {
+  applyStagedWebPatchSafely,
+  getPatchStatus,
+  type PatchStatusSnapshot,
+} from '../../services/updater/appUpdater';
 import { usePosStore, type CartEntry } from '../../stores/usePosStore';
 import type {
   ApprovalRequest,
@@ -79,10 +84,14 @@ export function CashierPage() {
     setOrderDiscount,
     dashboard,
     refreshDashboard,
+    runSync,
     printerName,
     paperWidth,
     showToast,
   } = usePosStore();
+
+  const [stagedPatchOnClose, setStagedPatchOnClose] = useState<PatchStatusSnapshot | null>(null);
+  const [applyingShiftPatch, setApplyingShiftPatch] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const customerSelectRef = useRef<HTMLSelectElement>(null);
@@ -1960,6 +1969,44 @@ export function CashierPage() {
                 Catatan: Terdapat kekurangan uang tunai di laci dan sudah dilaporkan ke menu Pengawasan Pemilik Toko.
               </p>
             )}
+            {stagedPatchOnClose?.staged_version && (
+              <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-[#F4FAF7] p-3.5 text-xs">
+                <p className="font-extrabold text-[#134E3E]">
+                  Patch ringan GO PoS v{stagedPatchOnClose.staged_version} sudah siap di perangkat
+                </p>
+                <p className="text-[11px] text-gray-600">
+                  Shift telah ditutup — momen paling aman untuk menerapkan pembaruan tanpa mengganggu antrean kasir (&lt; 2 detik).
+                </p>
+                <button
+                  type="button"
+                  disabled={applyingShiftPatch}
+                  onClick={async () => {
+                    if (!stagedPatchOnClose.staged_version) return;
+                    setApplyingShiftPatch(true);
+                    try {
+                      await applyStagedWebPatchSafely(
+                        stagedPatchOnClose.staged_version,
+                        stagedPatchOnClose.staged_notes ?? '',
+                        undefined,
+                        runSync,
+                      );
+                      setStagedPatchOnClose(null);
+                      setBlindCloseModal(false);
+                      showToast(`Patch v${stagedPatchOnClose.staged_version} berhasil diterapkan.`);
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Gagal menerapkan patch.', 'error');
+                    } finally {
+                      setApplyingShiftPatch(false);
+                    }
+                  }}
+                  className="w-full rounded-full bg-[#1F7A5A] py-2.5 text-xs font-extrabold text-white hover:bg-[#134E3E] disabled:opacity-50"
+                >
+                  {applyingShiftPatch
+                    ? 'Menerapkan Patch...'
+                    : `Terapkan Patch v${stagedPatchOnClose.staged_version} Sekarang (< 2 detik)`}
+                </button>
+              </div>
+            )}
             <button
               type="button"
               autoFocus
@@ -1986,6 +2033,9 @@ export function CashierPage() {
               );
               setClosedShiftResult(res);
               setActiveShift(null);
+              void getPatchStatus().then((snap) => {
+                setStagedPatchOnClose(snap.staged_version ? snap : null);
+              });
             }}
             className="space-y-4"
           >

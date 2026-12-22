@@ -39,16 +39,24 @@ import {
   type ThermalPrinterDevice,
 } from '../../services/hardware/printer';
 import {
+  applyStagedWebPatchSafely,
   checkForAppUpdate,
   detectUpdatePlatform,
   formatBytesShort,
   getInstalledAppVersion,
   getLastUpdateCheckAt,
+  getPatchStatus,
   getSavedCurrentVersionNotes,
   installAppUpdate,
+  isAutoStagePatchEnabled,
   isAutoUpdateCheckEnabled,
   RELEASES_PAGE_URL,
+  rollbackActiveWebPatch,
+  scheduleStagedPatchForNextLaunch,
+  setAutoStagePatchEnabled,
   setAutoUpdateCheckEnabled,
+  stageWebPatchInBackground,
+  type PatchStatusSnapshot,
   type UpdateCheckResult,
   type UpdateProgressEvent,
 } from '../../services/updater/appUpdater';
@@ -147,8 +155,10 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   const [oldPw, setOldPw] = useState('');
   const [newPw, setNewPw] = useState('');
 
-  // In-App Update
+  // In-App Update & 2-Tier Hot-Patch
   const [autoUpdateEnabled, setAutoUpdateEnabled] = useState<boolean>(() => isAutoUpdateCheckEnabled());
+  const [autoStagePatch, setAutoStagePatch] = useState<boolean>(() => isAutoStagePatchEnabled());
+  const [patchStatus, setPatchStatus] = useState<PatchStatusSnapshot | null>(null);
   const [lastCheckAt, setLastCheckAt] = useState<string | null>(() => getLastUpdateCheckAt());
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -189,6 +199,9 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           if (u) setSyncUrl(u);
         }).catch(() => {});
       }
+    }
+    if (section === 'update') {
+      void getPatchStatus().then(setPatchStatus).catch(() => {});
     }
   }, [section]);
 
@@ -1024,15 +1037,16 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     );
   }
 
-  // ── 10. PEMBARUAN APLIKASI (IN-APP UPDATE) ───────────────────────────────
+  // ── 10. PEMBARUAN APLIKASI (IN-APP UPDATE & HOT-PATCH) ──────────────────
   if (section === 'update') {
     const installedVersion = getInstalledAppVersion();
+    const activePatchVersion = patchStatus?.active_version ?? null;
     const platform = detectUpdatePlatform();
     const platformLabel =
       platform === 'windows-desktop'
-        ? 'Windows Desktop (Tauri Auto-Updater)'
+        ? 'Windows Desktop (Tauri Auto-Updater + Hot-Patch)'
         : platform === 'android'
-          ? 'Android (Pembaruan APK Langsung)'
+          ? 'Android (APK In-Place + Hot-Patch)'
           : 'Web Browser';
     const savedCurrentNotes = getSavedCurrentVersionNotes();
 
@@ -1043,8 +1057,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         const res = await checkForAppUpdate();
         setUpdateResult(res);
         setLastCheckAt(getLastUpdateCheckAt());
+        setPatchStatus(await getPatchStatus());
         if (res.status === 'update_available') {
-          showToast(`Pembaruan GO PoS v${res.latestVersion} tersedia!`, 'info');
+          showToast(
+            res.updateKind === 'web_patch'
+              ? `Patch ringan GO PoS v${res.latestVersion} tersedia!`
+              : `Pembaruan GO PoS v${res.latestVersion} tersedia!`,
+            'info',
+          );
         } else if (res.status === 'up_to_date') {
           showToast(`GO PoS v${res.currentVersion} sudah versi terbaru`);
         } else if (res.status === 'offline') {
@@ -1063,29 +1083,85 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       }
       setInstallingUpdate(true);
       setUpdateProgress({
-        stage: 'backing_up',
+        stage: 'syncing',
         percent: 5,
-        message: 'Mencadangkan database lokal sebelum pembaruan...',
+        message: 'Menyiapkan cadangan data & pembaruan...',
       });
       try {
-        const outcome = await installAppUpdate(updateResult, (ev) => {
-          setUpdateProgress(ev);
-          if (ev.stage === 'error' || ev.stage === 'permission_required') {
-            setInstallingUpdate(false);
-          }
-        });
+        const outcome = await installAppUpdate(
+          updateResult,
+          (ev) => {
+            setUpdateProgress(ev);
+            if (ev.stage === 'error' || ev.stage === 'permission_required') {
+              setInstallingUpdate(false);
+            }
+          },
+          runSync,
+        );
         if (outcome.status === 'opened_release_page') {
           showToast('Halaman unduhan pembaruan dibuka di browser.', 'info');
           setInstallingUpdate(false);
         } else if (outcome.status === 'permission_required') {
           showToast('Izinkan pemasangan aplikasi untuk GO PoS, lalu tekan Pasang lagi.', 'info');
           setInstallingUpdate(false);
+        } else if (outcome.status === 'applied_web_mock') {
+          setPatchStatus(await getPatchStatus());
+          setUpdateResult(null);
+          setUpdateProgress(null);
+          setInstallingUpdate(false);
+          showToast(`Patch ringan v${updateResult.latestVersion} berhasil diterapkan.`);
         }
       } catch (err) {
         setInstallingUpdate(false);
         const msg = err instanceof Error ? err.message : 'Gagal memasang pembaruan.';
         setUpdateProgress({ stage: 'error', percent: 0, message: msg });
         showToast(msg, 'error');
+      }
+    };
+
+    const handleSchedulePatch = async () => {
+      if (!updateResult || updateResult.updateKind !== 'web_patch') return;
+      try {
+        const staged = await stageWebPatchInBackground(updateResult);
+        setPatchStatus(staged);
+        showToast(`Patch v${updateResult.latestVersion} diunduh & akan otomatis aktif saat buka ulang.`, 'info');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal menyiapkan patch.', 'error');
+      }
+    };
+
+    const handleApplyStagedNow = async () => {
+      if (!patchStatus?.staged_version || installingUpdate) return;
+      if (cart.length > 0) {
+        showToast('Selesaikan atau parkir transaksi kasir terlebih dahulu sebelum menerapkan patch.', 'error');
+        return;
+      }
+      setInstallingUpdate(true);
+      try {
+        await applyStagedWebPatchSafely(
+          patchStatus.staged_version,
+          patchStatus.staged_notes ?? '',
+          (ev) => setUpdateProgress(ev),
+          runSync,
+        );
+        setPatchStatus(await getPatchStatus());
+        setUpdateResult(null);
+        setUpdateProgress(null);
+        showToast(`Patch v${patchStatus.staged_version} berhasil diterapkan.`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal menerapkan patch.', 'error');
+      } finally {
+        setInstallingUpdate(false);
+      }
+    };
+
+    const handleRollback = async () => {
+      try {
+        const snap = await rollbackActiveWebPatch();
+        setPatchStatus(snap);
+        showToast('Aplikasi dikembalikan ke versi bawaan. Muat ulang untuk menerapkan.', 'info');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal rollback patch.', 'error');
       }
     };
 
@@ -1109,9 +1185,16 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
                   Versi Terpasang Saat Ini
                 </p>
-                <p className="mt-0.5 text-xl font-black text-gray-900">
-                  GO PoS v{installedVersion}
-                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <p className="text-xl font-black text-gray-900">
+                    GO PoS v{activePatchVersion || installedVersion}
+                  </p>
+                  {activePatchVersion && (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                      Patch Aktif (Core v{installedVersion})
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-xs font-semibold text-gray-500">
                   Platform: {platformLabel}
                 </p>
@@ -1126,31 +1209,65 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 )}
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EF] px-3 py-1 text-[11px] font-extrabold text-[#134E3E]">
-                <ArrowUpCircle className="h-3.5 w-3.5" /> In-App Update
+                <ArrowUpCircle className="h-3.5 w-3.5" /> 2-Tier Patch
               </span>
             </div>
 
-            <label className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-[#F8FAFC] p-3.5 cursor-pointer">
-              <div>
-                <p className="text-xs font-extrabold text-gray-900">
-                  Cek pembaruan otomatis saat aplikasi dibuka
-                </p>
-                <p className="mt-0.5 text-[11px] text-gray-500">
-                  Pemeriksaan berjalan diam-diam di latar belakang dan tidak mengganggu transaksi offline.
-                </p>
+            {patchStatus?.last_rollback_reason && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <p className="font-semibold">{patchStatus.last_rollback_reason}</p>
               </div>
-              <input
-                type="checkbox"
-                checked={autoUpdateEnabled}
-                onChange={(e) => {
-                  const next = e.target.checked;
-                  setAutoUpdateEnabled(next);
-                  setAutoUpdateCheckEnabled(next);
-                  showToast(next ? 'Cek pembaruan otomatis diaktifkan' : 'Cek pembaruan otomatis dimatikan', 'info');
-                }}
-                className="mt-0.5 h-5 w-5 rounded accent-[#134E3E]"
-              />
-            </label>
+            )}
+
+            <div className="space-y-2">
+              <label className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-[#F8FAFC] p-3.5 cursor-pointer">
+                <div>
+                  <p className="text-xs font-extrabold text-gray-900">
+                    Cek pembaruan otomatis saat aplikasi dibuka
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-gray-500">
+                    Pemeriksaan berjalan diam-diam di latar belakang dan tidak mengganggu transaksi offline.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoUpdateEnabled}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setAutoUpdateEnabled(next);
+                    setAutoUpdateCheckEnabled(next);
+                    showToast(next ? 'Cek pembaruan otomatis diaktifkan' : 'Cek pembaruan otomatis dimatikan', 'info');
+                  }}
+                  className="mt-0.5 h-5 w-5 rounded accent-[#134E3E]"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-4 rounded-xl border border-gray-100 bg-[#F8FAFC] p-3.5 cursor-pointer">
+                <div>
+                  <p className="text-xs font-extrabold text-gray-900">
+                    Unduh patch ringan otomatis di latar belakang (&lt; 5 MB)
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-gray-500">
+                    Patch UI/struk disiapkan diam-diam saat kasir berjalan dan baru diterapkan saat tutup shift atau buka ulang berikutnya.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoStagePatch}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setAutoStagePatch(next);
+                    setAutoStagePatchEnabled(next);
+                    showToast(
+                      next ? 'Auto-staging patch ringan diaktifkan' : 'Auto-staging patch ringan dimatikan',
+                      'info',
+                    );
+                  }}
+                  className="mt-0.5 h-5 w-5 rounded accent-[#134E3E]"
+                />
+              </label>
+            </div>
 
             <div className="flex flex-wrap gap-2">
               <button
@@ -1170,7 +1287,70 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 <Sparkles className="h-3.5 w-3.5 text-[#134E3E]" /> Lihat Keterangan Versi Ini
               </button>
             </div>
+
+            {activePatchVersion && (
+              <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-xs">
+                <span className="text-gray-600">
+                  Mengalami kendala pada Patch v{activePatchVersion}?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleRollback()}
+                  className="font-extrabold text-rose-600 hover:underline"
+                >
+                  Kembalikan ke Versi Bawaan (Rollback)
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* Staged Patch Ready Card (Downloaded in Background) */}
+          {patchStatus?.staged_version && (
+            <div className="kasmini-card space-y-3 border-2 border-emerald-200 bg-[#F4FAF7] p-5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A5A]">
+                    Patch Ringan Siap Dipasang
+                  </p>
+                  <p className="text-base font-black text-gray-900">
+                    GO PoS v{patchStatus.staged_version}
+                  </p>
+                </div>
+                <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#134E3E] shadow-xs">
+                  {patchStatus.apply_on_next_launch ? 'Aktif otomatis saat buka ulang' : 'Menunggu pemasangan'}
+                </span>
+              </div>
+              {patchStatus.staged_notes && (
+                <ReleaseNotesList rawNotes={patchStatus.staged_notes} />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={installingUpdate || cart.length > 0}
+                  onClick={() => void handleApplyStagedNow()}
+                  className="flex-1 rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+                >
+                  Terapkan Sekarang (&lt; 2 detik)
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = await scheduleStagedPatchForNextLaunch(!patchStatus.apply_on_next_launch);
+                    setPatchStatus(next);
+                    showToast(
+                      next.apply_on_next_launch
+                        ? 'Dijadwalkan aktif otomatis saat aplikasi dibuka kembali.'
+                        : 'Penjadwalan otomatis saat buka ulang dibatalkan.',
+                      'info',
+                    );
+                  }}
+                  className="flex-1 rounded-full border border-[#134E3E]/30 bg-white py-2.5 text-xs font-bold text-[#134E3E] hover:bg-[#E6F4EF]"
+                >
+                  {patchStatus.apply_on_next_launch ? 'Terjadwal Saat Buka Ulang ✓' : 'Jadwalkan Saat Buka Ulang'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Check Result Card */}
           {updateResult && updateResult.status === 'up_to_date' && (
@@ -1216,9 +1396,16 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             <div className="kasmini-card space-y-4 border-2 border-[#1F7A5A]/40 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A5A]">
-                    Pembaruan Tersedia
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A5A]">
+                      {updateResult.updateKind === 'web_patch' ? 'Patch Ringan Tersedia' : 'Pembaruan Tersedia'}
+                    </p>
+                    {updateResult.updateKind === 'web_patch' && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                        Hot-Patch (&lt; 2 dtk)
+                      </span>
+                    )}
+                  </div>
                   <p className="text-base font-black text-gray-900">
                     v{updateResult.currentVersion} → v{updateResult.latestVersion}
                   </p>
@@ -1248,7 +1435,9 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               />
 
               <p className="rounded-xl bg-blue-50/80 px-3 py-2 text-[11px] text-blue-900">
-                Pembaruan dilakukan langsung di atas aplikasi tanpa menghapus data transaksi, stok, maupun pengaturan toko. Cadangan lokal otomatis dibuat sebelum pemasangan.
+                {updateResult.updateKind === 'web_patch'
+                  ? 'Patch ringan hanya memperbarui antarmuka & logika (~1.8 MB) tanpa install ulang. Anda dapat menerapkannya langsung saat sepi atau menjadwalkannya otomatis saat buka ulang.'
+                  : 'Pembaruan dilakukan langsung di atas aplikasi tanpa menghapus data transaksi, stok, maupun pengaturan toko. Cadangan lokal otomatis dibuat sebelum pemasangan.'}
               </p>
 
               {cart.length > 0 && (
@@ -1277,19 +1466,33 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={installingUpdate || cart.length > 0}
-                onClick={() => void handleInstallNow()}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
-              >
-                <Download className="h-4 w-4" />
-                {installingUpdate
-                  ? 'Memproses Pembaruan...'
-                  : updateResult.canInstallInApp
-                    ? `Unduh & Pasang GO PoS v${updateResult.latestVersion}`
-                    : `Buka Halaman Unduhan v${updateResult.latestVersion}`}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {updateResult.updateKind === 'web_patch' && (
+                  <button
+                    type="button"
+                    disabled={installingUpdate}
+                    onClick={() => void handleSchedulePatch()}
+                    className="flex-1 rounded-full border border-[#134E3E]/30 bg-[#F4FAF7] py-3 text-xs font-extrabold text-[#134E3E] hover:bg-[#E6F4EF] disabled:opacity-50"
+                  >
+                    Unduh &amp; Terapkan Saat Buka Ulang
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={installingUpdate || cart.length > 0}
+                  onClick={() => void handleInstallNow()}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  {installingUpdate
+                    ? 'Memproses Pembaruan...'
+                    : updateResult.updateKind === 'web_patch'
+                      ? `Terapkan Patch v${updateResult.latestVersion} (< 2 dtk)`
+                      : updateResult.canInstallInApp
+                        ? `Unduh & Pasang GO PoS v${updateResult.latestVersion}`
+                        : `Buka Halaman Unduhan v${updateResult.latestVersion}`}
+                </button>
+              </div>
             </div>
           )}
         </main>
@@ -1298,12 +1501,12 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         <ModalDialog
           open={currentNotesOpen}
           onClose={() => setCurrentNotesOpen(false)}
-          title={`Keterangan Versi GO PoS v${installedVersion}`}
+          title={`Keterangan Versi GO PoS v${activePatchVersion || installedVersion}`}
         >
           <div className="space-y-3.5 text-xs">
             <ReleaseNotesList
               rawNotes={savedCurrentNotes?.notes}
-              emptyText={`GO PoS v${installedVersion} — Aplikasi kasir, manajemen stok multi-varian, pembukuan, dan pajak toko. Klik tautan di bawah untuk melihat riwayat rilis lengkap di GitHub.`}
+              emptyText={`GO PoS v${activePatchVersion || installedVersion} — Aplikasi kasir, manajemen stok multi-varian, pembukuan, dan pajak toko. Klik tautan di bawah untuk melihat riwayat rilis lengkap di GitHub.`}
             />
             <div className="flex items-center justify-between gap-2 pt-1">
               <a

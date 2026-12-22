@@ -1,11 +1,13 @@
 pub mod commands;
 pub mod enterprise_commands;
 pub mod guards;
+pub mod patch_manager;
 pub mod state;
 pub mod sync_worker;
 
 use guards::EnterpriseState;
 use infra_sqlite::EnterpriseSqliteAdapter;
+use patch_manager::PatchRuntimeState;
 use pos_db::Database;
 use state::AppState;
 use tauri::{Emitter, Manager};
@@ -31,6 +33,17 @@ pub fn run() {
                 .app_data_dir()
                 .expect("Gagal menemukan direktori data aplikasi");
             let db_path = data_dir.join("kasmini_pos.db");
+
+            // Boot zero-disruption local web hot-patch manager & watchdog
+            let patch_state = PatchRuntimeState::boot(&data_dir, env!("CARGO_PKG_VERSION"));
+            if let Some(patch_url) = patch_state.active_patch_url() {
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Ok(parsed) = patch_url.parse() {
+                        let _ = window.navigate(parsed);
+                    }
+                }
+            }
+            app.manage(patch_state);
 
             let db = Database::open_file(&db_path).expect("Gagal membuka SQLite WAL database");
             // Keep EnterpriseSqliteAdapter aligned with pos-db's plain SQLite WAL file
@@ -186,6 +199,12 @@ pub fn run() {
             commands::get_diagnostic_summary,
             commands::clear_diagnostic_logs,
             commands::run_backend_health_check,
+            commands::get_patch_status,
+            commands::stage_web_patch,
+            commands::schedule_patch_on_next_launch,
+            commands::activate_staged_patch_now,
+            commands::confirm_patch_boot_healthy,
+            commands::rollback_web_patch,
             // Enterprise 4-Module Zero-Trust JWT & Anti-Fraud Commands
             enterprise_commands::enterprise_login_password,
             enterprise_commands::enterprise_login_pin,
