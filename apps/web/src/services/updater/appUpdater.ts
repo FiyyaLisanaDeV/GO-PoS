@@ -1,7 +1,7 @@
 import pkg from '../../../package.json';
 import { isTauriRuntime } from '../hardware/scanner';
 
-export const CURRENT_APP_VERSION: string = pkg.version || '2.6.0';
+export const CURRENT_APP_VERSION: string = pkg.version || '2.6.1';
 export const GITHUB_REPO_SLUG = 'FiyyaLisanaDeV/GO-PoS';
 export const LATEST_MANIFEST_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`;

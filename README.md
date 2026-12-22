@@ -37,18 +37,18 @@
 
 ---
 
-## Unduh Aplikasi (`v2.6.0`)
+## Unduh Aplikasi (`v2.6.1`)
 
 Pilih installer sesuai perangkat toko Anda. Seluruh rilis beserta manifest `latest.json` tersedia secara permanen di halaman [**GitHub Releases**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest):
 
 | Platform | Paket Unduhan | Ukuran | Keterangan |
 | :--- | :--- | :---: | :--- |
 | **Windows 10/11 (64-bit)** | [**`GO-PoS-v2.6.0-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **All-in-One Master Installer**: memasang aplikasi **GO PoS**, otomatis cek & pasang **VC++ x64** & **WebView2 Runtime**, serta opsi **Server Sync LAN (`pos-sync-server.exe`)**, buka Firewall port `8080`, & Auto-Start |
-| **Windows 10/11 (NSIS / MSI)** | [**`GO PoS_2.6.0_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) / `.msi` | ~10 MB | Paket installer Desktop standar & paket pembaruan otomatis untuk **In-App Update** Windows |
+| **Windows 10/11 (NSIS / MSI)** | [**`GO PoS_2.6.1_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) / `.msi` | ~10 MB | Paket installer Desktop standar & paket pembaruan otomatis untuk **In-App Update** Windows |
 | **Android 7.0+ (Universal)** | [**`app-universal-release.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~40 MB | **Release APK** (dengan verifikasi `.sha256`) — siap pasang di HP/tablet kasir, mendukung cetak thermal Bluetooth, Android PrintManager, struk PNG WhatsApp, serta **In-App Update APK langsung** |
 
 > [!TIP]
-> **Pembaruan Tanpa Install Ulang (In-App Update)**: Mulai `v2.6.0`, pengguna cukup membuka **Pengaturan → Pembaruan Aplikasi & Info Versi** (atau klik banner notifikasi saat rilis baru tersedia) untuk membaca **Keterangan Pembaruan (Yang Baru)** dan memasang pembaruan langsung tanpa menghapus data transaksi maupun stok.
+> **Pembaruan Tanpa Install Ulang (In-App Update)**: Mulai `v2.6.1`, pengguna cukup membuka **Pengaturan → Pembaruan Aplikasi & Info Versi** (atau klik banner notifikasi saat rilis baru tersedia) untuk membaca **Keterangan Pembaruan (Yang Baru)** dan memasang pembaruan langsung tanpa menghapus data transaksi maupun stok.
 
 > [!NOTE]
 > **Windows SmartScreen**: Jika muncul peringatan *"Windows protected your PC"* saat membuka installer pertama kali (karena aplikasi internal belum memakai sertifikat EV berbayar), klik **More info → Run anyway**.
