@@ -861,6 +861,7 @@ pub async fn stage_web_patch(
     patch_state
         .download_and_stage(&url, &expected_sha256, &version, &min_native_version, &notes)
         .await
+        .map_err(DomainError::Internal)
 }
 
 #[tauri::command]
@@ -868,7 +869,7 @@ pub async fn schedule_patch_on_next_launch(
     patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
     enabled: bool,
 ) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
-    patch_state.schedule_next_launch(enabled)
+    patch_state.schedule_next_launch(enabled).map_err(DomainError::Internal)
 }
 
 #[tauri::command]
@@ -876,7 +877,7 @@ pub async fn activate_staged_patch_now(
     app: tauri::AppHandle,
     patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
 ) -> CmdResult<String> {
-    let url = patch_state.activate_staged_now()?;
+    let url = patch_state.activate_staged_now().map_err(DomainError::Internal)?;
     if let Some(window) = app.get_webview_window("main") {
         if let Ok(parsed) = url.parse() {
             let _ = window.navigate(parsed);
@@ -889,12 +890,12 @@ pub async fn activate_staged_patch_now(
 pub async fn confirm_patch_boot_healthy(
     patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
 ) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
-    patch_state.confirm_healthy()
+    patch_state.confirm_healthy().map_err(DomainError::Internal)
 }
 
 #[tauri::command]
 pub async fn rollback_web_patch(
     patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
 ) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
-    patch_state.rollback()
+    patch_state.rollback().map_err(DomainError::Internal)
 }
