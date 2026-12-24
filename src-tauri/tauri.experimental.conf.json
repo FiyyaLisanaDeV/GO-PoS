@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GO PoS EXP",
-  "identifier": "com.ariscaplastik.kasmini.pos.exp",
   "app": {
     "windows": [
       {
