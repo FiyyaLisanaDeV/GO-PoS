@@ -15,7 +15,7 @@ exp.fiyya.cloud {
     }
 
     # Self-hosted release & Web Hot-Patch distribution for GO PoS EXP
-    handle /releases/* {
+    handle_path /releases/* {
         root * /srv/gopos-releases
         header Access-Control-Allow-Origin "*"
 
