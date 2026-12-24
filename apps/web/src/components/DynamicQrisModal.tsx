@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRing, CheckCircle2, Clock, Pause, QrCode, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, BellRing, CheckCircle2, Clock, Pause, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ModalDialog } from './ModalDialog';
 import { playScanBeep, triggerHaptic } from '../services/hardware/haptics';
 import {
   convertStaticToDynamic,
@@ -9,14 +10,17 @@ import {
   type MerchantQrisConfig,
 } from '../services/qris/qrisEngine';
 import {
+  appendQrisDebugLog,
+  getAndroidNotificationHealth,
   getConsumedNotificationIds,
-  isAndroidNotificationAccessGranted,
   loadQrisNotificationSettings,
   markNotificationConsumed,
   matchNotificationToSession,
+  openAndroidNotificationAccessSettings,
   parseMerchantPaymentNotification,
   readRecentMerchantNotifications,
   subscribeQrisNotifications,
+  type AndroidNotificationHealth,
   type ParsedMerchantNotification,
   type RawMerchantNotification,
 } from '../services/qris/qrisNotificationMatcher';
@@ -57,13 +61,29 @@ export function DynamicQrisModal({
   const [secondsLeft, setSecondsLeft] = useState(QRIS_TTL_SECONDS);
   const [seedNonce, setSeedNonce] = useState(0);
 
-  // Auto-Capture Notifikasi QRIS Merchant
+  // Auto-Capture Notifikasi QRIS Merchant (3-tahap anti-ambigu + Live Mini Ticker)
+  const [notifHealth, setNotifHealth] = useState<AndroidNotificationHealth>(() =>
+    getAndroidNotificationHealth(),
+  );
+  const [lastSeenTicker, setLastSeenTicker] = useState<string | null>(null);
   const [matchedNotif, setMatchedNotif] = useState<ParsedMerchantNotification | null>(null);
   const [autoSaveCountdown, setAutoSaveCountdown] = useState<number | null>(null);
   const [autoSavePaused, setAutoSavePaused] = useState(false);
 
   const notifSettings = loadQrisNotificationSettings(storeId);
-  const listenerActive = notifSettings.enabled && isAndroidNotificationAccessGranted();
+
+  // Perbarui status health listener saat modal dibuka & saat user kembali dari Settings Android
+  useEffect(() => {
+    if (!open) return;
+    const refreshHealth = () => setNotifHealth(getAndroidNotificationHealth());
+    refreshHealth();
+    window.addEventListener('focus', refreshHealth);
+    const poll = window.setInterval(refreshHealth, 3000);
+    return () => {
+      window.removeEventListener('focus', refreshHealth);
+      window.clearInterval(poll);
+    };
+  }, [open]);
 
   // Generate payload QRIS dinamis setiap kali modal dibuka atau user menekan Refresh Kode Unik
   useEffect(() => {
@@ -71,6 +91,7 @@ export function DynamicQrisModal({
     sessionStartRef.current = Date.now();
     autoConfirmDoneRef.current = false;
     setMatchedNotif(null);
+    setLastSeenTicker(null);
     setAutoSaveCountdown(null);
     setAutoSavePaused(false);
 
@@ -86,12 +107,20 @@ export function DynamicQrisModal({
       if (generated.unique_discount > 0) {
         registerActivePayableAmount(generated.payable_amount);
       }
+      const h = getAndroidNotificationHealth();
+      setNotifHealth(h);
+      appendQrisDebugLog(
+        'QRIS_OPEN',
+        `Tagihan Rp${generated.base_amount} -> Bayar Rp${generated.payable_amount} (Diskon -Rp${generated.unique_discount}, CRC ${generated.crc}, Stage=${h.stage})`,
+      );
       setResult(generated);
       setError(null);
       setSecondsLeft(QRIS_TTL_SECONDS);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat QRIS Dinamis';
+      appendQrisDebugLog('QRIS_GEN_ERROR', msg);
       setResult(null);
-      setError(err instanceof Error ? err.message : 'Gagal membuat QRIS Dinamis');
+      setError(msg);
     }
   }, [open, config, baseAmount, referenceLabel, seedNonce]);
 
@@ -117,7 +146,9 @@ export function DynamicQrisModal({
         container.appendChild(svg);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Gagal menggambar QR Code');
+          const msg = err instanceof Error ? err.message : 'Gagal menggambar QR Code';
+          appendQrisDebugLog('QRIS_SVG_ERROR', msg);
+          setError(msg);
         }
       }
     })();
@@ -127,7 +158,7 @@ export function DynamicQrisModal({
     };
   }, [open, result]);
 
-  // Pantau notifikasi GoPay Merchant / QRIS secara real-time + cek buffer jika notifikasi masuk sesaat sebelumnya
+  // Pantau notifikasi GoPay Merchant / QRIS secara real-time + cek buffer
   useEffect(() => {
     if (!open || !result || !notifSettings.enabled || matchedNotif) return;
 
@@ -145,6 +176,26 @@ export function DynamicQrisModal({
         },
         consumed,
       );
+
+      // Update Live Mini Ticker untuk notifikasi yang masuk selama sesi ini
+      if (raw.post_time >= sessionStartRef.current - 5_000) {
+        if (matched) {
+          setLastSeenTicker(`Notif masuk: ${parsed.app_label} ${formatRp(parsed.amount_idr ?? result.payable_amount)} -> COCOK!`);
+        } else if (parsed.amount_idr !== null && parsed.is_payment_received) {
+          setLastSeenTicker(
+            `Notif masuk: ${parsed.app_label} ${formatRp(parsed.amount_idr)} (berbeda dari ${formatRp(result.payable_amount)})`,
+          );
+        } else {
+          setLastSeenTicker(
+            `Notif masuk: ${parsed.app_label} (${parsed.reject_reason ?? 'diabaikan'})`,
+          );
+        }
+      }
+
+      appendQrisDebugLog(
+        matched ? 'NOTIF_MATCHED' : 'NOTIF_SEEN',
+        `pkg=${raw.package_name} amt=${parsed.amount_idr ?? 'null'} expected=${result.payable_amount} ok=${parsed.is_payment_received} reason=${parsed.reject_reason ?? '-'} text="${parsed.combined_text}"`,
+      );
       if (matched) {
         markNotificationConsumed(raw.id);
         setMatchedNotif(parsed);
@@ -156,7 +207,6 @@ export function DynamicQrisModal({
       }
     };
 
-    // Cek buffer yang mungkin baru saja masuk
     for (const buffered of readRecentMerchantNotifications()) {
       evaluateIncoming(buffered);
     }
@@ -189,154 +239,154 @@ export function DynamicQrisModal({
     return () => window.clearInterval(timer);
   }, [open, result]);
 
-  if (!open) return null;
-
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
+  const titleText = `QRIS Dinamis — ${result?.merchant_name || config.merchant_name}`;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Pembayaran QRIS Dinamis"
-    >
-      <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between bg-[#134E3E] px-5 py-4 text-white">
-          <div className="flex items-center gap-2.5">
-            <QrCode className="h-5 w-5" />
-            <div>
-              <h3 className="text-sm font-extrabold leading-tight">QRIS Dinamis Otomatis</h3>
-              <p className="text-[11px] text-emerald-100">
-                {result?.merchant_name || config.merchant_name}
-                {result?.merchant_city ? ` • ${result.merchant_city}` : ''}
-              </p>
-            </div>
+    <ModalDialog open={open} onClose={onClose} title={titleText} size="sm">
+      <div className="space-y-4">
+        {error ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
+            {error}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup modal QRIS"
-            className="rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="space-y-4 p-5">
-          {error ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700">
-              {error}
-            </div>
-          ) : result ? (
-            <>
-              {/* Banner Konfirmasi Otomatis dari Notifikasi Merchant */}
-              {matchedNotif ? (
-                <div className="space-y-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-900">
-                  <div className="flex items-center gap-2 font-extrabold text-emerald-800">
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+        ) : result ? (
+          <>
+            {/* Status 3-Tahap Anti-Ambigu + Banner Konfirmasi Otomatis */}
+            {matchedNotif ? (
+              <div className="space-y-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs text-emerald-900">
+                <div className="flex items-center gap-2 font-extrabold text-emerald-800">
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                  <span>
+                    Pembayaran {formatRp(matchedNotif.amount_idr ?? result.payable_amount)} Diterima via{' '}
+                    {matchedNotif.app_label}!
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-800/80">{matchedNotif.combined_text}</p>
+                {autoSaveCountdown !== null && !autoSavePaused && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] font-extrabold text-emerald-700">
+                      Menyimpan transaksi otomatis dalam {autoSaveCountdown} detik...
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAutoSavePaused(true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900"
+                    >
+                      <Pause className="h-3 w-3" /> Tahan
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : notifSettings.enabled ? (
+              notifHealth.stage === 'CONNECTED_LISTENING' ? (
+                <div className="space-y-1 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] text-emerald-900">
+                  <div className="flex items-center gap-2 font-extrabold">
+                    <BellRing className="h-3.5 w-3.5 shrink-0 animate-pulse text-emerald-600" />
                     <span>
-                      Pembayaran {formatRp(matchedNotif.amount_idr ?? result.payable_amount)} Diterima via{' '}
-                      {matchedNotif.app_label}!
+                      Listener GoPay Merchant Aktif — Menunggu {formatRp(result.payable_amount)}...
                     </span>
                   </div>
-                  <p className="text-[11px] text-emerald-800/80">{matchedNotif.combined_text}</p>
-                  {autoSaveCountdown !== null && !autoSavePaused && (
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-extrabold text-emerald-700">
-                        Menyimpan transaksi otomatis dalam {autoSaveCountdown} detik...
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setAutoSavePaused(true)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-900"
-                      >
-                        <Pause className="h-3 w-3" /> Tahan
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-[10px] font-medium text-emerald-800/80">
+                    {lastSeenTicker ?? 'Belum ada notifikasi pembayaran masuk pada sesi ini.'}
+                  </p>
                 </div>
-              ) : notifSettings.enabled ? (
-                <div className="flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-[11px] font-semibold text-indigo-800">
-                  <BellRing className="h-3.5 w-3.5 shrink-0 animate-pulse text-indigo-600" />
-                  <span>
-                    {listenerActive
-                      ? 'Memantau notifikasi GoPay Merchant / QRIS secara otomatis...'
-                      : 'Auto-Konfirmasi aktif (aktifkan izin Akses Notifikasi di Pengaturan untuk deteksi otomatis).'}
-                  </span>
+              ) : notifHealth.stage === 'ENABLED_NOT_BOUND' ? (
+                <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                  <div className="flex items-center gap-2 font-extrabold">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>Izin Aktif — Menghubungkan Layanan Notifikasi Android...</span>
+                  </div>
+                  <p className="text-[10px]">
+                    Pada HP Xiaomi/MIUI, pastikan <strong>Autostart</strong> &amp;{' '}
+                    <strong>Baterai: Tanpa Pembatasan</strong> aktif untuk GO PoS EXP.
+                  </p>
                 </div>
-              ) : null}
-
-              {/* QR Code Container */}
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 p-4">
-                <div
-                  ref={qrContainerRef}
-                  className="flex min-h-[240px] min-w-[240px] items-center justify-center rounded-2xl bg-white p-2 shadow-xs"
-                />
-                <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
-                  <Clock className="h-3.5 w-3.5 text-[#134E3E]" />
-                  <span>
-                    {secondsLeft > 0 ? `Berlaku ${mins}:${secs}` : 'QR kadaluarsa — tekan Refresh'}
-                  </span>
-                  {result.nmid && <span className="text-gray-400">• NMID {result.nmid}</span>}
-                </div>
-              </div>
-
-              {/* Rincian Nominal & Diskon Validasi Unik */}
-              <div className="space-y-1.5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3.5">
-                {result.unique_discount > 0 ? (
-                  <>
-                    <div className="flex items-center justify-between text-xs text-gray-600">
-                      <span>Total Belanja</span>
-                      <span className="font-bold">{formatRp(result.base_amount)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
-                      <span className="inline-flex items-center gap-1">
-                        <ShieldCheck className="h-3.5 w-3.5" /> Diskon Validasi Unik (0% biaya)
-                      </span>
-                      <span>-{formatRp(result.unique_discount)}</span>
-                    </div>
-                    <div className="my-1 border-t border-emerald-200" />
-                  </>
-                ) : null}
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[#134E3E]">Nominal Bayar Persis</span>
-                  <span className="text-xl font-black text-[#134E3E]">{formatRp(result.payable_amount)}</span>
-                </div>
-                <p className="text-[11px] text-gray-500">
-                  Pelanggan cukup scan QR di atas — nominal otomatis terisi & tidak bisa diubah.
-                </p>
-              </div>
-
-              {/* Aksi */}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {config.unique_discount_enabled && !matchedNotif && (
+              ) : notifHealth.stage === 'PERMISSION_MISSING' ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-[11px] text-orange-900">
+                  <div className="flex items-center gap-2 font-bold">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
+                    <span>Izin Akses Notifikasi BELUM Aktif — deteksi otomatis mati.</span>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setSeedNonce((n) => n + 1)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
+                    onClick={() => openAndroidNotificationAccessSettings()}
+                    className="shrink-0 rounded-lg bg-orange-600 px-2.5 py-1 text-[10px] font-extrabold text-white"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" /> Ganti Kode Unik
+                    Aktifkan
                   </button>
-                )}
+                </div>
+              ) : null
+            ) : null}
+
+            {/* QR Code Container */}
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 bg-gray-50 p-4">
+              <div
+                ref={qrContainerRef}
+                className="flex min-h-[240px] min-w-[240px] items-center justify-center rounded-2xl bg-white p-2 shadow-xs"
+              />
+              <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
+                <Clock className="h-3.5 w-3.5 text-[#134E3E]" />
+                <span>
+                  {secondsLeft > 0 ? `Berlaku ${mins}:${secs}` : 'QR kadaluarsa — tekan Refresh'}
+                </span>
+                {result.nmid && <span className="text-gray-400">• NMID {result.nmid}</span>}
+              </div>
+            </div>
+
+            {/* Rincian Nominal & Diskon Validasi Unik */}
+            <div className="space-y-1.5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3.5">
+              {result.unique_discount > 0 ? (
+                <>
+                  <div className="flex items-center justify-between text-xs text-gray-600">
+                    <span>Total Belanja</span>
+                    <span className="font-bold">{formatRp(result.base_amount)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck className="h-3.5 w-3.5" /> Diskon Validasi Unik (0% biaya)
+                    </span>
+                    <span>-{formatRp(result.unique_discount)}</span>
+                  </div>
+                  <div className="my-1 border-t border-emerald-200" />
+                </>
+              ) : null}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[#134E3E]">Nominal Bayar Persis</span>
+                <span className="text-xl font-black text-[#134E3E]">{formatRp(result.payable_amount)}</span>
+              </div>
+              <p className="text-[11px] text-gray-500">
+                Pelanggan cukup scan QR di atas — nominal otomatis terisi &amp; tidak bisa diubah.
+              </p>
+            </div>
+
+            {/* Aksi */}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {config.unique_discount_enabled && !matchedNotif && (
                 <button
                   type="button"
-                  disabled={secondsLeft === 0}
-                  onClick={() => {
-                    autoConfirmDoneRef.current = true;
-                    onConfirmPaid(result, matchedNotif?.app_label);
-                  }}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#0E3C30] disabled:opacity-50"
+                  onClick={() => setSeedNonce((n) => n + 1)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {matchedNotif ? 'Simpan Transaksi Sekarang' : 'Pembayaran Diterima & Simpan'}
+                  <RefreshCw className="h-3.5 w-3.5" /> Ganti Kode Unik
                 </button>
-              </div>
-            </>
-          ) : null}
-        </div>
+              )}
+              <button
+                type="button"
+                disabled={secondsLeft === 0}
+                onClick={() => {
+                  autoConfirmDoneRef.current = true;
+                  onConfirmPaid(result, matchedNotif?.app_label);
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#0E3C30] disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {matchedNotif ? 'Simpan Transaksi Sekarang' : 'Pembayaran Diterima & Simpan'}
+              </button>
+            </div>
+          </>
+        ) : null}
       </div>
-    </div>
+    </ModalDialog>
   );
 }

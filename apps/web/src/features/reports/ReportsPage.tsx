@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { registerBackHandler } from '../../utils/androidBack';
 import {
   Area,
   AreaChart,
@@ -95,6 +96,13 @@ export function ReportsPage() {
   const navigate = useNavigate();
 
   const [view, setView] = useState<ReportView>('hub');
+  useEffect(() => {
+    if (view === 'hub') return;
+    return registerBackHandler(() => {
+      setView('hub');
+      return true;
+    });
+  }, [view]);
   const [dateFrom, setDateFrom] = useState(() => localDaysAgoIso(30));
   const [dateTo, setDateTo] = useState(() => localDateIso());
 

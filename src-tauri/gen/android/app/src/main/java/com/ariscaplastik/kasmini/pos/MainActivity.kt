@@ -35,6 +35,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
@@ -42,6 +43,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import android.net.Uri
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -101,6 +104,8 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun isNotificationListenerEnabled(): Boolean {
       return try {
+        val enabledPackages = NotificationManagerCompat.getEnabledListenerPackages(this@MainActivity)
+        if (enabledPackages.contains(packageName)) return true
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
         val target = ComponentName(this@MainActivity, QrisNotificationListenerService::class.java)
         val expectedFull = target.flattenToString()
@@ -114,6 +119,27 @@ class MainActivity : TauriActivity() {
       } catch (_: Exception) {
         false
       }
+    }
+
+    @JavascriptInterface
+    fun getNotificationListenerHealthJson(): String {
+      val granted = isNotificationListenerEnabled()
+      if (granted && !QrisNotificationBus.isConnected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        try {
+          NotificationListenerService.requestRebind(
+            ComponentName(this@MainActivity, QrisNotificationListenerService::class.java)
+          )
+        } catch (_: Exception) {
+          // Ignore if rebind not permitted yet
+        }
+      }
+      return JSONObject().apply {
+        put("permission_granted", granted)
+        put("service_connected", QrisNotificationBus.isConnected)
+        put("captured_count", QrisNotificationBus.totalCapturedCount)
+        put("last_captured_at", QrisNotificationBus.lastCapturedAt)
+        put("package_name", packageName)
+      }.toString()
     }
 
     @JavascriptInterface

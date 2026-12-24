@@ -21,18 +21,22 @@ import {
   type MerchantQrisConfig,
 } from '../services/qris/qrisEngine';
 import {
+  clearQrisDebugLogs,
   dispatchSimulatedQrisNotification,
   getAndroidNotificationBridge,
-  isAndroidNotificationAccessGranted,
+  getAndroidNotificationHealth,
   loadQrisNotificationSettings,
   MERCHANT_QRIS_APPS,
   openAndroidAppInfoSettings,
   openAndroidNotificationAccessSettings,
   parseMerchantPaymentNotification,
+  readQrisDebugLogs,
   readRecentMerchantNotifications,
   saveQrisNotificationSettings,
   subscribeQrisNotifications,
+  type AndroidNotificationHealth,
   type ParsedMerchantNotification,
+  type QrisDebugLogEntry,
   type QrisNotificationSettings,
 } from '../services/qris/qrisNotificationMatcher';
 import { formatRp } from '../utils/format';
@@ -52,11 +56,13 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
     loadQrisNotificationSettings(storeId),
   );
   const [hasAndroidBridge, setHasAndroidBridge] = useState<boolean>(() => Boolean(getAndroidNotificationBridge()));
-  const [notifAccessGranted, setNotifAccessGranted] = useState<boolean>(() =>
-    isAndroidNotificationAccessGranted(),
+  const [notifHealth, setNotifHealth] = useState<AndroidNotificationHealth>(() =>
+    getAndroidNotificationHealth(),
   );
+  const notifAccessGranted = notifHealth.permission_granted;
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [recentNotifs, setRecentNotifs] = useState<ParsedMerchantNotification[]>([]);
+  const [debugLogs, setDebugLogs] = useState<QrisDebugLogEntry[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [decodingImage, setDecodingImage] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -64,9 +70,10 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
 
   const refreshNotifStatusAndLog = () => {
     setHasAndroidBridge(Boolean(getAndroidNotificationBridge()));
-    setNotifAccessGranted(isAndroidNotificationAccessGranted());
+    setNotifHealth(getAndroidNotificationHealth());
     const rawList = readRecentMerchantNotifications();
     setRecentNotifs(rawList.slice(0, 10).map(parseMerchantPaymentNotification));
+    setDebugLogs(readQrisDebugLogs().slice(0, 20));
   };
 
   useEffect(() => {
@@ -299,16 +306,20 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
           </div>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-              notifAccessGranted
+              notifHealth.stage === 'CONNECTED_LISTENING'
                 ? 'bg-emerald-100 text-emerald-800'
-                : 'bg-amber-100 text-amber-800'
+                : notifHealth.stage === 'ENABLED_NOT_BOUND'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-orange-100 text-orange-800'
             }`}
           >
-            {notifAccessGranted
-              ? 'Izin Notifikasi Aktif'
-              : hasAndroidBridge
-                ? 'Izin Belum Aktif'
-                : 'Khusus Android (Mode Simulasi)'}
+            {notifHealth.stage === 'CONNECTED_LISTENING'
+              ? `Aktif & Terhubung (${notifHealth.captured_count} notif)`
+              : notifHealth.stage === 'ENABLED_NOT_BOUND'
+                ? 'Izin Aktif — Menunggu Koneksi Layanan'
+                : hasAndroidBridge
+                  ? 'Izin Belum Aktif'
+                  : 'Khusus Android (Mode Simulasi)'}
           </span>
         </div>
 
@@ -484,6 +495,50 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
                   </div>
                 ))
               )}
+
+              {/* Log Capture Diagnostik QRIS & Notifikasi */}
+              <div className="mt-2 rounded-xl border border-slate-200 bg-slate-900 p-2.5 text-[10px] text-slate-100">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-emerald-300">
+                    Log Capture QRIS ({debugLogs.length})
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = debugLogs.map((l) => `[${l.ts}] ${l.event}: ${l.detail}`).join('\n');
+                        void navigator.clipboard?.writeText(text || '(kosong)');
+                        onNotify('Log diagnostik QRIS disalin ke clipboard');
+                      }}
+                      className="rounded bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-slate-600"
+                    >
+                      Salin Log
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearQrisDebugLogs();
+                        refreshNotifStatusAndLog();
+                      }}
+                      className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:bg-slate-700"
+                    >
+                      Bersihkan
+                    </button>
+                  </div>
+                </div>
+                {debugLogs.length === 0 ? (
+                  <p className="text-slate-400">Belum ada log aktivitas QRIS.</p>
+                ) : (
+                  <div className="max-h-40 space-y-1 overflow-y-auto font-mono">
+                    {debugLogs.map((l, idx) => (
+                      <div key={`${l.ts}-${idx}`} className="break-all leading-snug">
+                        <span className="text-slate-400">[{l.ts}]</span>{' '}
+                        <span className="font-bold text-amber-300">{l.event}</span>: {l.detail}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

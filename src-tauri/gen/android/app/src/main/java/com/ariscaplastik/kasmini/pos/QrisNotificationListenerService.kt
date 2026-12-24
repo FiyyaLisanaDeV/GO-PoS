@@ -9,7 +9,8 @@ import java.util.ArrayDeque
 
 /**
  * Thread-safe event bus & ring buffer (maks 25 item) untuk notifikasi QRIS merchant yang tertangkap
- * oleh [QrisNotificationListenerService], sehingga aman walau WebView sempat di background.
+ * oleh [QrisNotificationListenerService], termasuk status binding aktual (`isConnected`) agar UI
+ * bisa membedakan izin aktif vs layanan benar-benar terhubung di MIUI/HyperOS/Android 13+.
  */
 object QrisNotificationBus {
   data class CapturedNotification(
@@ -39,6 +40,18 @@ object QrisNotificationBus {
   private val buffer = ArrayDeque<CapturedNotification>(MAX_BUFFER)
   private var listener: ((CapturedNotification) -> Unit)? = null
 
+  @Volatile
+  var isConnected: Boolean = false
+    private set
+
+  @Volatile
+  var lastCapturedAt: Long = 0L
+    private set
+
+  @Volatile
+  var totalCapturedCount: Int = 0
+    private set
+
   /**
    * Whitelist resmi aplikasi QRIS Merchant di Indonesia (anti-spoofing: abaikan WA/SMS/Telegram).
    */
@@ -52,6 +65,10 @@ object QrisNotificationBus {
     "com.bca.merchant",          // Merchant BCA
   )
 
+  fun setConnected(connected: Boolean) {
+    isConnected = connected
+  }
+
   fun setListener(cb: ((CapturedNotification) -> Unit)?) {
     synchronized(lock) {
       listener = cb
@@ -61,7 +78,6 @@ object QrisNotificationBus {
   fun publish(item: CapturedNotification) {
     val activeListener: ((CapturedNotification) -> Unit)?
     synchronized(lock) {
-      // Deduplikasi notifikasi identik dalam jendela 5 detik
       val isDuplicate = buffer.any { prev ->
         prev.packageName == item.packageName &&
           prev.title == item.title &&
@@ -75,6 +91,8 @@ object QrisNotificationBus {
         buffer.removeFirst()
       }
       buffer.addLast(item)
+      lastCapturedAt = item.postTime
+      totalCapturedCount += 1
       activeListener = listener
     }
     try {
@@ -96,7 +114,18 @@ object QrisNotificationBus {
 }
 
 class QrisNotificationListenerService : NotificationListenerService() {
+  override fun onListenerConnected() {
+    super.onListenerConnected()
+    QrisNotificationBus.setConnected(true)
+  }
+
+  override fun onListenerDisconnected() {
+    QrisNotificationBus.setConnected(false)
+    super.onListenerDisconnected()
+  }
+
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+    QrisNotificationBus.setConnected(true)
     if (sbn == null) return
     val pkg = sbn.packageName ?: return
     if (pkg !in QrisNotificationBus.ALLOWED_PACKAGES) return

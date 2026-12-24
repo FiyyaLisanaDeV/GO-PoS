@@ -59,9 +59,25 @@ export interface QrisActiveSession {
 
 interface AndroidNotificationBridge {
   isNotificationListenerEnabled?: () => boolean;
+  getNotificationListenerHealthJson?: () => string;
   openNotificationListenerSettings?: () => string;
   openAppInfoSettings?: () => string;
   getRecentQrisNotificationsJson?: () => string;
+}
+
+export type NotificationListenerStage =
+  | 'NOT_ANDROID'
+  | 'PERMISSION_MISSING'
+  | 'ENABLED_NOT_BOUND'
+  | 'CONNECTED_LISTENING';
+
+export interface AndroidNotificationHealth {
+  stage: NotificationListenerStage;
+  permission_granted: boolean;
+  service_connected: boolean;
+  captured_count: number;
+  last_captured_at: number;
+  package_name: string | null;
 }
 
 const NOTIF_SETTINGS_PREFIX = 'gopos_qris_notif_settings_v1_';
@@ -317,6 +333,57 @@ export function isAndroidNotificationAccessGranted(): boolean {
   }
 }
 
+export function getAndroidNotificationHealth(): AndroidNotificationHealth {
+  const bridge = getAndroidNotificationBridge();
+  if (!bridge) {
+    return {
+      stage: 'NOT_ANDROID',
+      permission_granted: false,
+      service_connected: false,
+      captured_count: 0,
+      last_captured_at: 0,
+      package_name: null,
+    };
+  }
+  if (typeof bridge.getNotificationListenerHealthJson === 'function') {
+    try {
+      const parsed = JSON.parse(bridge.getNotificationListenerHealthJson()) as {
+        permission_granted?: boolean;
+        service_connected?: boolean;
+        captured_count?: number;
+        last_captured_at?: number;
+        package_name?: string;
+      };
+      const granted = Boolean(parsed.permission_granted);
+      const connected = Boolean(parsed.service_connected);
+      const stage: NotificationListenerStage = !granted
+        ? 'PERMISSION_MISSING'
+        : connected
+          ? 'CONNECTED_LISTENING'
+          : 'ENABLED_NOT_BOUND';
+      return {
+        stage,
+        permission_granted: granted,
+        service_connected: connected,
+        captured_count: Number(parsed.captured_count ?? 0),
+        last_captured_at: Number(parsed.last_captured_at ?? 0),
+        package_name: parsed.package_name ?? null,
+      };
+    } catch {
+      // fallback ke isNotificationListenerEnabled
+    }
+  }
+  const granted = isAndroidNotificationAccessGranted();
+  return {
+    stage: granted ? 'CONNECTED_LISTENING' : 'PERMISSION_MISSING',
+    permission_granted: granted,
+    service_connected: granted,
+    captured_count: 0,
+    last_captured_at: 0,
+    package_name: null,
+  };
+}
+
 export function openAndroidNotificationAccessSettings(): boolean {
   const bridge = getAndroidNotificationBridge();
   if (!bridge?.openNotificationListenerSettings) return false;
@@ -398,4 +465,46 @@ export function dispatchSimulatedQrisNotification(amountIdr: number): RawMerchan
   }
   window.dispatchEvent(new CustomEvent('arisca:qris-notification', { detail: notif }));
   return notif;
+}
+
+// ── Log Capture Diagnostik QRIS & Notifikasi (Maks 50 entri, persisten di localStorage) ──
+
+export interface QrisDebugLogEntry {
+  ts: string;
+  event: string;
+  detail: string;
+}
+
+const QRIS_DEBUG_LOG_KEY = 'gopos_qris_debug_logs_v1';
+
+export function appendQrisDebugLog(event: string, detail: string): void {
+  try {
+    const raw = window.localStorage.getItem(QRIS_DEBUG_LOG_KEY);
+    const prev: QrisDebugLogEntry[] = raw ? JSON.parse(raw) : [];
+    prev.unshift({
+      ts: new Date().toLocaleTimeString('id-ID', { hour12: false }),
+      event,
+      detail,
+    });
+    window.localStorage.setItem(QRIS_DEBUG_LOG_KEY, JSON.stringify(prev.slice(0, 50)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readQrisDebugLogs(): QrisDebugLogEntry[] {
+  try {
+    const raw = window.localStorage.getItem(QRIS_DEBUG_LOG_KEY);
+    return raw ? (JSON.parse(raw) as QrisDebugLogEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function clearQrisDebugLogs(): void {
+  try {
+    window.localStorage.removeItem(QRIS_DEBUG_LOG_KEY);
+  } catch {
+    // ignore
+  }
 }

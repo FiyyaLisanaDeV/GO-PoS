@@ -1103,7 +1103,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   if (section === 'password') {
     return (
       <div className="flex min-h-dvh flex-col pb-12">
-        <PageHeader title="Ganti Password" />
+        <PageHeader title="Ganti Password" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -1631,7 +1631,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   if (section === 'langganan') {
     return (
       <div className="flex min-h-dvh flex-col pb-12">
-        <PageHeader title="Langganan & Lisensi" />
+        <PageHeader title="Langganan & Lisensi" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
           <SubscriptionBillingCard
             storeId={dashboard?.store?.id ?? 'default'}
