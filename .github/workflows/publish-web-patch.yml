@@ -6,13 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       patch_version:
-        description: 'Versi patch baru (mis. 2.6.1)'
+        description: 'Versi patch baru (mis. 2.6.2)'
         required: true
         type: string
       min_native_version:
-        description: 'Versi native minimum yang kompatibel (mis. 2.6.0)'
+        description: 'Versi native minimum yang kompatibel (mis. 2.6.1)'
         required: true
-        default: '2.6.0'
+        default: '2.6.1'
         type: string
       release_notes:
         description: 'Keterangan Pembaruan (Markdown bullet list)'

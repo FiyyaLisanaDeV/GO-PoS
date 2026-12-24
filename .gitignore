@@ -3,11 +3,12 @@
 Cargo.lock
 **/*.rs.bk
 
-# Node / pnpm
+# Node / pnpm / TypeScript
 node_modules/
 dist/
 .vite/
 *.local
+*.tsbuildinfo
 
 # Tauri Android/iOS build outputs
 src-tauri/gen/android/app/build/
