@@ -895,7 +895,19 @@ pub async fn confirm_patch_boot_healthy(
 
 #[tauri::command]
 pub async fn rollback_web_patch(
+    app: tauri::AppHandle,
     patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
 ) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {
-    patch_state.rollback().map_err(DomainError::Internal)
+    let snap = patch_state.rollback().map_err(DomainError::Internal)?;
+    if let Some(window) = app.get_webview_window("main") {
+        let bundled_url = if cfg!(any(target_os = "windows", target_os = "android")) {
+            "http://tauri.localhost/"
+        } else {
+            "tauri://localhost/"
+        };
+        if let Ok(parsed) = bundled_url.parse() {
+            let _ = window.navigate(parsed);
+        }
+    }
+    Ok(snap)
 }

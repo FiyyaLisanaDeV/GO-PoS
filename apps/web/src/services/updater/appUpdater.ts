@@ -36,6 +36,7 @@ export interface LatestManifestPayload {
   pub_date?: string;
   mandatory?: boolean;
   web_patch?: WebPatchManifest;
+  windows_master_url?: string;
   platforms?: Record<string, { signature?: string; url?: string }>;
   android?: {
     url?: string;
@@ -571,7 +572,8 @@ export async function checkForAppUpdate(
     // Tier 2 fallback: compare manifest.version (Android APK / unsigned Windows / Web)
     const latestVersion = (manifest.version ?? effectiveVersion).replace(/^v/i, '');
     const hasNewer = compareSemver(latestVersion, effectiveVersion) > 0;
-    const winUrl = manifest.platforms?.['windows-x86_64']?.url ?? RELEASES_PAGE_URL;
+    const winUrl =
+      manifest.windows_master_url ?? manifest.platforms?.['windows-x86_64']?.url ?? RELEASES_PAGE_URL;
     const androidUrl = manifest.android?.url ?? null;
     const androidSha256 = manifest.android?.sha256 ?? null;
     const canInstallAndroid =

@@ -219,19 +219,24 @@ jobs:
           import datetime, glob, json, os
 
           tag = os.environ["TAG"]
-          version = tag.lstrip("v")
+          with open("src-tauri/tauri.conf.json", "r", encoding="utf-8") as cf:
+              version = str(json.load(cf).get("version", tag)).lstrip("v")
           repo = os.environ["REPO"]
           notes = os.environ.get("RELEASE_NOTES", "").strip()
           base_url = f"https://github.com/{repo}/releases/download/{tag}"
 
-          nsis_exes = sorted(glob.glob("release-upload/*setup*.exe") + glob.glob("release-upload/*Setup*.exe"))
+          nsis_exes = sorted(
+              p for p in glob.glob("release-upload/*-setup.exe")
+              if "Master-Setup" not in os.path.basename(p)
+          )
+          master_exes = sorted(glob.glob("release-upload/*Master-Setup*.exe"))
           all_exes = sorted(glob.glob("release-upload/*.exe"))
-          win_exe = nsis_exes[0] if nsis_exes else (all_exes[0] if all_exes else None)
+          win_exe = nsis_exes[0] if nsis_exes else (master_exes[0] if master_exes else (all_exes[0] if all_exes else None))
+          master_exe = master_exes[0] if master_exes else None
 
-          win_sig_files = sorted(glob.glob("release-upload/*.exe.sig"))
           win_sig = ""
-          if win_sig_files:
-              with open(win_sig_files[0], "r", encoding="utf-8") as f:
+          if win_exe and os.path.exists(win_exe + ".sig"):
+              with open(win_exe + ".sig", "r", encoding="utf-8") as f:
                   win_sig = f.read().strip()
 
           apks = sorted(glob.glob("release-upload/*.apk"))
@@ -267,6 +272,8 @@ jobs:
                   "signature": win_sig,
                   "url": f"{base_url}/{os.path.basename(win_exe)}",
               }
+          if master_exe:
+              manifest["windows_master_url"] = f"{base_url}/{os.path.basename(master_exe)}"
           if apk_path:
               manifest["android"] = {
                   "url": f"{base_url}/{os.path.basename(apk_path)}",

@@ -1,14 +1,14 @@
 ; ============================================================================
-; GO PoS v2.5.0 — Windows Master Installer (Inno Setup 6)
+; GO PoS — Windows Master Installer (Inno Setup 6)
 ; Menginstal seluruh kebutuhan aplikasi dalam 1 paket:
-;   1. GO PoS Desktop (Tauri v2 + SQLite WAL)
+;   1. GO PoS Desktop (Tauri v2 + SQLite WAL + Web Hot-Patch)
 ;   2. Microsoft Edge WebView2 Runtime (otomatis jika belum terpasang)
 ;   3. Visual C++ Redistributable x64 (otomatis jika belum terpasang)
 ;   4. Opsional: Multi-Device LAN Sync Server (pos-sync-server.exe) + Firewall
 ; ============================================================================
 
 #ifndef AppVersion
-  #define AppVersion "2.5.0"
+  #define AppVersion "2.6.2"
 #endif
 
 #define AppName "GO PoS"
@@ -60,7 +60,7 @@ Name: "autostartsync"; Description: "Jalankan Server Sync otomatis saat Windows 
 Source: "..\..\target\release\kasmini-pos.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion; Components: app
 Source: "..\..\src-tauri\icons\icon.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: app
 
-; 2. Runtime Dependencies (dibundel di folder deps\)
+; 2. Runtime Dependencies (dibundel di folder deps\, dipasang aman via CurStepChanged)
 Source: "deps\MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Components: runtime
 Source: "deps\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Components: runtime
 
@@ -78,17 +78,12 @@ Name: "{group}\Jalankan Server Sync LAN"; Filename: "{app}\sync-server\start-syn
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"; Components: app
 
 [Run]
-; Install VC++ Redistributable x64 jika belum terpasang
-Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Memasang Visual C++ Runtime x64..."; Check: NeedsVCRedist; Flags: waituntilterminated; Components: runtime
-
-; Install WebView2 Runtime jika belum terpasang
-Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Memasang Microsoft Edge WebView2 Runtime..."; Check: NeedsWebView2; Flags: waituntilterminated; Components: runtime
-
 ; Buka Firewall port 8080 untuk LAN Sync
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""GO PoS LAN Sync"" dir=in action=allow protocol=TCP localport=8080 profile=private,domain"; StatusMsg: "Membuka akses Firewall LAN (port 8080)..."; Flags: runhidden waituntilterminated; Tasks: firewallrule
 
-; Daftarkan auto-start Task Scheduler untuk Sync Server (jika dicentang)
+; Daftarkan & hidupkan ulang auto-start Task Scheduler untuk Sync Server (jika dicentang)
 Filename: "schtasks"; Parameters: "/Create /TN ""GOPoS_SyncServer"" /TR ""\""{app}\sync-server\start-sync-server.bat\"" --service"" /SC ONSTART /RU SYSTEM /F"; StatusMsg: "Mendaftarkan layanan otomatis Server Sync..."; Flags: runhidden waituntilterminated; Tasks: autostartsync
+Filename: "schtasks"; Parameters: "/Run /TN ""GOPoS_SyncServer"""; StatusMsg: "Menjalankan Server Sync LAN..."; Flags: runhidden; Tasks: autostartsync
 
 ; Jalankan GO PoS setelah selesai
 Filename: "{app}\{#AppExeName}"; Description: "Jalankan {#AppName} sekarang"; Flags: nowait postinstall skipifsilent; Components: app
@@ -98,14 +93,32 @@ Filename: "schtasks"; Parameters: "/Delete /TN ""GOPoS_SyncServer"" /F"; Flags: 
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""GO PoS LAN Sync"""; Flags: runhidden; RunOnceId: "RemoveFirewallRule"
 
 [Code]
+function IsValidWebView2Version(const Version: String): Boolean;
+begin
+  Result := (Trim(Version) <> '') and (Trim(Version) <> '0.0.0.0');
+end;
+
 function NeedsWebView2(): Boolean;
 var
   Version: String;
 begin
-  Result := not (
-    RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) or
-    RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version)
-  ) or (Version = '');
+  Version := '';
+  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and IsValidWebView2Version(Version) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and IsValidWebView2Version(Version) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) and IsValidWebView2Version(Version) then
+  begin
+    Result := False;
+    Exit;
+  end;
+  Result := True;
 end;
 
 function NeedsVCRedist(): Boolean;
@@ -115,22 +128,98 @@ begin
   Result := not RegQueryDWordValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', Installed) or (Installed <> 1);
 end;
 
+function ExtractExecutablePath(const CmdLine: String): String;
+var
+  S: String;
+  P: Integer;
+begin
+  S := Trim(CmdLine);
+  if S = '' then
+  begin
+    Result := '';
+    Exit;
+  end;
+  if S[1] = '"' then
+  begin
+    Delete(S, 1, 1);
+    P := Pos('"', S);
+    if P > 0 then
+      Result := Copy(S, 1, P - 1)
+    else
+      Result := S;
+  end
+  else if FileExists(S) then
+  begin
+    Result := S;
+  end
+  else
+  begin
+    P := Pos(' ', S);
+    if P > 0 then
+      Result := Copy(S, 1, P - 1)
+    else
+      Result := S;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
   NsisUninstall: String;
+  UninstallExe: String;
 begin
   Result := '';
   { Hentikan aplikasi & sync server agar file bisa ditimpa tanpa error sharing violation }
   Exec('taskkill.exe', '/F /IM "GO PoS.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM "kasmini-pos.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('taskkill.exe', '/F /IM "pos-sync-server.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   { Bersihkan instalasi NSIS per-user lama jika ada agar tidak terjadi instalasi ganda (database AppData tetap aman) }
   if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\GO PoS', 'UninstallString', NsisUninstall) then
   begin
-    if NsisUninstall <> '' then
+    UninstallExe := ExtractExecutablePath(NsisUninstall);
+    if (UninstallExe <> '') and FileExists(UninstallExe) then
     begin
-      Exec(RemoveQuotes(NsisUninstall), '/S', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec(UninstallExe, '/S', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  VcPath: String;
+  Wv2Path: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    if WizardIsComponentSelected('runtime') then
+    begin
+      { Pasang VC++ x64 jika belum ada (abaikan kode 1638 = versi lebih baru sudah terpasang, dan 3010 = reboot pending) }
+      if NeedsVCRedist() then
+      begin
+        VcPath := ExpandConstant('{tmp}\vc_redist.x64.exe');
+        if FileExists(VcPath) then
+        begin
+          WizardForm.StatusLabel.Caption := 'Memasang Visual C++ Runtime x64...';
+          Exec(VcPath, '/install /quiet /norestart', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+          Log('vc_redist.x64.exe exit code: ' + IntToStr(ResultCode));
+        end;
+      end;
+
+      { Pasang WebView2 jika belum ada (aman saat offline: tidak menggagalkan instalasi GO PoS) }
+      if NeedsWebView2() then
+      begin
+        Wv2Path := ExpandConstant('{tmp}\MicrosoftEdgeWebView2Setup.exe');
+        if FileExists(Wv2Path) then
+        begin
+          WizardForm.StatusLabel.Caption := 'Memasang Microsoft Edge WebView2 Runtime...';
+          if not Exec(Wv2Path, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+          begin
+            Log('WebView2 setup returned code ' + IntToStr(ResultCode) + ' (offline atau sudah terpasang).');
+          end;
+        end;
+      end;
     end;
   end;
 end;

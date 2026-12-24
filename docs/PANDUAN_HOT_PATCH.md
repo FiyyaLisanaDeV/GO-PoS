@@ -9,11 +9,14 @@ Mulai versi **`v2.6.1`**, GO PoS menggunakan mekanisme pembaruan **2 tingkat (*Z
 
 ---
 
-## 1. Prasyarat (Penting)
+## 1. Prasyarat & Upgrade dari `v2.5.x` (Penting)
 
-1. Perangkat kasir (Windows atau Android) **minimal sudah terpasang GO PoS `v2.6.1`**.
-   - Jika perangkat masih memakai `v2.6.0` atau lebih lama, lakukan **1 kali** pembaruan penuh ke `v2.6.1` melalui menu **Pengaturan → Pembaruan Aplikasi & Info Versi** atau unduh installer dari [GitHub Releases](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest).
-2. Setelah berada di `v2.6.1`, seluruh pembaruan patch berikutnya otomatis menggunakan **Web Hot-Patch** selama `min_native_version <= versi native terpasang`.
+1. Perangkat kasir (Windows atau Android) **disarankan sudah terpasang GO PoS `v2.6.2_Hotfix`**.
+   - **Upgrade 1x dari `v2.5.x` / `v2.6.0` / `v2.6.1` (Seamless tanpa kehilangan data)**:
+     1. Lakukan **Backup Database (`.db`)** dulu di **Pengaturan → Cadangan Data** (simpan file di luar folder aplikasi).
+     2. **Windows**: Tutup GO PoS, **jangan uninstall**, lalu jalankan **`GO-PoS-v2.6.2-Master-Setup.exe`** dari [GitHub Releases](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest). Installer otomatis menutup proses lama dan mempertahankan database lokal di `AppData`.
+     3. **Android**: Unduh dan pasang **`app-universal-release.apk`** menimpa versi lama. Jika Android menolak karena perbedaan *signing key* dari versi `v2.5`, uninstall versi lama, install `v2.6.2_Hotfix`, lalu **Restore Database (`.db`)** dari langkah 1 (atau hubungkan ulang ke Server Sync LAN).
+2. Setelah berada di `v2.6.2_Hotfix`, seluruh pembaruan frontend berikutnya otomatis menggunakan **Web Hot-Patch** selama `min_native_version <= versi native terpasang`.
 3. Data transaksi, stok, pelanggan, dan pengaturan toko **tidak pernah terhapus** saat memasang maupun melakukan rollback hot-patch.
 
 ---

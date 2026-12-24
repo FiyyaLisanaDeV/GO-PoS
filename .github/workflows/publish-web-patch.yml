@@ -111,6 +111,8 @@ jobs:
                   "size_bytes": patch_size,
               },
           }
+          if "windows_master_url" in prev:
+              manifest["windows_master_url"] = prev["windows_master_url"]
           if "android" in prev:
               manifest["android"] = prev["android"]
 

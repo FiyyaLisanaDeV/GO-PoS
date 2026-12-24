@@ -25,7 +25,24 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 app.handle().plugin(tauri_plugin_process::init())?;
-                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+                let has_updater_pubkey = app
+                    .config()
+                    .plugins
+                    .0
+                    .get("updater")
+                    .and_then(|v| v.get("pubkey"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| !s.trim().is_empty())
+                    .unwrap_or(false);
+                if has_updater_pubkey {
+                    if let Err(err) =
+                        app.handle().plugin(tauri_plugin_updater::Builder::new().build())
+                    {
+                        eprintln!(
+                            "[updater] inisialisasi plugin updater dilewati (tetap memakai Web Hot-Patch & fallback): {err}"
+                        );
+                    }
+                }
             }
 
             let data_dir = app

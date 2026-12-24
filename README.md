@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest">
-    <img alt="Release v2.6.2" src="https://img.shields.io/badge/Release-v2.6.2-134E3E?style=for-the-badge&logo=github" />
+    <img alt="Release v2.6.2_Hotfix" src="https://img.shields.io/badge/Release-v2.6.2__Hotfix-134E3E?style=for-the-badge&logo=github" />
   </a>
   <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/actions/workflows/build-release.yml">
     <img alt="CI Build" src="https://img.shields.io/github/actions/workflow/status/FiyyaLisanaDeV/GO-PoS/build-release.yml?branch=main&style=for-the-badge&label=Build%20%26%20Tests&color=1F7A5A" />
@@ -28,16 +28,16 @@
 
 ---
 
-## Unduh Aplikasi (`v2.6.2`)
+## Unduh Aplikasi (`v2.6.2_Hotfix`)
 
 Semua paket rilis tersedia di [**GitHub Releases**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest):
 
 | Perangkat | File Unduhan | Ukuran | Kegunaan |
 | :--- | :--- | :---: | :--- |
-| **Windows 10/11 (PC Kasir Utama)** | [**`GO-PoS-v2.6.2-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **Fresh Install lengkap**: memasang GO PoS, VC++ & WebView2 Runtime, plus opsi **Server Sync LAN** & port `8080` |
+| **Windows 10/11 (PC Kasir Utama)** | [**`GO-PoS-v2.6.2-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **Fresh Install & Upgrade lengkap**: memasang GO PoS, VC++ & WebView2 Runtime, plus opsi **Server Sync LAN** & port `8080` |
 | **Windows 10/11 (Standar)** | [**`GO.PoS_2.6.2_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) / `.msi` | ~10 MB | Installer desktop standar & paket update native Windows |
-| **Android 7.0+ (HP / Tablet)** | [**`app-universal-release.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~40 MB | Installer APK kasir (cetak thermal Bluetooth, PrintManager, & struk PNG WhatsApp) |
-| **Web Hot-Patch** | [**`web-patch-v2.6.2.zip`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~1,8 MB | Paket patch ringan (diunduh & dipasang otomatis dari dalam aplikasi) |
+| **Android 7.0+ (HP / Tablet)** | [**`app-universal-release.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~35–45 MB | Installer APK *signed* (cetak thermal Bluetooth, PrintManager, & struk PNG WhatsApp) |
+| **Web Hot-Patch** | [**`web-patch-v2.6.2_Hotfix.zip`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~1,8 MB | Paket patch ringan (diunduh & dipasang otomatis dari dalam aplikasi) |
 
 ---
 
@@ -63,13 +63,13 @@ Semua paket rilis tersedia di [**GitHub Releases**](https://github.com/FiyyaLisa
 
 ## 2. Instruksi Patch Install (Update Tanpa Mengganggu Kasir)
 
-Mulai **`v2.6.1`**, pembaruan tidak perlu install ulang dan **tidak menghapus data transaksi maupun stok**. GO PoS memakai sistem **2 tingkat**:
+Mulai **`v2.6.2_Hotfix`**, pembaruan tidak perlu install ulang dan **tidak menghapus data transaksi maupun stok**. GO PoS memakai sistem **2 tingkat**:
 
 - **Web Hot-Patch (~1,8 MB)**: untuk pembaruan antarmuka/laporan/validasi. Diunduh diam-diam di latar belakang dan diverifikasi SHA-256.
-- **Update Native (10–40 MB)**: otomatis hanya jika ada perubahan mesin Rust atau migrasi database.
+- **Update Native (10–45 MB)**: otomatis hanya jika ada perubahan mesin Rust atau migrasi database.
 
 ### Cara Memasang Patch di Aplikasi
-> **Prasyarat**: Perangkat minimal harus sudah terpasang **`v2.6.1`** ke atas (rilis terbaru **`v2.6.2`**). Jika masih di **`v2.5.x`** atau lebih lama: backup database (`.db`) dulu, lalu pasang installer **`v2.6.2`** menimpa versi lama (tanpa uninstall di Windows). Untuk **`v2.6.0`**, cukup update via **Pengaturan → Pembaruan Aplikasi**.
+> **Prasyarat**: Perangkat minimal harus sudah terpasang **`v2.6.2_Hotfix`**. Jika masih di **`v2.5.x` / `v2.6.0` / `v2.6.1`**: backup database (`.db`) dulu, lalu pasang installer **`v2.6.2_Hotfix`** menimpa versi lama (tanpa uninstall di Windows). Setelah di `v2.6.2_Hotfix`, update selanjutnya berjalan otomatis via Web Hot-Patch.
 
 1. **Otomatis (0 Gangguan)**:
    - Pastikan internet aktif dan opsi **Unduh Patch Ringan di Latar Belakang** menyala di **Pengaturan → Pembaruan Aplikasi & Info Versi** *(aktif bawaan)*.

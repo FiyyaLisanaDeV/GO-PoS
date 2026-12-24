@@ -57,11 +57,6 @@ android {
             ndk {
                 debugSymbolLevel = "NONE"
             }
-            packaging {
-                jniLibs {
-                    useLegacyPackaging = true
-                }
-            }
             optimization {
                enable = false
             }
