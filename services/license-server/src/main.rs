@@ -3,14 +3,14 @@ mod db;
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
-use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64URL, engine::general_purpose::STANDARD as B64, Engine as _};
 use db::{InvoiceRecord, LicenseDb, LicenseRecord};
-use ed25519_dalek::SigningKey;
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
 use pos_core::{
     license::{
         evaluate_effective_access, sign_license_lease, sign_online_grace_token,
@@ -27,7 +27,7 @@ use pos_core::{
 use serde::{Deserialize, Serialize};
 use std::{
     net::SocketAddr,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
 use tower_http::cors::{Any, CorsLayer};
@@ -35,14 +35,21 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 const INVOICE_TTL_SECS: i64 = 30 * 60; // 30 menit jendela pembayaran billing SaaS
 const SETTING_BILLING_STATIC_QRIS: &str = "billing_static_qris";
+const ADMIN_COOKIE_NAME: &str = "gopos_admin_session";
+const ADMIN_SESSION_TTL_SECS: i64 = 12 * 3600; // 12 jam
+const MAX_LOGIN_FAILURES: usize = 5;
+const LOGIN_LOCKOUT_WINDOW_SECS: i64 = 300; // 5 menit
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: LicenseDb,
     pub signing_key: Arc<SigningKey>,
     pub admin_token: String,
+    pub admin_username: String,
+    pub admin_password: String,
     pub env_billing_static_qris: Option<String>,
     pub enable_test_sandbox_tier: bool,
+    pub failed_logins: Arc<Mutex<Vec<i64>>>,
 }
 
 #[derive(Debug)]
@@ -78,6 +85,70 @@ fn now_unix() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+fn constant_time_eq(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in ab.iter().zip(bb.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct AdminSessionClaims {
+    username: String,
+    exp: i64,
+}
+
+fn issue_admin_session_token(signing_key: &SigningKey, username: &str, now: i64) -> String {
+    let claims = AdminSessionClaims {
+        username: username.to_string(),
+        exp: now + ADMIN_SESSION_TTL_SECS,
+    };
+    let payload_b64 = B64URL.encode(serde_json::to_vec(&claims).unwrap_or_default());
+    let sig = signing_key.sign(payload_b64.as_bytes());
+    let sig_b64 = B64URL.encode(sig.to_bytes());
+    format!("{payload_b64}.{sig_b64}")
+}
+
+fn verify_admin_session_token(
+    signing_key: &SigningKey,
+    token: &str,
+    now: i64,
+) -> Option<AdminSessionClaims> {
+    let (payload_b64, sig_b64) = token.split_once('.')?;
+    let sig_bytes = B64URL.decode(sig_b64.as_bytes()).ok()?;
+    let sig_arr: [u8; 64] = sig_bytes.try_into().ok()?;
+    let sig = Signature::from_bytes(&sig_arr);
+    signing_key
+        .verifying_key()
+        .verify(payload_b64.as_bytes(), &sig)
+        .ok()?;
+    let raw = B64URL.decode(payload_b64.as_bytes()).ok()?;
+    let claims: AdminSessionClaims = serde_json::from_slice(&raw).ok()?;
+    if claims.exp < now {
+        return None;
+    }
+    Some(claims)
+}
+
+fn extract_cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
+    for part in cookie_header.split(';') {
+        let trimmed = part.trim();
+        if let Some((k, v)) = trimmed.split_once('=') {
+            if k.trim() == name {
+                return Some(v.trim().to_string());
+            }
+        }
+    }
+    None
 }
 
 async fn resolve_active_static_qris(state: &AppState) -> ApiResult<(Option<String>, &'static str)> {
@@ -118,7 +189,6 @@ fn build_signed_lease_bundle(
         LicenseState::Trial | LicenseState::Active => {
             (now + OFFLINE_LEASE_DURATION_SECS).min(rec.subscription_ends_at_unix)
         }
-        // Saat GracePeriod / ReadOnly / Revoked, lease offline tidak diperpanjang
         LicenseState::GracePeriod | LicenseState::ReadOnly | LicenseState::Revoked => now,
     };
 
@@ -138,7 +208,6 @@ fn build_signed_lease_bundle(
     };
     let signed_lease = sign_license_lease(signing_key, &lease_payload)?;
 
-    // Saat GRACE_PERIOD: keluarkan Online Grace Session Token (TTL 30 menit — STRICT ONLINE-ONLY)
     let (grace_payload, signed_grace) = if computed_state == LicenseState::GracePeriod {
         let gp = OnlineGraceSessionPayload {
             license_id: rec.license_id.clone(),
@@ -201,21 +270,107 @@ struct UpdateStaticQrisRequest {
     static_qris: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct AdminLoginRequest {
+    username: String,
+    password: String,
+}
+
 fn default_admin_name() -> String {
     "admin".into()
 }
 
-fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<()> {
+fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<String> {
+    // 1. Cek HttpOnly Session Cookie (untuk Web Admin Panel)
+    if let Some(cookie_tok) = extract_cookie_value(headers, ADMIN_COOKIE_NAME) {
+        if let Some(claims) = verify_admin_session_token(&state.signing_key, &cookie_tok, now_unix())
+        {
+            return Ok(claims.username);
+        }
+    }
+    // 2. Fallback header X-Admin-Token (untuk automasi API / CLI)
     let provided = headers
         .get("x-admin-token")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    if provided.is_empty() || provided != state.admin_token {
-        return Err(ApiError(DomainError::Unauthorized(
-            "Header X-Admin-Token tidak valid".into(),
-        )));
+    if !provided.is_empty() && constant_time_eq(provided, &state.admin_token) {
+        return Ok(state.admin_username.clone());
     }
-    Ok(())
+    Err(ApiError(DomainError::Unauthorized(
+        "Silakan login terlebih dahulu sebagai Admin".into(),
+    )))
+}
+
+async fn admin_login(
+    State(state): State<AppState>,
+    Json(req): Json<AdminLoginRequest>,
+) -> Response {
+    let now = now_unix();
+    {
+        let mut fails = state.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
+        fails.retain(|&ts| now - ts <= LOGIN_LOCKOUT_WINDOW_SECS);
+        if fails.len() >= MAX_LOGIN_FAILURES {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(serde_json::json!({
+                    "error": "Terlalu banyak percobaan login gagal. Coba lagi dalam 5 menit."
+                })),
+            )
+                .into_response();
+        }
+    }
+
+    let user_ok = constant_time_eq(req.username.trim(), &state.admin_username);
+    let pass_ok = constant_time_eq(&req.password, &state.admin_password)
+        || constant_time_eq(&req.password, &state.admin_token);
+
+    if !user_ok || !pass_ok {
+        let mut fails = state.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
+        fails.push(now);
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({
+                "error": "Username atau password admin salah."
+            })),
+        )
+            .into_response();
+    }
+
+    let token = issue_admin_session_token(&state.signing_key, &state.admin_username, now);
+    let cookie = format!(
+        "{ADMIN_COOKIE_NAME}={token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={ADMIN_SESSION_TTL_SECS}"
+    );
+    let mut resp = Json(serde_json::json!({
+        "ok": true,
+        "username": state.admin_username,
+    }))
+    .into_response();
+    if let Ok(val) = HeaderValue::from_str(&cookie) {
+        resp.headers_mut().insert(header::SET_COOKIE, val);
+    }
+    resp
+}
+
+async fn admin_logout() -> Response {
+    let cookie = format!(
+        "{ADMIN_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"
+    );
+    let mut resp = Json(serde_json::json!({ "ok": true })).into_response();
+    if let Ok(val) = HeaderValue::from_str(&cookie) {
+        resp.headers_mut().insert(header::SET_COOKIE, val);
+    }
+    resp
+}
+
+async fn admin_me(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<serde_json::Value>> {
+    let username = require_admin(&state, &headers)?;
+    Ok(Json(serde_json::json!({
+        "authenticated": true,
+        "username": username,
+    })))
 }
 
 async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
@@ -444,11 +599,16 @@ async fn admin_approve_invoice(
     Path(invoice_id): Path<String>,
     Json(req): Json<ApproveInvoiceRequest>,
 ) -> ApiResult<Json<serde_json::Value>> {
-    require_admin(&state, &headers)?;
+    let authed_user = require_admin(&state, &headers)?;
     let now = now_unix();
+    let approver = if req.admin_name.trim().is_empty() {
+        authed_user
+    } else {
+        req.admin_name.trim().to_string()
+    };
     let (inv, lic) = state
         .db
-        .approve_invoice_and_extend_license(&invoice_id, req.admin_name.trim(), now)
+        .approve_invoice_and_extend_license(&invoice_id, &approver, now)
         .await?;
     let lease_bundle = build_signed_lease_bundle(&state.signing_key, &lic, now)?;
     Ok(Json(serde_json::json!({
@@ -471,6 +631,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/licenses/lease/refresh", post(refresh_lease))
         .route("/v1/billing/invoices", post(create_billing_invoice))
         .route("/v1/billing/invoices/{id}", get(get_invoice))
+        .route("/v1/admin/login", post(admin_login))
+        .route("/v1/admin/logout", post(admin_logout))
+        .route("/v1/admin/me", get(admin_me))
         .route(
             "/v1/admin/settings/qris",
             get(admin_get_qris_setting).put(admin_put_qris_setting),
@@ -511,6 +674,15 @@ async fn main() {
         .unwrap_or_else(|_| "sqlite::memory:".into());
     let admin_token = std::env::var("LICENSE_ADMIN_TOKEN")
         .unwrap_or_else(|_| "CHANGE_ME_STRONG_ADMIN_TOKEN".into());
+    let admin_username = std::env::var("LICENSE_ADMIN_USER")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "admin".into());
+    let admin_password = std::env::var("LICENSE_ADMIN_PASSWORD")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| admin_token.clone());
     let env_billing_static_qris = std::env::var("BILLING_STATIC_QRIS")
         .ok()
         .map(|s| s.trim().to_string())
@@ -526,6 +698,7 @@ async fn main() {
 
     tracing::info!(
         public_key_b64 = %B64.encode(signing_key.verifying_key().to_bytes()),
+        admin_user = %admin_username,
         test_sandbox = enable_test_sandbox_tier,
         "GO PoS License Control Plane siap"
     );
@@ -534,8 +707,11 @@ async fn main() {
         db,
         signing_key,
         admin_token,
+        admin_username,
+        admin_password,
         env_billing_static_qris,
         enable_test_sandbox_tier,
+        failed_logins: Arc::new(Mutex::new(Vec::new())),
     };
 
     let port: u16 = std::env::var("PORT")
@@ -561,19 +737,33 @@ mod tests {
     const SAMPLE_STATIC_QRIS: &str = "00020101021126440014ID.CO.QRIS.WWW0115ID10200240000000303UMI5204549953033605802ID5912TOKO DEMO QR6010JAKARTA UT61059999963045380";
 
     #[tokio::test]
-    async fn end_to_end_admin_qris_setting_sandbox_invoice_and_approve() {
+    async fn end_to_end_admin_login_cookie_qris_setting_sandbox_invoice_and_approve() {
         let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
         let sk = Arc::new(SigningKey::from_bytes(&[9u8; 32]));
         let state = AppState {
             db,
             signing_key: sk.clone(),
             admin_token: "super-secret".into(),
+            admin_username: "admin".into(),
+            admin_password: "MyStrongPassword!2026".into(),
             env_billing_static_qris: None,
             enable_test_sandbox_tier: true,
+            failed_logins: Arc::new(Mutex::new(Vec::new())),
         };
 
+        // 0. Verifikasi Login Cookie Ed25519-signed
+        let now = now_unix();
+        let sess_tok = issue_admin_session_token(&sk, "admin", now);
         let mut headers = HeaderMap::new();
-        headers.insert("x-admin-token", "super-secret".parse().unwrap());
+        headers.insert(
+            header::COOKIE,
+            format!("{ADMIN_COOKIE_NAME}={sess_tok}").parse().unwrap(),
+        );
+        let Json(me) = admin_me(State(state.clone()), headers.clone())
+            .await
+            .expect("authenticated via HttpOnly session cookie");
+        assert_eq!(me["authenticated"], true);
+        assert_eq!(me["username"], "admin");
 
         // 1. Admin simpan QRIS Statis langsung dari Panel Admin Web -> tersimpan di DB
         let Json(saved_qris) = admin_put_qris_setting(

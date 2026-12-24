@@ -1,7 +1,5 @@
-/// Admin Panel HTML ringan built-in (disajikan pada `GET /admin` & `GET /admin/` oleh license-server).
-/// Mendukung:
-/// 1) Pengaturan QRIS Statis Penerima Langganan (Upload Foto QRIS atau Tempel String + Validasi EMVCo CRC-16)
-/// 2) Antrean Verifikasi Transfer Manual / QRIS Diskon Unik dengan 1-klik Approve & Aktifkan
+/// Admin Panel HTML ringan built-in dengan layar Login Username + Password & HttpOnly Session Cookie.
+/// Disajikan pada `GET /admin` & `GET /admin/` oleh license-server.
 pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
 <html lang="id">
 <head>
@@ -10,19 +8,23 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
   <title>GO PoS License Control Plane — Admin</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: #f3f6f5; color: #163029; margin: 0; padding: 16px; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f3f6f5; color: #163029; margin: 0; padding: 16px; min-height: 100vh; }
     .wrap { max-width: 980px; margin: 0 auto; }
-    .card { background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 16px; }
+    .login-wrap { max-width: 400px; margin: 48px auto; }
+    .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,.06); margin-bottom: 16px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     h1 { margin: 0 0 6px; font-size: 19px; color: #134e3e; }
     h2 { margin: 0 0 6px; font-size: 15px; color: #134e3e; }
+    label { display: block; font-size: 12px; font-weight: 700; color: #365048; margin: 10px 0 4px; }
     .muted { color: #5c716a; font-size: 12px; margin: 0; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
     input, textarea { padding: 10px 12px; border: 1px solid #cdd8d4; border-radius: 10px; font-size: 13px; width: 100%; }
-    input.grow { flex: 1; min-width: 200px; width: auto; }
     textarea { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; resize: vertical; }
     button { background: #134e3e; color: #fff; border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: 12px; }
     button:hover { background: #0e3c30; }
+    button.full { width: 100%; margin-top: 14px; padding: 12px; font-size: 13px; }
     button.secondary { background: #e6f4ef; color: #134e3e; border: 1px solid #b6dfd0; }
+    button.danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
     button.approve { background: #0f766e; padding: 7px 12px; font-size: 12px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; min-width: 640px; }
@@ -36,16 +38,38 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     .warn-box { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 12px; padding: 12px; font-size: 12px; margin-top: 10px; }
     .err { color: #b91c1c; font-size: 12px; font-weight: 700; margin-top: 8px; }
     .ok-msg { color: #047857; font-size: 12px; font-weight: 700; margin-top: 8px; }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <!-- Layar Login -->
+  <div id="loginView" class="login-wrap hidden">
     <div class="card">
-      <h1>GO PoS SaaS — Panel Admin Lisensi &amp; Billing QRIS</h1>
-      <p class="muted">Atur QRIS Statis penerima langganan &amp; verifikasi antrean pembayaran (0% surcharge + Diskon Validasi Unik).</p>
-      <div class="row">
-        <input id="token" class="grow" type="password" placeholder="Masukkan LICENSE_ADMIN_TOKEN..." />
-        <button onclick="loadAll()">Masuk &amp; Muat Data</button>
+      <h1>Login Panel Admin GO PoS</h1>
+      <p class="muted">Masuk menggunakan akun admin VPS untuk mengelola QRIS Statis &amp; aktivasi lisensi.</p>
+      <form onsubmit="submitLogin(event)">
+        <label for="loginUser">Username Admin</label>
+        <input id="loginUser" type="text" autocomplete="username" required placeholder="admin" />
+        <label for="loginPass">Password Admin</label>
+        <input id="loginPass" type="password" autocomplete="current-password" required placeholder="Masukkan password..." />
+        <button id="loginBtn" type="submit" class="full">Masuk ke Panel Admin</button>
+      </form>
+      <div id="loginErr" class="err"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard Admin (Tersembunyi sampai sesi HttpOnly terverifikasi) -->
+  <div id="dashboardView" class="wrap hidden">
+    <div class="card">
+      <div class="topbar">
+        <div>
+          <h1>GO PoS SaaS — Panel Admin Lisensi &amp; Billing QRIS</h1>
+          <p class="muted">Login sebagai <strong id="adminUserLabel">admin</strong> • Sesi aman (HttpOnly Cookie)</p>
+        </div>
+        <div class="row" style="margin-top:0">
+          <button type="button" class="secondary" onclick="loadAll()">Segarkan Data</button>
+          <button type="button" class="danger" onclick="logout()">Keluar (Logout)</button>
+        </div>
       </div>
       <div id="err" class="err"></div>
     </div>
@@ -53,7 +77,7 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     <div class="card">
       <h2>1. Pengaturan QRIS Statis Penerima Langganan (GoPay Merchant / QRIS Anda)</h2>
       <p class="muted">QRIS Statis yang disimpan di sini langsung dipakai server untuk membuat QRIS Dinamis bernominal otomatis pada seluruh tagihan langganan GO PoS (tanpa restart server).</p>
-      <div id="qrisStatusBox" class="warn-box">Masukkan Admin Token lalu klik <strong>Masuk &amp; Muat Data</strong> untuk melihat status QRIS Statis.</div>
+      <div id="qrisStatusBox" class="warn-box">Memuat status QRIS Statis...</div>
 
       <div class="row" style="margin-top:12px;">
         <input id="qrisFile" type="file" accept="image/*" style="display:none" onchange="decodeQrisImage(event)" />
@@ -87,22 +111,78 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
             </tr>
           </thead>
           <tbody id="tbody">
-            <tr><td colspan="7" class="muted">Masukkan Admin Token dan klik Masuk &amp; Muat Data.</td></tr>
+            <tr><td colspan="7" class="muted">Memuat antrean invoice...</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
+
   <script>
     const fmt = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
-    const tokInput = document.getElementById('token');
-    const savedTok = sessionStorage.getItem('gopos_admin_tok');
-    if (savedTok) tokInput.value = savedTok;
+    const loginView = document.getElementById('loginView');
+    const dashboardView = document.getElementById('dashboardView');
 
-    function getTok() {
-      const t = tokInput.value.trim();
-      if (t) sessionStorage.setItem('gopos_admin_tok', t);
-      return t;
+    function showLogin(msg) {
+      dashboardView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      document.getElementById('loginErr').textContent = msg || '';
+    }
+
+    function showDashboard(username) {
+      loginView.classList.add('hidden');
+      dashboardView.classList.remove('hidden');
+      document.getElementById('adminUserLabel').textContent = username || 'admin';
+    }
+
+    async function checkSession() {
+      try {
+        const res = await fetch('/v1/admin/me', { credentials: 'same-origin' });
+        if (!res.ok) {
+          showLogin('');
+          return;
+        }
+        const data = await res.json();
+        showDashboard(data.username);
+        await loadAll();
+      } catch {
+        showLogin('');
+      }
+    }
+
+    async function submitLogin(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById('loginBtn');
+      const err = document.getElementById('loginErr');
+      err.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+      try {
+        const res = await fetch('/v1/admin/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('loginUser').value.trim(),
+            password: document.getElementById('loginPass').value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ('Login gagal (' + res.status + ')'));
+        document.getElementById('loginPass').value = '';
+        showDashboard(data.username);
+        await loadAll();
+      } catch (e) {
+        err.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Panel Admin';
+      }
+    }
+
+    async function logout() {
+      await fetch('/v1/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      showLogin('Anda telah keluar dari Panel Admin.');
     }
 
     async function loadAll() {
@@ -111,11 +191,11 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     }
 
     async function loadQrisSetting() {
-      const tok = getTok();
       const box = document.getElementById('qrisStatusBox');
       try {
-        const res = await fetch('/v1/admin/settings/qris', { headers: { 'X-Admin-Token': tok } });
-        if (!res.ok) throw new Error('Gagal memuat QRIS (' + res.status + '): periksa Admin Token');
+        const res = await fetch('/v1/admin/settings/qris', { credentials: 'same-origin' });
+        if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
+        if (!res.ok) throw new Error('Gagal memuat QRIS (' + res.status + ')');
         const data = await res.json();
         if (data.configured && data.metadata) {
           box.className = 'ok-box';
@@ -163,16 +243,17 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     }
 
     async function saveStaticQris() {
-      const tok = getTok();
       const payload = document.getElementById('qrisPayload').value.trim();
       const msg = document.getElementById('qrisMsg');
       msg.textContent = '';
       try {
         const res = await fetch('/v1/admin/settings/qris', {
           method: 'PUT',
-          headers: { 'X-Admin-Token': tok, 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ static_qris: payload }),
         });
+        if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || ('Gagal menyimpan (' + res.status + ')'));
         msg.className = 'ok-msg';
@@ -185,11 +266,11 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     }
 
     async function loadInvoices() {
-      const tok = getTok();
       const err = document.getElementById('err');
       try {
-        const res = await fetch('/v1/admin/invoices', { headers: { 'X-Admin-Token': tok } });
-        if (!res.ok) throw new Error('Gagal memuat antrean (' + res.status + '): cek Admin Token');
+        const res = await fetch('/v1/admin/invoices', { credentials: 'same-origin' });
+        if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
+        if (!res.ok) throw new Error('Gagal memuat antrean (' + res.status + ')');
         const list = await res.json();
         const tb = document.getElementById('tbody');
         if (!list.length) {
@@ -214,12 +295,13 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
 
     async function approve(id) {
       if (!confirm('Konfirmasi uang sudah masuk dan aktifkan lisensi untuk invoice ' + id + '?')) return;
-      const tok = getTok();
       const res = await fetch('/v1/admin/invoices/' + encodeURIComponent(id) + '/approve', {
         method: 'POST',
-        headers: { 'X-Admin-Token': tok, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ admin_name: 'owner_panel' }),
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admin_name: document.getElementById('adminUserLabel').textContent || 'admin' }),
       });
+      if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
       if (!res.ok) {
         alert('Gagal approve: ' + res.status);
         return;
@@ -227,7 +309,7 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
       await loadInvoices();
     }
 
-    if (savedTok) loadAll();
+    checkSession();
   </script>
 </body>
 </html>
