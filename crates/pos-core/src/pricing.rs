@@ -46,6 +46,8 @@ pub struct CartCalculation {
 }
 
 /// Resolves the best (highest min_qty <= qty, preferring variant-specific on ties) wholesale tier price.
+/// Safety invariant: a wholesale tier is NEVER applied if its price is <= 0 or >= base_sell_price
+/// (prevents cross-unit/stale tiers from inflating retail prices).
 pub fn resolve_unit_price(
     base_sell_price: i64,
     qty: f64,
@@ -53,7 +55,13 @@ pub fn resolve_unit_price(
 ) -> (i64, bool) {
     let best = tiers
         .iter()
-        .filter(|t| qty >= t.min_qty && t.min_qty > 0.0 && t.min_qty.is_finite())
+        .filter(|t| {
+            qty >= t.min_qty
+                && t.min_qty > 0.0
+                && t.min_qty.is_finite()
+                && t.wholesale_price > 0
+                && (base_sell_price <= 0 || t.wholesale_price < base_sell_price)
+        })
         .max_by(|a, b| {
             let qty_cmp = a
                 .min_qty
@@ -168,6 +176,14 @@ mod tests {
         assert_eq!(resolve_unit_price(28_000, 3.0, &tiers), (28_000, false));
         assert_eq!(resolve_unit_price(28_000, 5.0, &tiers), (26_000, true));
         assert_eq!(resolve_unit_price(28_000, 12.0, &tiers), (24_000, true));
+    }
+
+    #[test]
+    fn never_inflates_retail_price_from_higher_wholesale_tier() {
+        // Reproduces fatal bug: dos wholesale price (108,000) must NEVER override bks retail price (13,000)
+        let tiers = vec![tier(5.0, 108_000), tier(10.0, 13_000), tier(2.0, 0)];
+        assert_eq!(resolve_unit_price(13_000, 5.0, &tiers), (13_000, false));
+        assert_eq!(resolve_unit_price(13_000, 10.0, &tiers), (13_000, false));
     }
 
     #[test]

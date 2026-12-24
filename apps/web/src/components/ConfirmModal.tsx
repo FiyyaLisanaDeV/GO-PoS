@@ -8,6 +8,7 @@ interface ConfirmModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  busy?: boolean;
   onConfirm: () => void | Promise<void>;
   onClose: () => void;
 }
@@ -19,11 +20,12 @@ export function ConfirmModal({
   confirmLabel = 'Ya, Lanjutkan',
   cancelLabel = 'Batal',
   destructive = true,
+  busy = false,
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
   return (
-    <ModalDialog open={open} onClose={onClose} title={title} size="sm">
+    <ModalDialog open={open} onClose={busy ? () => {} : onClose} title={title} size="sm">
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           <div
@@ -33,26 +35,29 @@ export function ConfirmModal({
           >
             <AlertTriangle className="h-5 w-5" />
           </div>
-          <p className="text-sm leading-relaxed text-gray-700">{message}</p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-gray-700">{message}</p>
         </div>
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
+            disabled={busy}
             onClick={onClose}
-            className="rounded-full bg-[#F2F4F5] py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-200 transition"
+            className="rounded-full bg-[#F2F4F5] py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-200 disabled:opacity-50 transition"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
+            disabled={busy}
+            data-autofocus={!destructive ? 'true' : undefined}
             onClick={() => void onConfirm()}
-            className={`rounded-full py-2.5 text-xs font-extrabold text-white transition ${
+            className={`rounded-full py-2.5 text-xs font-extrabold text-white disabled:opacity-50 transition ${
               destructive
                 ? 'bg-[#E5484D] hover:bg-red-700'
                 : 'bg-[#134E3E] hover:bg-[#0E3B2F]'
             }`}
           >
-            {confirmLabel}
+            {busy ? 'Memproses...' : confirmLabel}
           </button>
         </div>
       </div>

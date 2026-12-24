@@ -709,3 +709,163 @@ fn variant_unit_stock_deduction_and_58mm_receipt_wrapping() {
     );
 }
 
+#[test]
+fn multi_variant_wholesale_never_bleeds_across_units_and_keeps_stock_synced() {
+    let db = Database::open_in_memory().expect("open in-memory db");
+    let (_, owner_ctx) = db.login_with_password("owner", "owner123").expect("owner login");
+
+    // Seeded BRG-012 ("tissu see u roll") starts with a product-wide (variant_id=NULL) wholesale tier: 5 -> Rp 108,000.
+    // Convert it to multi-variant: bks (Rp 13,000, stok 5) and dos (Rp 115,000, stok 25).
+    let prod = db
+        .upsert_product(
+            &owner_ctx,
+            pos_db::catalog::UpsertProductInput {
+                id: Some("01JPOSPROD0000000000000012".into()),
+                category_id: None,
+                name: "tissu see u roll".into(),
+                sku_code: Some("BRG-012".into()),
+                barcode: Some("2000000010127".into()),
+                barcode_type: None,
+                photo_path: None,
+                unit: "bks".into(),
+                has_variants: true,
+                track_stock: true,
+                stock_qty: 30.0,
+                min_stock_alert: Some(3.0),
+                cost_price: 10_800,
+                sell_price: 13_000,
+                is_favorite: Some(true),
+                variants: Some(vec![
+                    pos_db::catalog::VariantInput {
+                        id: None,
+                        variant_name: "bks".into(),
+                        barcode: None,
+                        unit: "bks".into(),
+                        stock_qty: 5.0,
+                        cost_price: 10_800,
+                        sell_price: 13_000,
+                    },
+                    pos_db::catalog::VariantInput {
+                        id: None,
+                        variant_name: "dos".into(),
+                        barcode: None,
+                        unit: "dos".into(),
+                        stock_qty: 25.0,
+                        cost_price: 95_000,
+                        sell_price: 115_000,
+                    },
+                ]),
+            },
+        )
+        .expect("convert BRG-012 to multi-variant");
+
+    // Orphan product-wide tier must have been cleaned up automatically
+    assert!(
+        prod.wholesale_tiers.iter().all(|t| t.variant_id.is_some()),
+        "legacy NULL wholesale tier must be cleaned when converting to multi-variant"
+    );
+    assert_eq!(prod.sell_price, 13_000);
+    assert_eq!(prod.stock_qty, 30.0);
+
+    let bks = prod.variants.iter().find(|v| v.variant_name == "bks").unwrap();
+    let dos = prod.variants.iter().find(|v| v.variant_name == "dos").unwrap();
+
+    // Reject product-wide (None) wholesale tier on multi-variant product
+    assert!(db
+        .set_wholesale_tiers(
+            &owner_ctx,
+            &prod.id,
+            None,
+            &[pos_db::catalog::WholesaleTierInput {
+                min_qty: 5.0,
+                wholesale_price: 108_000,
+            }],
+        )
+        .is_err());
+
+    // Reject wholesale tier priced >= retail price of bks (108,000 >= 13,000)
+    assert!(db
+        .set_wholesale_tiers(
+            &owner_ctx,
+            &prod.id,
+            Some(&bks.id),
+            &[pos_db::catalog::WholesaleTierInput {
+                min_qty: 5.0,
+                wholesale_price: 108_000,
+            }],
+        )
+        .is_err());
+
+    // Set valid wholesale tier strictly on dos: 5 dos -> Rp 108,000
+    db.set_wholesale_tiers(
+        &owner_ctx,
+        &prod.id,
+        Some(&dos.id),
+        &[pos_db::catalog::WholesaleTierInput {
+            min_qty: 5.0,
+            wholesale_price: 108_000,
+        }],
+    )
+    .expect("set dos wholesale tier");
+
+    // Checkout 5 bks + 5 dos
+    let pms = db.list_payment_methods(&owner_ctx).expect("list payment methods");
+    let cash_pm_id = pms[0].id.clone();
+    let tx = db
+        .create_transaction(
+            &owner_ctx,
+            CheckoutRequest {
+                customer_id: None,
+                shift_id: None,
+                items: vec![
+                    CheckoutItemRequest {
+                        product_id: prod.id.clone(),
+                        variant_id: Some(bks.id.clone()),
+                        qty: 5.0,
+                        line_discount: None,
+                    },
+                    CheckoutItemRequest {
+                        product_id: prod.id.clone(),
+                        variant_id: Some(dos.id.clone()),
+                        qty: 5.0,
+                        line_discount: None,
+                    },
+                ],
+                order_discount: None,
+                payment_method_id: cash_pm_id,
+                paid_amount: 605_000,
+                payment_reference: None,
+                payments: None,
+                discount_override_pin: None,
+                discount_approval_id: None,
+            },
+        )
+        .expect("checkout 5 bks + 5 dos");
+
+    let bks_line = tx.items.iter().find(|i| i.variant_id.as_deref() == Some(&bks.id)).unwrap();
+    let dos_line = tx.items.iter().find(|i| i.variant_id.as_deref() == Some(&dos.id)).unwrap();
+    assert_eq!(bks_line.unit_price, 13_000);
+    assert!(!bks_line.is_wholesale);
+    assert_eq!(bks_line.subtotal, 65_000);
+    assert_eq!(dos_line.unit_price, 108_000);
+    assert!(dos_line.is_wholesale);
+    assert_eq!(dos_line.subtotal, 540_000);
+    assert_eq!(tx.total_amount, 605_000);
+    assert_eq!(tx.change_amount, 0);
+
+    // Verify per-variant stock deduction & parent stock parity
+    let refreshed = db
+        .list_products(
+            &owner_ctx,
+            &pos_db::catalog::ProductQuery {
+                search: Some("tissu see u roll".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let p_after = refreshed.into_iter().find(|p| p.id == prod.id).unwrap();
+    assert_eq!(p_after.variants.iter().find(|v| v.id == bks.id).unwrap().stock_qty, 0.0);
+    assert_eq!(p_after.variants.iter().find(|v| v.id == dos.id).unwrap().stock_qty, 20.0);
+    assert_eq!(p_after.stock_qty, 20.0);
+}
+

@@ -575,16 +575,18 @@ impl Database {
                     "UPDATE products
                      SET stock_qty = COALESCE((SELECT SUM(stock_qty) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL), 0),
                          unit = CASE WHEN TRIM(COALESCE(unit, '')) = '' THEN ?2 ELSE unit END,
-                         sell_price = CASE
-                           WHEN sell_price <= 0 THEN COALESCE((SELECT MIN(sell_price) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL AND sell_price > 0), 0)
-                           ELSE sell_price
-                         END,
-                         cost_price = CASE
-                           WHEN cost_price <= 0 THEN COALESCE((SELECT MIN(cost_price) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL AND cost_price > 0), 0)
-                           ELSE cost_price
-                         END
+                         sell_price = COALESCE((SELECT MIN(sell_price) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL AND sell_price > 0), 0),
+                         cost_price = COALESCE((SELECT MIN(cost_price) FROM product_variants WHERE product_id = ?1 AND deleted_at IS NULL AND cost_price > 0), 0)
                      WHERE id = ?1",
                     params![id, first_unit],
+                )
+                .map_err(map_db_err)?;
+
+                // Clean up any legacy product-wide (variant_id IS NULL) wholesale tiers so they cannot bleed across variants
+                tx.execute(
+                    "UPDATE wholesale_prices SET deleted_at = ?1, updated_hlc = ?2, updated_at = ?1
+                     WHERE product_id = ?3 AND variant_id IS NULL AND deleted_at IS NULL",
+                    params![now, hlc, id],
                 )
                 .map_err(map_db_err)?;
             }
@@ -707,39 +709,62 @@ impl Database {
         let now = now_iso();
         let hlc = next_hlc(&ctx.device_id);
 
-        let owns_product: i64 = tx
+        let (has_variants, prod_sell_price): (bool, i64) = tx
             .query_row(
-                "SELECT COUNT(1) FROM products WHERE id = ?1 AND store_id = ?2 AND deleted_at IS NULL",
+                "SELECT has_variants, sell_price FROM products WHERE id = ?1 AND store_id = ?2 AND deleted_at IS NULL",
                 params![product_id, ctx.store_id],
+                |r| Ok((r.get::<_, i64>(0)? != 0, r.get(1)?)),
+            )
+            .map_err(|_| DomainError::NotFound(format!("Produk {product_id}")))?;
+
+        let clean_variant_id = variant_id.map(str::trim).filter(|s| !s.is_empty());
+        if has_variants && clean_variant_id.is_none() && !tiers.is_empty() {
+            return Err(DomainError::Validation(
+                "Produk multi-varian wajib memilih varian spesifik untuk aturan harga grosir".into(),
+            ));
+        }
+
+        let target_base_sell: i64 = if let Some(vid) = clean_variant_id {
+            tx.query_row(
+                "SELECT sell_price FROM product_variants WHERE id = ?1 AND product_id = ?2 AND deleted_at IS NULL",
+                params![vid, product_id],
                 |r| r.get(0),
             )
-            .unwrap_or(0);
-        if owns_product == 0 {
-            return Err(DomainError::NotFound(format!("Produk {product_id}")));
-        }
+            .map_err(|_| DomainError::NotFound(format!("Varian {vid}")))?
+        } else {
+            prod_sell_price
+        };
 
         tx.execute(
             "UPDATE wholesale_prices SET deleted_at = ?1 WHERE product_id = ?2 AND COALESCE(variant_id, '') = COALESCE(?3, '')",
-            params![now, product_id, variant_id],
+            params![now, product_id, clean_variant_id],
         )
         .map_err(map_db_err)?;
 
         let mut saved = Vec::new();
         for t in tiers {
-            if !t.min_qty.is_finite() || t.min_qty <= 0.0 || t.wholesale_price < 0 {
-                return Err(DomainError::Validation("Minimal qty & harga grosir harus valid".into()));
+            if !t.min_qty.is_finite() || t.min_qty < 2.0 || t.wholesale_price <= 0 {
+                return Err(DomainError::Validation(
+                    "Minimal qty (>= 2) & harga grosir (> Rp 0) harus valid".into(),
+                ));
+            }
+            if target_base_sell > 0 && t.wholesale_price >= target_base_sell {
+                return Err(DomainError::Validation(format!(
+                    "Harga grosir (Rp {}) harus lebih rendah dari harga jual eceran (Rp {})",
+                    t.wholesale_price, target_base_sell
+                )));
             }
             let tid = new_ulid();
             tx.execute(
                 "INSERT INTO wholesale_prices (id, product_id, variant_id, min_qty, wholesale_price, updated_hlc, created_at, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
-                params![tid, product_id, variant_id, t.min_qty, t.wholesale_price, hlc, now],
+                params![tid, product_id, clean_variant_id, t.min_qty, t.wholesale_price, hlc, now],
             )
             .map_err(map_db_err)?;
             saved.push(WholesaleTier {
                 id: tid,
                 product_id: product_id.to_string(),
-                variant_id: variant_id.map(str::to_string),
+                variant_id: clean_variant_id.map(str::to_string),
                 min_qty: t.min_qty,
                 wholesale_price: t.wholesale_price,
             });

@@ -6,6 +6,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
 import type { Expense, ExpenseCategory } from '../../types/pos';
+import { registerBackHandler } from '../../utils/androidBack';
 import { formatDateId, formatRp, localDateIso } from '../../utils/format';
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
@@ -46,6 +47,14 @@ export function ExpensesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!formMode) return;
+    return registerBackHandler(() => {
+      setFormMode(false);
+      return true;
+    });
+  }, [formMode]);
 
   const filteredExpenses = useMemo(
     () =>

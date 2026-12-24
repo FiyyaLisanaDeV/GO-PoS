@@ -38,6 +38,7 @@ import type {
   StockOpnameRecord,
   StockReasonCode,
 } from '../../types/pos';
+import { registerBackHandler } from '../../utils/androidBack';
 import {
   canUser,
   formatDateId,
@@ -144,6 +145,21 @@ export function StockPage() {
   const [adjustQty, setAdjustQty] = useState('');
   const [adjustReason, setAdjustReason] = useState<StockReasonCode>('SUPPLIER_IN');
   const [adjustNote, setAdjustNote] = useState('');
+  const [pendingStockConfirm, setPendingStockConfirm] = useState<{
+    source: 'quick' | 'modal';
+    productId: string;
+    variantId: string | null;
+    quickKey?: string;
+    movementType: StockMovementType;
+    qty: number;
+    reason: StockReasonCode;
+    noteText: string;
+    labelName: string;
+    unit: string;
+    oldQty: number;
+    nextQty: number;
+  } | null>(null);
+  const [stockConfirmBusy, setStockConfirmBusy] = useState(false);
 
   const loadProducts = useCallback(async () => {
     const [list, cats] = await Promise.all([
@@ -190,6 +206,14 @@ export function StockPage() {
   useEffect(() => {
     setVariantMovementFilter('ALL');
   }, [selectedProduct?.id]);
+
+  useEffect(() => {
+    if (!selectedProduct) return;
+    return registerBackHandler(() => {
+      setSelectedProduct(null);
+      return true;
+    });
+  }, [selectedProduct]);
 
   useEffect(() => {
     if (tab === 'history') void loadAllHistory();
@@ -430,7 +454,7 @@ export function StockPage() {
     await loadProducts();
   };
 
-  const handleQuickAdjust = async (
+  const handleQuickAdjust = (
     productId: string,
     variantId: string | null,
     key: string,
@@ -445,30 +469,26 @@ export function StockPage() {
     }
     const reason: StockReasonCode = dir === 'RESTOCK' ? 'SUPPLIER_IN' : 'DAMAGED';
     const prod = products.find((p) => p.id === productId);
-    const oldQty = variantId
-      ? prod?.variants.find((v) => v.id === variantId)?.stock_qty ?? 0
-      : prod?.stock_qty ?? 0;
+    const targetVar = variantId ? prod?.variants.find((v) => v.id === variantId) : null;
+    const oldQty = targetVar ? targetVar.stock_qty : (prod?.stock_qty ?? 0);
+    const unit = targetVar?.unit || prod?.unit || 'pcs';
+    const nextQty = dir === 'RESTOCK' ? oldQty + qty : oldQty - qty;
     const noteText = dir === 'RESTOCK' ? 'Barang masuk ke stok toko' : 'Pengurangan barang rusak/keluar';
 
-    const mov = await posApi.adjustStock({
-      product_id: productId,
-      variant_id: variantId,
-      movement_type: dir,
-      quantity: qty,
-      note: `[${reason}] ${noteText}`,
-    });
-    await enterpriseApi.logStockAdjustmentAudit(
-      user,
+    setPendingStockConfirm({
+      source: 'quick',
       productId,
-      dir,
-      oldQty,
-      mov.stock_after,
+      variantId,
+      quickKey: key,
+      movementType: dir,
+      qty,
       reason,
-      `${labelName}: ${noteText}`,
-    );
-    setQuickQtys((prev) => ({ ...prev, [key]: '' }));
-    showToast(`${labelName}: stok ${dir === 'RESTOCK' ? '+' : '-'}${qty} (sekarang ${mov.stock_after})`);
-    await loadProducts();
+      noteText,
+      labelName,
+      unit,
+      oldQty,
+      nextQty,
+    });
   };
 
   const opnameLines: StockOpnameLine[] = useMemo(() => {
@@ -566,40 +586,123 @@ export function StockPage() {
     }
   };
 
-  const handleAdjustSubmit = async (e: React.FormEvent) => {
+  const handleAdjustSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProduct || !adjustModal || !user) return;
     if (adjustNote.trim().length < 3) {
       showToast('Isi keterangan perubahan stok minimal 3 huruf', 'error');
       return;
     }
+    const qty = Number(adjustQty);
+    if (!Number.isFinite(qty) || qty < 0 || (adjustModal !== 'REVISION' && qty <= 0)) {
+      showToast('Masukkan jumlah barang yang valid', 'error');
+      return;
+    }
     const targetVar = adjustVariantId
       ? selectedProduct.variants.find((v) => v.id === adjustVariantId)
       : null;
     const oldStock = targetVar ? targetVar.stock_qty : selectedProduct.stock_qty;
-    const mov = await posApi.adjustStock({
-      product_id: selectedProduct.id,
-      variant_id: adjustVariantId,
-      movement_type: adjustModal,
-      quantity: Number(adjustQty) || 0,
-      note: `[${adjustReason}] ${adjustNote.trim()}`,
+    const unit = targetVar?.unit || selectedProduct.unit || 'pcs';
+    const labelName = targetVar ? `${selectedProduct.name} — ${targetVar.variant_name}` : selectedProduct.name;
+    const nextQty =
+      adjustModal === 'RESTOCK'
+        ? oldStock + qty
+        : adjustModal === 'REVISION'
+          ? qty
+          : oldStock - qty;
+
+    setPendingStockConfirm({
+      source: 'modal',
+      productId: selectedProduct.id,
+      variantId: adjustVariantId,
+      movementType: adjustModal,
+      qty,
+      reason: adjustReason,
+      noteText: adjustNote.trim(),
+      labelName,
+      unit,
+      oldQty: oldStock,
+      nextQty,
     });
-    await enterpriseApi.logStockAdjustmentAudit(
-      user,
-      selectedProduct.id,
-      adjustModal,
-      oldStock,
-      mov.stock_after,
-      adjustReason,
-      adjustNote.trim(),
-    );
-    setAdjustModal(null);
-    setAdjustVariantId(null);
-    setAdjustQty('');
-    setAdjustNote('');
-    showToast('Jumlah stok berhasil diperbarui & tercatat rapi');
-    await Promise.all([loadProducts(), loadMovements()]);
   };
+
+  const executeConfirmedStockAdjust = async () => {
+    if (!pendingStockConfirm || !user || stockConfirmBusy) return;
+    const req = pendingStockConfirm;
+    setStockConfirmBusy(true);
+    try {
+      const mov = await posApi.adjustStock({
+        product_id: req.productId,
+        variant_id: req.variantId,
+        movement_type: req.movementType,
+        quantity: req.qty,
+        note: `[${req.reason}] ${req.noteText}`,
+      });
+      await enterpriseApi.logStockAdjustmentAudit(
+        user,
+        req.productId,
+        req.movementType,
+        req.oldQty,
+        mov.stock_after,
+        req.reason,
+        req.source === 'quick' ? `${req.labelName}: ${req.noteText}` : req.noteText,
+      );
+      if (req.source === 'quick' && req.quickKey) {
+        setQuickQtys((prev) => ({ ...prev, [req.quickKey!]: '' }));
+        showToast(
+          `${req.labelName}: stok ${req.movementType === 'RESTOCK' ? '+' : '-'}${req.qty} (sekarang ${mov.stock_after})`,
+        );
+        await loadProducts();
+      } else {
+        setAdjustModal(null);
+        setAdjustVariantId(null);
+        setAdjustQty('');
+        setAdjustNote('');
+        showToast('Jumlah stok berhasil diperbarui & tercatat rapi');
+        await Promise.all([loadProducts(), loadMovements()]);
+      }
+      setPendingStockConfirm(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui stok', 'error');
+    } finally {
+      setStockConfirmBusy(false);
+    }
+  };
+
+  const stockConfirmModal = (
+    <ConfirmModal
+      open={pendingStockConfirm !== null}
+      title={
+        pendingStockConfirm?.movementType === 'RESTOCK'
+          ? 'Konfirmasi Barang Masuk'
+          : pendingStockConfirm?.movementType === 'REVISION'
+            ? 'Konfirmasi Penyesuaian Stok'
+            : 'Konfirmasi Pengurangan Stok'
+      }
+      message={
+        pendingStockConfirm
+          ? `Barang: ${pendingStockConfirm.labelName}\n` +
+            `Operasi: ${
+              pendingStockConfirm.movementType === 'RESTOCK'
+                ? `Barang Masuk (+${pendingStockConfirm.qty} ${pendingStockConfirm.unit})`
+                : pendingStockConfirm.movementType === 'REVISION'
+                  ? `Revisi Stok ke ${pendingStockConfirm.qty} ${pendingStockConfirm.unit}`
+                  : `Keluar / Rusak (-${pendingStockConfirm.qty} ${pendingStockConfirm.unit})`
+            }\n` +
+            `Perubahan stok: ${pendingStockConfirm.oldQty} → ${pendingStockConfirm.nextQty} ${pendingStockConfirm.unit}\n` +
+            `Keterangan: ${pendingStockConfirm.noteText}\n\n` +
+            `Lanjutkan pencatatan perubahan stok ini?`
+          : ''
+      }
+      confirmLabel="Ya, Simpan Stok"
+      destructive={pendingStockConfirm?.movementType === 'WASTE'}
+      busy={stockConfirmBusy}
+      onConfirm={() => void executeConfirmedStockAdjust()}
+      onClose={() => {
+        if (!stockConfirmBusy) setPendingStockConfirm(null);
+      }}
+    />
+  );
 
   /* ── SUB-HALAMAN: DETAIL KARTU STOK SATU BARANG ─────────────────────────── */
   if (selectedProduct) {
@@ -951,6 +1054,7 @@ export function StockPage() {
             </button>
           </form>
         </ModalDialog>
+        {stockConfirmModal}
       </div>
     );
   }
@@ -1948,6 +2052,7 @@ export function StockPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => void confirmDeleteStockItem()}
       />
+      {stockConfirmModal}
     </div>
   );
 }

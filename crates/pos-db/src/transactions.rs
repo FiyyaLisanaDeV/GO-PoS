@@ -200,30 +200,57 @@ impl Database {
                 (p_name, p_unit, p_cost, p_sell)
             };
 
-            // Resolve BOTH variant-specific and product-wide wholesale tiers (matching frontend pricing!)
-            let mut tier_stmt = tx
-                .prepare(
-                    "SELECT id, product_id, variant_id, min_qty, wholesale_price
-                     FROM wholesale_prices
-                     WHERE product_id = ?1
-                       AND (variant_id IS NULL OR variant_id = ?2)
-                       AND deleted_at IS NULL
-                     ORDER BY min_qty DESC, (CASE WHEN variant_id IS NOT NULL THEN 0 ELSE 1 END) ASC",
-                )
-                .map_err(map_db_err)?;
-            let tiers: Vec<WholesaleTier> = tier_stmt
-                .query_map(params![item.product_id, item.variant_id], |r| {
-                    Ok(WholesaleTier {
-                        id: r.get(0)?,
-                        product_id: r.get(1)?,
-                        variant_id: r.get(2)?,
-                        min_qty: r.get(3)?,
-                        wholesale_price: r.get(4)?,
+            // Strict variant scoping: variant items ONLY match their own variant_id tiers (never NULL/product-wide tiers
+            // which may belong to a different unit like dos vs bks), and single-unit items ONLY match variant_id IS NULL.
+            let tiers: Vec<WholesaleTier> = if let Some(vid) = &item.variant_id {
+                let mut tier_stmt = tx
+                    .prepare(
+                        "SELECT id, product_id, variant_id, min_qty, wholesale_price
+                         FROM wholesale_prices
+                         WHERE product_id = ?1
+                           AND variant_id = ?2
+                           AND deleted_at IS NULL
+                         ORDER BY min_qty DESC",
+                    )
+                    .map_err(map_db_err)?;
+                tier_stmt
+                    .query_map(params![item.product_id, vid], |r| {
+                        Ok(WholesaleTier {
+                            id: r.get(0)?,
+                            product_id: r.get(1)?,
+                            variant_id: r.get(2)?,
+                            min_qty: r.get(3)?,
+                            wholesale_price: r.get(4)?,
+                        })
                     })
-                })
-                .map_err(map_db_err)?
-                .filter_map(Result::ok)
-                .collect();
+                    .map_err(map_db_err)?
+                    .filter_map(Result::ok)
+                    .collect()
+            } else {
+                let mut tier_stmt = tx
+                    .prepare(
+                        "SELECT id, product_id, variant_id, min_qty, wholesale_price
+                         FROM wholesale_prices
+                         WHERE product_id = ?1
+                           AND variant_id IS NULL
+                           AND deleted_at IS NULL
+                         ORDER BY min_qty DESC",
+                    )
+                    .map_err(map_db_err)?;
+                tier_stmt
+                    .query_map(params![item.product_id], |r| {
+                        Ok(WholesaleTier {
+                            id: r.get(0)?,
+                            product_id: r.get(1)?,
+                            variant_id: r.get(2)?,
+                            min_qty: r.get(3)?,
+                            wholesale_price: r.get(4)?,
+                        })
+                    })
+                    .map_err(map_db_err)?
+                    .filter_map(Result::ok)
+                    .collect()
+            };
 
             cart_inputs.push(CartItemInput {
                 product_id: item.product_id.clone(),

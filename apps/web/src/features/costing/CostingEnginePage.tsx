@@ -158,6 +158,20 @@ export function CostingEnginePage() {
       };
     });
 
+    const hasActiveVariants = prod.has_variants && updatedVariants.length > 0;
+    const positiveVarCosts = updatedVariants.map((v) => v.cost_price).filter((p) => p > 0);
+    const positiveVarSells = updatedVariants.map((v) => v.sell_price).filter((p) => p > 0);
+    const finalParentCost = hasActiveVariants
+      ? positiveVarCosts.length > 0
+        ? Math.min(...positiveVarCosts)
+        : 0
+      : costNum;
+    const finalParentSell = hasActiveVariants
+      ? positiveVarSells.length > 0
+        ? Math.min(...positiveVarSells)
+        : 0
+      : sellNum;
+
     await posApi.upsertProduct({
       id: prod.id,
       category_id: prod.category_id,
@@ -170,15 +184,41 @@ export function CostingEnginePage() {
       track_stock: prod.track_stock,
       stock_qty: prod.stock_qty,
       min_stock_alert: prod.min_stock_alert,
-      cost_price: costNum,
-      sell_price: sellNum,
+      cost_price: finalParentCost,
+      sell_price: finalParentSell,
       is_favorite: prod.is_favorite,
       variants: updatedVariants,
     });
 
-    // Jika ada patokan harga grosir (pembelian minimal > 1), perbarui otomatis
-    if (costNum > 0) {
-      const tiers = evaluateMultiQtyTiersLocal(rules, prod.id, prod.category_id, prod.unit, costNum, null);
+    // Jika ada patokan harga grosir (pembelian minimal > 1), perbarui otomatis sesuai cakupan (per varian jika multi-varian)
+    if (hasActiveVariants) {
+      for (const v of updatedVariants) {
+        if (v.cost_price <= 0 || v.sell_price <= 0) continue;
+        const tiers = evaluateMultiQtyTiersLocal(
+          rules,
+          prod.id,
+          prod.category_id,
+          v.unit,
+          v.cost_price,
+          v.variant_name,
+        ).filter((t) => t.sell_price > 0 && t.sell_price < v.sell_price);
+        if (tiers.length > 0) {
+          await posApi.setWholesaleTiers(
+            prod.id,
+            v.id,
+            tiers.map((t) => ({ min_qty: t.min_qty ?? 2, wholesale_price: t.sell_price })),
+          );
+        }
+      }
+    } else if (costNum > 0) {
+      const tiers = evaluateMultiQtyTiersLocal(
+        rules,
+        prod.id,
+        prod.category_id,
+        prod.unit,
+        costNum,
+        null,
+      ).filter((t) => t.sell_price > 0 && (sellNum <= 0 || t.sell_price < sellNum));
       if (tiers.length > 0) {
         await posApi.setWholesaleTiers(
           prod.id,

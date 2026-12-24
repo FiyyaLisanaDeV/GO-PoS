@@ -85,6 +85,7 @@ interface PosStoreState {
   updateCartQty: (key: string, qty: number) => void;
   updateLineDiscount: (key: string, discount: number) => void;
   restoreCartState: (items: CartEntry[], customerId: string | null, orderDiscount: number) => void;
+  syncCartWithProducts: (products: Product[]) => void;
   removeFromCart: (key: string) => void;
   clearCart: () => void;
   setSelectedCustomerId: (id: string | null) => void;
@@ -204,14 +205,27 @@ export const usePosStore = create<PosStoreState>((set, get) => ({
       if (existing) {
         const nextQty = existing.qty + addQty;
         const { unitPrice, isWholesale } = resolveWholesalePrice(
-          existing.base_sell_price,
+          basePrice,
           nextQty,
-          existing.wholesale_tiers,
+          product.wholesale_tiers,
           existing.variant_id,
         );
+        const maxDisc = Math.round(unitPrice * nextQty);
         return {
           cart: state.cart.map((c) =>
-            c.key === key ? { ...c, qty: nextQty, unit_price: unitPrice, is_wholesale: isWholesale } : c,
+            c.key === key
+              ? {
+                  ...c,
+                  product_name: displayName,
+                  unit,
+                  qty: nextQty,
+                  base_sell_price: basePrice,
+                  unit_price: unitPrice,
+                  is_wholesale: isWholesale,
+                  wholesale_tiers: product.wholesale_tiers,
+                  line_discount: Math.min(Math.max(0, c.line_discount), maxDisc),
+                }
+              : c,
           ),
         };
       }
@@ -280,6 +294,57 @@ export const usePosStore = create<PosStoreState>((set, get) => ({
 
   restoreCartState: (items, selectedCustomerId, orderDiscount) =>
     set({ cart: items, selectedCustomerId, orderDiscount }),
+
+  syncCartWithProducts: (products) => {
+    if (products.length === 0) return;
+    set((state) => {
+      if (state.cart.length === 0) return state;
+      const byId = new Map(products.map((p) => [p.id, p]));
+      let changed = false;
+      const nextCart = state.cart.map((c) => {
+        const prod = byId.get(c.product_id);
+        if (!prod) return c;
+        const variant = c.variant_id
+          ? prod.variants.find((v) => v.id === c.variant_id) ?? null
+          : null;
+        if (c.variant_id && !variant) return c;
+        const basePrice = variant ? variant.sell_price : prod.sell_price;
+        const displayName = variant ? `${prod.name} - ${variant.variant_name}` : prod.name;
+        const unit = variant ? (variant.unit || variant.variant_name).trim() : prod.unit;
+        const { unitPrice, isWholesale } = resolveWholesalePrice(
+          basePrice,
+          c.qty,
+          prod.wholesale_tiers,
+          c.variant_id,
+        );
+        const maxDisc = Math.round(unitPrice * c.qty);
+        const nextDisc = Math.min(Math.max(0, c.line_discount), maxDisc);
+        if (
+          c.base_sell_price === basePrice &&
+          c.unit_price === unitPrice &&
+          c.is_wholesale === isWholesale &&
+          c.product_name === displayName &&
+          c.unit === unit &&
+          c.line_discount === nextDisc &&
+          c.wholesale_tiers.length === prod.wholesale_tiers.length
+        ) {
+          return c;
+        }
+        changed = true;
+        return {
+          ...c,
+          product_name: displayName,
+          unit,
+          base_sell_price: basePrice,
+          unit_price: unitPrice,
+          is_wholesale: isWholesale,
+          wholesale_tiers: prod.wholesale_tiers,
+          line_discount: nextDisc,
+        };
+      });
+      return changed ? { cart: nextCart } : state;
+    });
+  },
 
   removeFromCart: (key) =>
     set((state) => {

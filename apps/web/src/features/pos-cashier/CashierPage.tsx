@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { CurrencyInput } from '../../components/CurrencyInput';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
@@ -46,6 +47,7 @@ import type {
   Customer,
   PaymentMethod,
   Product,
+  ProductVariant,
   ShiftReconciliation,
   Transaction,
 } from '../../types/pos';
@@ -76,6 +78,7 @@ export function CashierPage() {
     updateCartQty,
     updateLineDiscount,
     restoreCartState,
+    syncCartWithProducts,
     removeFromCart,
     clearCart,
     selectedCustomerId,
@@ -90,8 +93,18 @@ export function CashierPage() {
     showToast,
   } = usePosStore();
 
+  const blockZeroStock = !(dashboard?.store.allow_neg_stock ?? true);
+
   const [stagedPatchOnClose, setStagedPatchOnClose] = useState<PatchStatusSnapshot | null>(null);
   const [applyingShiftPatch, setApplyingShiftPatch] = useState(false);
+  const [pendingCartConfirm, setPendingCartConfirm] = useState<
+    | { kind: 'item'; key: string; name: string; qty: number; unit: string }
+    | { kind: 'clear' }
+    | null
+  >(null);
+  const [pendingCheckoutConfirm, setPendingCheckoutConfirm] = useState<{
+    overridePaidAmount?: number;
+  } | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const customerSelectRef = useRef<HTMLSelectElement>(null);
@@ -212,6 +225,7 @@ export function CashierPage() {
 
   const handleResumeParkedCart = (entry: LocalParkedOrder) => {
     restoreCartState(entry.items, entry.customer_id, entry.order_discount);
+    syncCartWithProducts(allProducts);
     saveParkedOrders(parkedOrders.filter((p) => p.id !== entry.id));
     setParkedModalOpen(false);
     showToast(`Belanjaan "${entry.label}" dibuka kembali`);
@@ -225,6 +239,7 @@ export function CashierPage() {
       posApi.listPaymentMethods(),
     ]);
     setAllProducts(prods);
+    syncCartWithProducts(prods);
     setCustomers(custs);
     const activePms = pms.filter((m) => m.is_active);
     setPaymentMethods(activePms);
@@ -234,7 +249,7 @@ export function CashierPage() {
         prev && activePms.some((m) => m.id === prev) ? prev : cashDefault,
       );
     }
-  }, []);
+  }, [syncCartWithProducts]);
 
   useEffect(() => {
     void loadMasterData();
@@ -279,6 +294,36 @@ export function CashierPage() {
     setHighlightedSearchIdx(0);
   }, [searchQuery]);
 
+  const getStockBlockError = useCallback(
+    (product: Product, variant: ProductVariant | null, desiredQty: number): string | null => {
+      if (!blockZeroStock || !product.track_stock) return null;
+      const available = variant ? variant.stock_qty : product.stock_qty;
+      const unit = variant ? (variant.unit || variant.variant_name).trim() : product.unit;
+      const label = variant ? `${product.name} (${variant.variant_name})` : product.name;
+      if (available <= 0) {
+        return `Stok "${label}" kosong (0) — tidak dapat ditransaksikan.`;
+      }
+      if (desiredQty > available) {
+        return `Stok "${label}" hanya tersisa ${available} ${unit}.`;
+      }
+      return null;
+    },
+    [blockZeroStock],
+  );
+
+  const getCartEntryStockError = useCallback(
+    (item: CartEntry, desiredQty: number): string | null => {
+      if (!blockZeroStock) return null;
+      const prod = allProducts.find((p) => p.id === item.product_id);
+      if (!prod || !prod.track_stock) return null;
+      const variant = item.variant_id
+        ? prod.variants.find((v) => v.id === item.variant_id) ?? null
+        : null;
+      return getStockBlockError(prod, variant, desiredQty);
+    },
+    [blockZeroStock, allProducts, getStockBlockError],
+  );
+
   const selectProductForCart = useCallback(
     (product: Product, exactCode?: string) => {
       if (product.has_variants && product.variants.length > 0) {
@@ -292,6 +337,14 @@ export function CashierPage() {
                 `"${product.name} (${matchedVariant.variant_name})" belum diberi harga jual oleh Pemilik Toko`,
                 'error',
               );
+              return;
+            }
+            const existingQty =
+              cart.find((c) => c.product_id === product.id && c.variant_id === matchedVariant.id)?.qty ?? 0;
+            const stockErr = getStockBlockError(product, matchedVariant, existingQty + 1);
+            if (stockErr) {
+              triggerHaptic('warning');
+              showToast(stockErr, 'error');
               return;
             }
             addToCart(product, matchedVariant, 1);
@@ -314,6 +367,14 @@ export function CashierPage() {
         showToast(`"${product.name}" belum diberi harga jual oleh Pemilik Toko`, 'error');
         return;
       }
+      const existingQty =
+        cart.find((c) => c.product_id === product.id && !c.variant_id)?.qty ?? 0;
+      const stockErr = getStockBlockError(product, null, existingQty + 1);
+      if (stockErr) {
+        triggerHaptic('warning');
+        showToast(stockErr, 'error');
+        return;
+      }
       addToCart(product, null, 1);
       triggerHaptic('scan');
       playScanBeep();
@@ -321,7 +382,7 @@ export function CashierPage() {
       showToast(`+1 ${product.name}`);
       focusSearchBar();
     },
-    [addToCart, showToast, focusSearchBar],
+    [addToCart, cart, getStockBlockError, showToast, focusSearchBar],
   );
 
   const grossSubtotal = useMemo(
@@ -348,6 +409,7 @@ export function CashierPage() {
     setCompletedTx(null);
     setReceiptText('');
     setCheckoutOpen(false);
+    setPendingCheckoutConfirm(null);
     setSplitEnabled(false);
     setSplitAmount(0);
     setPaymentRef('');
@@ -362,6 +424,16 @@ export function CashierPage() {
       showToast('Cari atau scan barang terlebih dahulu ke keranjang', 'info');
       focusSearchBar();
       return;
+    }
+    if (blockZeroStock) {
+      for (const item of cart) {
+        const stockErr = getCartEntryStockError(item, item.qty);
+        if (stockErr) {
+          triggerHaptic('warning');
+          showToast(stockErr, 'error');
+          return;
+        }
+      }
     }
     if (user?.role === 'KASIR' && !activeShift) {
       setOpenShiftModal(true);
@@ -400,12 +472,15 @@ export function CashierPage() {
     setCheckoutOpen(true);
   }, [
     cart,
+    blockZeroStock,
+    getCartEntryStockError,
     user,
     activeShift,
     totalLineDiscount,
     orderDiscount,
     grossSubtotal,
     grandTotal,
+    selectedCustomerId,
     paymentMethods,
     showToast,
     focusSearchBar,
@@ -499,6 +574,7 @@ export function CashierPage() {
         setReceiptText(payload.text);
         setCompletedTx(tx);
         setCheckoutOpen(false);
+        setPendingCheckoutConfirm(null);
         setSplitEnabled(false);
         setSplitAmount(0);
         setPaymentRef('');
@@ -512,6 +588,7 @@ export function CashierPage() {
       } finally {
         submittingRef.current = false;
         setSubmitting(false);
+        setPendingCheckoutConfirm(null);
       }
     },
     [
@@ -538,10 +615,39 @@ export function CashierPage() {
     ],
   );
 
+  const requestCheckoutConfirm = useCallback(
+    (overridePaid?: number) => {
+      if (submittingRef.current || submitting || cart.length === 0) return;
+      const splitAmt = splitEnabled && overridePaid === undefined ? Math.max(0, splitAmount) : 0;
+      const primaryPaid = overridePaid !== undefined ? Math.max(0, overridePaid) : Math.max(0, paidAmount);
+      const totalAttemptedPay = primaryPaid + splitAmt;
+      if (totalAttemptedPay < grandTotal && !selectedCustomerId) {
+        showToast('Pilih pembeli terlebih dahulu untuk mencatat Bon / Piutang', 'error');
+        return;
+      }
+      setPendingCheckoutConfirm({ overridePaidAmount: overridePaid });
+    },
+    [
+      submitting,
+      cart.length,
+      splitEnabled,
+      splitAmount,
+      paidAmount,
+      grandTotal,
+      selectedCustomerId,
+      showToast,
+    ],
+  );
+
   // Global Keyboard Shortcuts F1 - F10 untuk Kecepatan Operasi Kasir
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Jika sedang ada dialog konfirmasi terbuka, biarkan dialog yang menangani Enter / Escape
+      if (pendingCartConfirm || pendingCheckoutConfirm) {
+        return;
+      }
 
       // Saat Modal Transaksi Selesai terbuka: F2 / N langsung Transaksi Baru, F4 langsung Cetak & Transaksi Baru
       if (completedTx) {
@@ -561,11 +667,11 @@ export function CashierPage() {
         return;
       }
 
-      // Saat Modal Pembayaran terbuka: F2 = Selesaikan Bayar, F3 = Uang Pas
+      // Saat Modal Pembayaran terbuka: F2 = Konfirmasi & Selesaikan Bayar, F3 = Uang Pas
       if (checkoutOpen) {
         if (e.key === 'F2') {
           e.preventDefault();
-          void executeCheckout();
+          requestCheckoutConfirm();
           return;
         }
         if (e.key === 'F3') {
@@ -633,10 +739,10 @@ export function CashierPage() {
         case 'F9':
           e.preventDefault();
           if (cart.length > 0) {
-            clearCart();
-            showToast('Keranjang dikosongkan — siap transaksi baru', 'info');
+            setPendingCartConfirm({ kind: 'clear' });
+          } else {
+            focusSearchBar();
           }
-          focusSearchBar();
           break;
         case 'F10':
           e.preventDefault();
@@ -657,6 +763,8 @@ export function CashierPage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    pendingCartConfirm,
+    pendingCheckoutConfirm,
     completedTx,
     checkoutOpen,
     openShiftModal,
@@ -671,6 +779,7 @@ export function CashierPage() {
     activeShift,
     receiptText,
     printerName,
+    requestCheckoutConfirm,
     startNewTransaction,
     executeCheckout,
     openCheckoutModal,
@@ -786,10 +895,7 @@ export function CashierPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      clearCart();
-                      if (window.matchMedia?.('(pointer: fine)').matches) focusSearchBar();
-                    }}
+                    onClick={() => setPendingCartConfirm({ kind: 'clear' })}
                     aria-label="Kosongkan keranjang"
                     className="inline-flex h-9 items-center gap-1 rounded-xl bg-red-50 px-2.5 text-xs font-bold text-[#E5484D] hover:bg-red-100 transition"
                   >
@@ -981,6 +1087,12 @@ export function CashierPage() {
                 <div className="divide-y divide-gray-100">
                   {searchResults.map((prod, idx) => {
                     const isUnpriced = prod.sell_price <= 0 && !prod.has_variants;
+                    const isOutOfStock =
+                      blockZeroStock &&
+                      prod.track_stock &&
+                      (!prod.has_variants
+                        ? prod.stock_qty <= 0
+                        : prod.variants.length > 0 && prod.variants.every((v) => v.stock_qty <= 0));
                     const isSelected = idx === highlightedSearchIdx;
                     return (
                       <button
@@ -989,7 +1101,11 @@ export function CashierPage() {
                         onMouseEnter={() => setHighlightedSearchIdx(idx)}
                         onClick={() => selectProductForCart(prod)}
                         className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition ${
-                          isSelected ? 'bg-[#E6F4EF] ring-1 ring-[#134E3E]/30' : 'hover:bg-[#E6F4EF]/50'
+                          isOutOfStock
+                            ? 'bg-red-50/50 hover:bg-red-50'
+                            : isSelected
+                              ? 'bg-[#E6F4EF] ring-1 ring-[#134E3E]/30'
+                              : 'hover:bg-[#E6F4EF]/50'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
@@ -1000,6 +1116,11 @@ export function CashierPage() {
                               </span>
                             )}
                             <span className="truncate text-sm font-extrabold text-gray-900">{prod.name}</span>
+                            {isOutOfStock && (
+                              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-[#E5484D]">
+                                Stok Kosong (0)
+                              </span>
+                            )}
                             {prod.has_variants && (
                               <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#134E3E]">
                                 Pilih Ukuran/Varian
@@ -1011,10 +1132,10 @@ export function CashierPage() {
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs text-gray-500">
+                          <p className={`mt-0.5 text-xs ${isOutOfStock ? 'font-semibold text-[#E5484D]' : 'text-gray-500'}`}>
                             {prod.barcode ? `Barcode: ${prod.barcode} • ` : ''}
                             {prod.track_stock
-                              ? `Sisa Stok: ${prod.stock_qty} ${prod.unit}`
+                              ? `Sisa Stok: ${formatProductStockSummary(prod)}`
                               : `Satuan: ${prod.unit}`}
                           </p>
                         </div>
@@ -1026,11 +1147,15 @@ export function CashierPage() {
                             </span>
                           ) : (
                             <span className="block text-sm font-extrabold text-[#1F7A5A]">
-                              {formatRp(prod.sell_price)}
+                              {formatProductPriceSummary(prod)}
                             </span>
                           )}
-                          <span className="text-[10px] font-bold text-[#134E3E]">
-                            {isSelected ? 'Tekan Enter ↵' : 'Ketuk + Keranjang'}
+                          <span className={`text-[10px] font-bold ${isOutOfStock ? 'text-[#E5484D]' : 'text-[#134E3E]'}`}>
+                            {isOutOfStock
+                              ? 'Tidak Bisa Ditransaksikan'
+                              : isSelected
+                                ? 'Tekan Enter ↵'
+                                : 'Ketuk + Keranjang'}
                           </span>
                         </div>
                       </button>
@@ -1168,7 +1293,12 @@ export function CashierPage() {
                   }
                 },
               },
-              { key: 'F9', label: 'Reset', onClick: startNewTransaction },
+              {
+                key: 'F9',
+                label: 'Reset',
+                onClick: () =>
+                  cart.length > 0 ? setPendingCartConfirm({ kind: 'clear' }) : startNewTransaction(),
+              },
             ].map((sc) => (
               <button
                 key={sc.key}
@@ -1241,10 +1371,15 @@ export function CashierPage() {
                           type="button"
                           tabIndex={-1}
                           aria-label={`Hapus ${item.product_name}`}
-                          onClick={() => {
-                            removeFromCart(item.key);
-                            focusSearchBar();
-                          }}
+                          onClick={() =>
+                            setPendingCartConfirm({
+                              kind: 'item',
+                              key: item.key,
+                              name: item.product_name,
+                              qty: item.qty,
+                              unit: item.unit,
+                            })
+                          }
                           className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-[#E5484D]"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1260,6 +1395,16 @@ export function CashierPage() {
                           aria-label={`Kurangi jumlah ${item.product_name}`}
                           onClick={() => {
                             triggerHaptic('tap');
+                            if (item.qty <= 1) {
+                              setPendingCartConfirm({
+                                kind: 'item',
+                                key: item.key,
+                                name: item.product_name,
+                                qty: item.qty,
+                                unit: item.unit,
+                              });
+                              return;
+                            }
                             updateCartQty(item.key, item.qty - 1);
                           }}
                           className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F2F4F5] font-bold hover:bg-gray-200 active:scale-95 transition"
@@ -1275,7 +1420,15 @@ export function CashierPage() {
                           value={item.qty}
                           onChange={(e) => {
                             const parsed = Number(e.target.value);
-                            if (parsed > 0) updateCartQty(item.key, parsed);
+                            if (parsed > 0) {
+                              const stockErr = getCartEntryStockError(item, parsed);
+                              if (stockErr) {
+                                triggerHaptic('warning');
+                                showToast(stockErr, 'error');
+                                return;
+                              }
+                              updateCartQty(item.key, parsed);
+                            }
                           }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
@@ -1290,6 +1443,12 @@ export function CashierPage() {
                           tabIndex={-1}
                           aria-label={`Tambah jumlah ${item.product_name}`}
                           onClick={() => {
+                            const stockErr = getCartEntryStockError(item, item.qty + 1);
+                            if (stockErr) {
+                              triggerHaptic('warning');
+                              showToast(stockErr, 'error');
+                              return;
+                            }
                             triggerHaptic('tap');
                             updateCartQty(item.key, item.qty + 1);
                           }}
@@ -1339,24 +1498,44 @@ export function CashierPage() {
         <div className="space-y-2">
           {variantProduct?.variants.map((v, idx) => {
             const vUnpriced = v.sell_price <= 0;
+            const vOutOfStock = blockZeroStock && variantProduct.track_stock && v.stock_qty <= 0;
             const vUnit = (v.unit || v.variant_name).trim();
             return (
               <button
                 key={v.id}
                 type="button"
-                autoFocus={idx === 0 && !vUnpriced}
-                data-autofocus={idx === 0 && !vUnpriced ? 'true' : undefined}
+                autoFocus={idx === 0 && !vUnpriced && !vOutOfStock}
+                data-autofocus={idx === 0 && !vUnpriced && !vOutOfStock ? 'true' : undefined}
                 disabled={vUnpriced}
                 onClick={() => {
+                  const existingQty =
+                    cart.find((c) => c.product_id === variantProduct.id && c.variant_id === v.id)?.qty ?? 0;
+                  const stockErr = getStockBlockError(variantProduct, v, existingQty + 1);
+                  if (stockErr) {
+                    triggerHaptic('warning');
+                    showToast(stockErr, 'error');
+                    return;
+                  }
                   addToCart(variantProduct, v, 1);
                   setVariantProduct(null);
                   focusSearchBar();
                 }}
-                className="flex w-full items-center justify-between rounded-xl border border-gray-200 p-3.5 text-left hover:border-[#134E3E] hover:bg-[#E6F4EF]/40 focus:border-[#134E3E] focus:bg-[#E6F4EF]/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                  vOutOfStock
+                    ? 'border-red-200 bg-red-50/50 hover:bg-red-50'
+                    : 'border-gray-200 hover:border-[#134E3E] hover:bg-[#E6F4EF]/40 focus:border-[#134E3E] focus:bg-[#E6F4EF]/60'
+                }`}
               >
                 <div>
-                  <p className="font-bold text-gray-900">{v.variant_name}</p>
-                  <p className="text-xs text-gray-500">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-bold text-gray-900">{v.variant_name}</p>
+                    {vOutOfStock && (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-[#E5484D]">
+                        Stok Kosong (0)
+                      </span>
+                    )}
+                  </div>
+                  <p className={`text-xs ${vOutOfStock ? 'font-semibold text-[#E5484D]' : 'text-gray-500'}`}>
                     {variantProduct.track_stock
                       ? `Sisa Stok: ${v.stock_qty} ${vUnit}`
                       : `Satuan: ${vUnit} • Tanpa Hitung Stok`}
@@ -1389,7 +1568,7 @@ export function CashierPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void executeCheckout();
+            requestCheckoutConfirm();
           }}
           className="space-y-4"
         >
@@ -1664,7 +1843,7 @@ export function CashierPage() {
             <button
               type="button"
               disabled={submitting}
-              onClick={() => void executeCheckout(0)}
+              onClick={() => requestCheckoutConfirm(0)}
               className="rounded-full border-2 border-[#134E3E] py-3 text-sm font-bold text-[#134E3E] hover:bg-[#E6F4EF] transition"
             >
               Catat Bon (Belum Bayar)
@@ -2219,6 +2398,84 @@ export function CashierPage() {
           </form>
         )}
       </ModalDialog>
+
+      <ConfirmModal
+        open={pendingCartConfirm !== null}
+        title={
+          pendingCartConfirm?.kind === 'clear'
+            ? 'Kosongkan Keranjang Belanja?'
+            : 'Hapus Barang dari Keranjang?'
+        }
+        message={
+          pendingCartConfirm?.kind === 'clear'
+            ? `Hapus seluruh ${totalItems} barang di keranjang belanja?\n\nTindakan ini akan mengosongkan daftar belanja saat ini.`
+            : pendingCartConfirm
+              ? `Hapus "${pendingCartConfirm.name}" (${pendingCartConfirm.qty} ${pendingCartConfirm.unit}) dari keranjang belanja?`
+              : ''
+        }
+        confirmLabel={pendingCartConfirm?.kind === 'clear' ? 'Ya, Kosongkan' : 'Ya, Hapus Barang'}
+        destructive
+        onConfirm={() => {
+          if (!pendingCartConfirm) return;
+          if (pendingCartConfirm.kind === 'clear') {
+            clearCart();
+            showToast('Keranjang dikosongkan — siap transaksi baru', 'info');
+          } else {
+            removeFromCart(pendingCartConfirm.key);
+            showToast(`"${pendingCartConfirm.name}" dihapus dari keranjang`, 'info');
+          }
+          setPendingCartConfirm(null);
+          if (window.matchMedia?.('(pointer: fine)').matches) focusSearchBar();
+        }}
+        onClose={() => setPendingCartConfirm(null)}
+      />
+
+      <ConfirmModal
+        open={pendingCheckoutConfirm !== null}
+        title={
+          pendingCheckoutConfirm?.overridePaidAmount === 0
+            ? 'Konfirmasi Catat Bon / Piutang?'
+            : 'Konfirmasi Transaksi Kasir'
+        }
+        message={(() => {
+          if (!pendingCheckoutConfirm) return '';
+          const isBon = pendingCheckoutConfirm.overridePaidAmount === 0;
+          const primaryPay = isBon ? 0 : Math.max(0, paidAmount);
+          const secondPay = !isBon && splitEnabled ? Math.max(0, splitAmount) : 0;
+          const totalPay = primaryPay + secondPay;
+          const chosenMethod =
+            paymentMethods.find((m) => m.id === (paymentMethodId || resolveDefaultCashMethodId(paymentMethods)))
+              ?.name ?? 'Tunai';
+          const secondMethod =
+            splitEnabled && secondPay > 0
+              ? paymentMethods.find((m) => m.id === splitMethodId)?.name ?? 'Campuran'
+              : null;
+          const methodSummary = isBon
+            ? 'Bon / Piutang (Belum Bayar)'
+            : secondMethod
+              ? `${chosenMethod} (${formatRp(primaryPay)}) + ${secondMethod} (${formatRp(secondPay)})`
+              : chosenMethod;
+          const balanceLine =
+            totalPay >= grandTotal
+              ? `Kembalian: ${formatRp(totalPay - grandTotal)}`
+              : `Sisa Piutang / Bon: ${formatRp(grandTotal - totalPay)}`;
+          return (
+            `Jumlah barang: ${totalItems} item\n` +
+            `Total tagihan: ${formatRp(grandTotal)}\n` +
+            `Metode bayar: ${methodSummary}\n` +
+            `Uang diterima: ${formatRp(totalPay)}\n` +
+            `${balanceLine}\n\n` +
+            `Selesaikan dan simpan transaksi ini?`
+          );
+        })()}
+        confirmLabel="Ya, Selesaikan Transaksi"
+        destructive={false}
+        busy={submitting}
+        onConfirm={() => void executeCheckout(pendingCheckoutConfirm?.overridePaidAmount)}
+        onClose={() => {
+          if (!submitting) setPendingCheckoutConfirm(null);
+        }}
+      />
     </div>
   );
 }

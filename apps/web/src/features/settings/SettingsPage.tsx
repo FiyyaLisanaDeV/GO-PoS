@@ -28,10 +28,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
 import { ReleaseNotesList } from '../../components/ReleaseNotesList';
+import { registerBackHandler } from '../../utils/androidBack';
 import {
   getAndroidNativeBridge,
   listThermalPrinters,
@@ -121,6 +123,8 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   const [receiptFooter, setReceiptFooter] = useState(dashboard?.store.receipt_footer ?? '');
   const [taxPercent, setTaxPercent] = useState(String((dashboard?.store.tax_rate_bps ?? 0) / 100));
   const [allowNegStock, setAllowNegStock] = useState(dashboard?.store.allow_neg_stock ?? true);
+  const [pendingBlockZeroStock, setPendingBlockZeroStock] = useState<boolean | null>(null);
+  const [savingZeroStockToggle, setSavingZeroStockToggle] = useState(false);
 
   // Printer & Sync
   const [printers, setPrinters] = useState<ThermalPrinterDevice[]>([]);
@@ -169,6 +173,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   useEffect(() => {
     setSection(initialSection);
   }, [initialSection]);
+
+  useEffect(() => {
+    if (initialSection !== 'hub' || section === 'hub') return;
+    return registerBackHandler(() => {
+      setSection('hub');
+      return true;
+    });
+  }, [initialSection, section]);
 
   useEffect(() => {
     if (dashboard?.store) {
@@ -220,6 +232,36 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     showToast(msg);
   };
 
+  const confirmZeroStockToggle = async () => {
+    if (pendingBlockZeroStock === null || savingZeroStockToggle) return;
+    const nextBlock = pendingBlockZeroStock;
+    const nextAllowNeg = !nextBlock;
+    setSavingZeroStockToggle(true);
+    try {
+      await posApi.updateStore({
+        name: storeName,
+        address: storeAddr,
+        phone: storePhone,
+        receipt_header: receiptHeader,
+        receipt_footer: receiptFooter,
+        tax_rate_bps: Math.round((Number(taxPercent) || 0) * 100),
+        allow_neg_stock: nextAllowNeg,
+      });
+      setAllowNegStock(nextAllowNeg);
+      await refreshDashboard();
+      setPendingBlockZeroStock(null);
+      showToast(
+        nextBlock
+          ? 'Proteksi aktif: barang dengan stok kosong (0) tidak dapat ditransaksikan'
+          : 'Proteksi nonaktif: barang dengan stok 0 tetap dapat ditransaksikan',
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan stok', 'error');
+    } finally {
+      setSavingZeroStockToggle(false);
+    }
+  };
+
   // ── 1. PENGATURAN TOKO ───────────────────────────────────────────────────
   if (section === 'toko') {
     return (
@@ -255,36 +297,82 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
 
   // ── 2. PENGATURAN STOK ───────────────────────────────────────────────────
   if (section === 'stok') {
+    const blockZeroStock = !allowNegStock;
     return (
       <div className="flex min-h-dvh flex-col pb-12">
         <PageHeader title="Pengaturan Stok & Inventaris" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
-        <form onSubmit={(e) => void saveStore(e, 'Kebijakan stok diperbarui')} className="mx-auto w-full max-w-2xl space-y-4 p-4">
-          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
-            ← Kembali ke Pengaturan
-          </button>
+        <div className="mx-auto w-full max-w-2xl space-y-4 p-4">
+          {initialSection === 'hub' && (
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+              ← Kembali ke Pengaturan
+            </button>
+          )}
           <div className="kasmini-card space-y-4 p-5">
-            <label className="flex items-start justify-between gap-4 cursor-pointer">
-              <div>
-                <p className="text-sm font-extrabold text-gray-900">Izinkan Transaksi Saat Stok Negatif (Offline-First)</p>
-                <p className="mt-0.5 text-xs text-gray-500">
-                  Direkomendasikan aktif agar kasir tetap dapat bertransaksi saat 2 perangkat offline menjual barang terakhir bersamaan. Owner akan menerima peringatan stok negatif di Dashboard.
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-extrabold text-gray-900">
+                    Barang dengan stok kosong/nol tidak dapat ditransaksikan
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                      blockZeroStock
+                        ? 'bg-[#E6F4EF] text-[#134E3E]'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {blockZeroStock ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  {blockZeroStock
+                    ? 'Saat aktif, barang dengan stok 0 atau kosong tidak dapat dimasukkan ke keranjang maupun ditransaksikan di kasir (muncul pemberitahuan stok kosong).'
+                    : 'Saat nonaktif, barang dengan stok 0 atau kosong tetap dapat ditransaksikan di kasir dan stok dapat bernilai minus (mode offline-first).'}
                 </p>
               </div>
-              <input
-                type="checkbox"
-                checked={allowNegStock}
-                onChange={(e) => setAllowNegStock(e.target.checked)}
-                className="mt-1 h-5 w-5 rounded accent-[#134E3E]"
-              />
-            </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={blockZeroStock}
+                aria-label="Barang dengan stok kosong/nol tidak dapat ditransaksikan"
+                disabled={savingZeroStockToggle}
+                onClick={() => setPendingBlockZeroStock(!blockZeroStock)}
+                className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-60 ${
+                  blockZeroStock ? 'bg-[#134E3E]' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                    blockZeroStock ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
             <div className="rounded-xl bg-[#E6F4EF]/60 p-3.5 text-xs text-[#134E3E]">
               <strong>Pencatatan Stok Otomatis Aktif:</strong> Setiap perubahan stok manual wajib disertai keterangan alasan dan tercatat permanen di menu Pengawasan Toko.
             </div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
-              Simpan Pengaturan Stok
-            </button>
           </div>
-        </form>
+        </div>
+        <ConfirmModal
+          open={pendingBlockZeroStock !== null}
+          title={
+            pendingBlockZeroStock
+              ? 'Aktifkan Proteksi Stok Kosong?'
+              : 'Matikan Proteksi Stok Kosong?'
+          }
+          message={
+            pendingBlockZeroStock
+              ? 'Jika diaktifkan, barang dengan stok 0 / kosong tidak dapat ditransaksikan di kasir (akan muncul pemberitahuan stok kosong).\n\nLanjutkan?'
+              : 'Jika dimatikan, barang dengan stok 0 / kosong tetap bisa ditransaksikan di kasir (stok dapat menjadi minus).\n\nLanjutkan?'
+          }
+          confirmLabel={pendingBlockZeroStock ? 'Ya, Aktifkan' : 'Ya, Lanjutkan'}
+          destructive={pendingBlockZeroStock === false}
+          busy={savingZeroStockToggle}
+          onConfirm={() => void confirmZeroStockToggle()}
+          onClose={() => {
+            if (!savingZeroStockToggle) setPendingBlockZeroStock(null);
+          }}
+        />
       </div>
     );
   }

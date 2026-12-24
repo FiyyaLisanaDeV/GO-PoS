@@ -764,18 +764,18 @@ class WebOfflineDatabase {
         const positiveVariantSells = mappedVariants.map((v) => v.sell_price).filter((p) => p > 0);
         const positiveVariantCosts = mappedVariants.map((v) => v.cost_price ?? 0).filter((p) => p > 0);
         const resolvedCost = canPrice
-          ? input.cost_price > 0
-            ? input.cost_price
-            : hasActiveVariants && positiveVariantCosts.length > 0
+          ? hasActiveVariants
+            ? positiveVariantCosts.length > 0
               ? Math.min(...positiveVariantCosts)
-              : input.cost_price
+              : 0
+            : input.cost_price
           : (existing?.cost_price ?? 0);
         const resolvedSell = canPrice
-          ? input.sell_price > 0
-            ? input.sell_price
-            : hasActiveVariants && positiveVariantSells.length > 0
+          ? hasActiveVariants
+            ? positiveVariantSells.length > 0
               ? Math.min(...positiveVariantSells)
-              : input.sell_price
+              : 0
+            : input.sell_price
           : (existing?.sell_price ?? 0);
 
         const nextSkuNumber = this.data.products.length + 1;
@@ -783,6 +783,11 @@ class WebOfflineDatabase {
           input.sku_code?.trim().toUpperCase() ||
           existing?.sku_code ||
           `BRG-${String(nextSkuNumber).padStart(3, '0')}`;
+
+        // Clean up orphan product-wide (variant_id == null) wholesale tiers when product has active variants
+        const cleanedWholesaleTiers = hasActiveVariants
+          ? (existing?.wholesale_tiers ?? []).filter((t) => Boolean(t.variant_id))
+          : (existing?.wholesale_tiers ?? []);
 
         const prod: Product = {
           id,
@@ -804,7 +809,7 @@ class WebOfflineDatabase {
           sell_price: resolvedSell,
           is_favorite: input.is_favorite ?? existing?.is_favorite ?? false,
           variants: mappedVariants,
-          wholesale_tiers: existing?.wholesale_tiers ?? [],
+          wholesale_tiers: cleanedWholesaleTiers,
           updated_hlc: `${Date.now()}-0000-${this.data.device_id}`,
         };
 
@@ -856,16 +861,39 @@ class WebOfflineDatabase {
         if (!canUser(u.role, u.permissions, 'manage_wholesale')) throw new Error('Akses ditolak');
         const prod = this.data.products.find((p) => p.id === productId);
         if (!prod) throw new Error('Produk tidak ditemukan');
-        prod.wholesale_tiers = tiers.map((t) => ({
+        const cleanVarId = variantId?.trim() || null;
+        if (prod.has_variants && prod.variants.length > 0 && !cleanVarId && tiers.length > 0) {
+          throw new Error('Produk multi-varian wajib memilih varian spesifik untuk aturan harga grosir');
+        }
+        const targetVar = cleanVarId ? prod.variants.find((v) => v.id === cleanVarId) : null;
+        if (cleanVarId && !targetVar) throw new Error('Varian tidak ditemukan');
+        const targetBaseSell = targetVar ? targetVar.sell_price : prod.sell_price;
+
+        for (const t of tiers) {
+          if (!Number.isFinite(t.min_qty) || t.min_qty < 2 || t.wholesale_price <= 0) {
+            throw new Error('Minimal qty (>= 2) & harga grosir (> Rp 0) harus valid');
+          }
+          if (targetBaseSell > 0 && t.wholesale_price >= targetBaseSell) {
+            throw new Error(
+              `Harga grosir (Rp ${t.wholesale_price}) harus lebih rendah dari harga jual eceran (Rp ${targetBaseSell})`,
+            );
+          }
+        }
+
+        const preservedOtherScope = prod.wholesale_tiers.filter(
+          (t) => (t.variant_id?.trim() || null) !== cleanVarId,
+        );
+        const created = tiers.map((t) => ({
           id: uid('01JWT'),
           product_id: productId,
-          variant_id: variantId,
+          variant_id: cleanVarId,
           min_qty: t.min_qty,
           wholesale_price: t.wholesale_price,
         }));
-        this.enqueue('WHOLESALE', productId, 'WHOLESALE_UPDATED', prod.wholesale_tiers);
+        prod.wholesale_tiers = [...preservedOtherScope, ...created];
+        this.enqueue('WHOLESALE', productId, 'WHOLESALE_UPDATED', created);
         this.save();
-        return prod.wholesale_tiers;
+        return created;
       },
 
       adjustStock: async (input) => {

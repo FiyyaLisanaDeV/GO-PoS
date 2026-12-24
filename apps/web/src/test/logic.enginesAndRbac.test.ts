@@ -55,15 +55,27 @@ describe('Layer 2 — Business Logic, Engines, Accounting & RBAC Matrix', () => 
       unitPrice: 8000,
       isWholesale: true,
     });
-    // Variant-specific tier wins for v-xl when qty >= 10
+    // Variant-specific tier wins for v-xl when qty >= 10 and wholesale < basePrice
     expect(resolveWholesalePrice(13000, 10, tiers, 'v-xl')).toEqual({
       unitPrice: 11000,
       isWholesale: true,
     });
-    // Variant without specific tier falls back to parent tiers
-    expect(resolveWholesalePrice(10000, 5, tiers, 'v-s')).toEqual({
-      unitPrice: 9000,
-      isWholesale: true,
+    // Variant without specific tier NEVER inherits product-wide (null) tiers (prevents dos tier bleeding into bks)
+    expect(resolveWholesalePrice(13000, 5, tiers, 'v-s')).toEqual({
+      unitPrice: 13000,
+      isWholesale: false,
+    });
+    // Safety invariant: wholesale tier >= basePrice is NEVER applied
+    expect(
+      resolveWholesalePrice(
+        13000,
+        5,
+        [{ id: 't-bad', product_id: 'p1', variant_id: 'v-bks', min_qty: 5, wholesale_price: 108000 }],
+        'v-bks',
+      ),
+    ).toEqual({
+      unitPrice: 13000,
+      isWholesale: false,
     });
   });
 

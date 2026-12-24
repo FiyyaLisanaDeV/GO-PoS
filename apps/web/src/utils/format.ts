@@ -149,19 +149,21 @@ export function resolveWholesalePrice(
   tiers: WholesaleTier[],
   variantId: string | null = null,
 ): { unitPrice: number; isWholesale: boolean } {
-  const eligible = tiers.filter(
-    (t) => t.min_qty > 0 && qty >= t.min_qty && (!t.variant_id || t.variant_id === variantId),
-  );
+  const cleanVariantId = variantId?.trim() || null;
+  const eligible = tiers.filter((t) => {
+    const tierVarId = t.variant_id?.trim() || null;
+    // Strict variant scoping: variant items ONLY match their own variant_id tiers,
+    // and single-unit items ONLY match product-wide (null) tiers.
+    if (tierVarId !== cleanVariantId) return false;
+    if (!Number.isFinite(t.min_qty) || t.min_qty <= 0 || qty < t.min_qty) return false;
+    // Safety invariant: wholesale price must strictly discount the retail price
+    if (t.wholesale_price <= 0) return false;
+    if (basePrice > 0 && t.wholesale_price >= basePrice) return false;
+    return true;
+  });
   let best: WholesaleTier | null = null;
   for (const t of eligible) {
-    if (!best) {
-      best = t;
-      continue;
-    }
-    // Variant-specific tier wins over product-wide tier at equal or higher min_qty
-    const tSpecific = !!t.variant_id && t.variant_id === variantId;
-    const bestSpecific = !!best.variant_id && best.variant_id === variantId;
-    if (t.min_qty > best.min_qty || (t.min_qty === best.min_qty && tSpecific && !bestSpecific)) {
+    if (!best || t.min_qty > best.min_qty) {
       best = t;
     }
   }

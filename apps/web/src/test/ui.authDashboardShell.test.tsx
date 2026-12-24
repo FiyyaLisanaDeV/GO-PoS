@@ -77,6 +77,34 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
     expect(await screen.findByText(/Pintasan Keyboard GO PoS \(Windows\)/i)).toBeInTheDocument();
   });
 
+  it('Android Back button: returns from SettingsPage sub-section, falls back to roleHome on non-home route, and returns false at home', async () => {
+    await loginAsRole('OWNER');
+    usePosStore.setState({ navHistory: [] });
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
+
+    // Enter a Settings sub-section ("Aturan Stok & Penjualan Saat Stok Habis")
+    const stokMenu = await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i);
+    fireEvent.click(stokMenu);
+    expect(await screen.findByText(/Barang dengan stok kosong\/nol tidak dapat ditransaksikan/i)).toBeInTheDocument();
+
+    // 1st Back: returns from sub-section to Settings hub
+    expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
+    expect(await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i)).toBeInTheDocument();
+
+    // 2nd Back (on /settings with empty navHistory): falls back to OWNER roleHome ("/") instead of exiting
+    expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
+    expect(await screen.findByText(/Laba Kotor Hari Ini/i)).toBeInTheDocument();
+
+    // 3rd Back (now on roleHome "/"): returns false to allow Android exit confirmation dialog
+    expect(win.__ariscaHandleAndroidBack?.()).toBe(false);
+  });
+
   it('ConfirmModal & CurrencyInput: triggers confirm/cancel callbacks and formats live Rupiah input', () => {
     const onConfirm = vi.fn();
     const onClose = vi.fn();

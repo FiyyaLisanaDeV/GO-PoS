@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -8,6 +8,7 @@ import { CashierPage } from './features/pos-cashier/CashierPage';
 import { StockPage } from './features/stock/StockPage';
 import { usePosStore } from './stores/usePosStore';
 import type { PermissionKey } from './types/pos';
+import { runRegisteredBackHandlers } from './utils/androidBack';
 import { canUser } from './utils/format';
 
 // Lazy-load secondary and chart-heavy modules to keep initial Android WebView bundle fast
@@ -82,18 +83,24 @@ export function App() {
   const user = usePosStore((s) => s.user);
   const mobileDrawerOpen = usePosStore((s) => s.mobileDrawerOpen);
   const setMobileDrawerOpen = usePosStore((s) => s.setMobileDrawerOpen);
-  const navHistory = usePosStore((s) => s.navHistory);
-  const popPreviousRoute = usePosStore((s) => s.popPreviousRoute);
   const location = useLocation();
   const navigate = useNavigate();
 
+  const pathnameRef = useRef(location.pathname);
+  const navigateRef = useRef(navigate);
+  pathnameRef.current = location.pathname;
+  navigateRef.current = navigate;
+
   // Bridge for Android hardware/gesture Back button in MainActivity.kt:
-  // 1) Close open modal/drawer first; 2) Navigate back from sub-pages; 3) Return false at root to trigger exit confirmation popup
+  // 1) Close open drawer; 2) Close topmost open modal; 3) Run page sub-view back handlers;
+  // 4) Navigate back in route history; 5) Fallback to roleHome if not already there;
+  // 6) Return false only at roleHome / login to trigger Android exit confirmation.
   useEffect(() => {
     const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
     win.__ariscaHandleAndroidBack = () => {
-      if (usePosStore.getState().mobileDrawerOpen) {
-        usePosStore.getState().setMobileDrawerOpen(false);
+      const store = usePosStore.getState();
+      if (store.mobileDrawerOpen) {
+        store.setMobileDrawerOpen(false);
         return true;
       }
       const openDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'));
@@ -101,34 +108,40 @@ export function App() {
         openDialogs[openDialogs.length - 1].close();
         return true;
       }
-      if (!user || location.pathname === '/login') {
+      if (runRegisteredBackHandlers()) {
+        return true;
+      }
+      const currentUser = store.user;
+      const currentPath = pathnameRef.current;
+      if (!currentUser || currentPath === '/login') {
         return false;
       }
       const roleHome =
-        user.role === 'DEV'
+        currentUser.role === 'DEV'
           ? '/logs'
-          : user.role === 'KASIR'
+          : currentUser.role === 'KASIR'
             ? '/cashier'
-            : user.role === 'ADMIN_STOK'
+            : currentUser.role === 'ADMIN_STOK'
               ? '/stock'
-              : user.role === 'ADMIN_KEUANGAN'
+              : currentUser.role === 'ADMIN_KEUANGAN'
                 ? '/reports'
                 : '/';
-      if (location.pathname === roleHome) {
+      if (currentPath === roleHome) {
         return false;
       }
-      const hasPrev = navHistory.some((p) => p !== location.pathname);
+      const hasPrev = store.navHistory.some((p) => p !== currentPath);
       if (hasPrev) {
-        const prev = popPreviousRoute(location.pathname, roleHome);
-        navigate(prev, { replace: true });
+        const prev = store.popPreviousRoute(currentPath, roleHome);
+        navigateRef.current(prev, { replace: true });
         return true;
       }
-      return false;
+      navigateRef.current(roleHome, { replace: true });
+      return true;
     };
     return () => {
       delete win.__ariscaHandleAndroidBack;
     };
-  }, [user, location.pathname, navHistory, popPreviousRoute, navigate]);
+  }, []);
 
   if (!user) {
     return (

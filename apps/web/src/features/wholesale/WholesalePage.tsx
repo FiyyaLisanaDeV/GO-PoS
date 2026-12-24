@@ -39,13 +39,24 @@ export function WholesalePage() {
 
   const openEditor = (prod: Product) => {
     setEditing(prod);
-    setSelectedVariantId('');
-    loadTiersForScope(prod, '');
+    const initialVarId = prod.has_variants && prod.variants.length > 0 ? prod.variants[0].id : '';
+    setSelectedVariantId(initialVarId);
+    loadTiersForScope(prod, initialVarId);
   };
 
   const handleSaveTiers = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const isMultiVariant = editing.has_variants && editing.variants.length > 0;
+    if (isMultiVariant && !selectedVariantId) {
+      showToast('Pilih varian spesifik untuk mengatur harga grosir', 'error');
+      return;
+    }
+    const activeVariant = selectedVariantId
+      ? editing.variants.find((v) => v.id === selectedVariantId)
+      : null;
+    const baseSell = activeVariant ? activeVariant.sell_price : editing.sell_price;
+
     const seenMinQty = new Set<number>();
     for (const t of draftTiers) {
       if (!Number.isFinite(t.min_qty) || t.min_qty < 2) {
@@ -60,13 +71,38 @@ export function WholesalePage() {
         showToast('Harga satuan grosir harus lebih dari Rp 0', 'error');
         return;
       }
+      if (baseSell > 0 && t.wholesale_price >= baseSell) {
+        showToast(
+          `Harga grosir (${formatRp(t.wholesale_price)}) harus lebih rendah dari harga eceran (${formatRp(baseSell)})`,
+          'error',
+        );
+        return;
+      }
       seenMinQty.add(t.min_qty);
     }
-    const sorted = [...draftTiers].sort((a, b) => a.min_qty - b.min_qty);
-    await posApi.setWholesaleTiers(editing.id, selectedVariantId || null, sorted);
-    setEditing(null);
-    showToast('Harga grosir diperbarui');
-    void load();
+    try {
+      const sorted = [...draftTiers].sort((a, b) => a.min_qty - b.min_qty);
+      await posApi.setWholesaleTiers(editing.id, selectedVariantId || null, sorted);
+      setEditing(null);
+      showToast('Harga grosir diperbarui');
+      void load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan harga grosir', 'error');
+    }
+  };
+
+  const handleClearLegacyProductWideTiers = async () => {
+    if (!editing) return;
+    try {
+      await posApi.setWholesaleTiers(editing.id, null, []);
+      showToast('Aturan grosir lama (lintas varian) berhasil dibersihkan');
+      const refreshed = await posApi.listProducts({ search, wholesale_filter: filter });
+      setProducts(refreshed);
+      const updated = refreshed.find((p) => p.id === editing.id) ?? null;
+      setEditing(updated);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membersihkan aturan lama', 'error');
+    }
   };
 
   return (
@@ -153,27 +189,42 @@ export function WholesalePage() {
       >
         <form onSubmit={handleSaveTiers} className="space-y-4">
           {editing && editing.has_variants && editing.variants.length > 0 && (
-            <div>
-              <label htmlFor="ws-variant" className="mb-1 block text-xs font-bold text-gray-700">
-                Berlaku untuk Varian / Ukuran
-              </label>
-              <select
-                id="ws-variant"
-                value={selectedVariantId}
-                onChange={(e) => {
-                  const nextVar = e.target.value;
-                  setSelectedVariantId(nextVar);
-                  loadTiersForScope(editing, nextVar);
-                }}
-                className="kasmini-input text-xs font-bold"
-              >
-                <option value="">Produk Utama (Berlaku ke Semua Varian jika tanpa aturan khusus)</option>
-                {editing.variants.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    Khusus Varian: {v.variant_name} ({formatRp(v.sell_price)})
-                  </option>
-                ))}
-              </select>
+            <div className="space-y-2.5">
+              <div>
+                <label htmlFor="ws-variant" className="mb-1 block text-xs font-bold text-gray-700">
+                  Berlaku untuk Varian / Satuan
+                </label>
+                <select
+                  id="ws-variant"
+                  value={selectedVariantId}
+                  onChange={(e) => {
+                    const nextVar = e.target.value;
+                    setSelectedVariantId(nextVar);
+                    loadTiersForScope(editing, nextVar);
+                  }}
+                  className="kasmini-input text-xs font-bold"
+                >
+                  {editing.variants.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      Varian: {v.variant_name} ({formatRp(v.sell_price)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {editing.wholesale_tiers.some((t) => !t.variant_id) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+                  <span>
+                    Ditemukan aturan grosir lama tanpa varian. Bersihkan agar tidak memengaruhi satuan lain.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleClearLegacyProductWideTiers()}
+                    className="rounded-lg bg-[#E5484D] px-2.5 py-1 text-[11px] font-bold text-white"
+                  >
+                    Bersihkan Aturan Lama
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <p className="text-xs text-gray-500">
@@ -230,12 +281,19 @@ export function WholesalePage() {
 
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const activeVar = selectedVariantId
+                ? editing?.variants.find((v) => v.id === selectedVariantId)
+                : null;
+              const baseSell = activeVar ? activeVar.sell_price : (editing?.sell_price ?? 0);
               setDraftTiers((prev) => [
                 ...prev,
-                { min_qty: (prev[prev.length - 1]?.min_qty ?? 5) * 2, wholesale_price: editing?.sell_price ?? 0 },
-              ])
-            }
+                {
+                  min_qty: (prev[prev.length - 1]?.min_qty ?? 5) * 2,
+                  wholesale_price: Math.max(0, Math.round(baseSell * 0.9)),
+                },
+              ]);
+            }}
             className="inline-flex items-center gap-1 rounded-xl bg-[#E6F4EF] px-3.5 py-2 text-xs font-bold text-[#134E3E]"
           >
             <Plus className="h-4 w-4" /> Tambah Tier
