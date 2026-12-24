@@ -162,9 +162,9 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
         version: '2.6.0',
         notes: '- **Struk**: Perbaikan jarak margin.',
         web_patch: {
-          version: '2.6.4',
+          version: '9.8.1',
           min_native_version: CURRENT_APP_VERSION,
-          url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v2.6.4-patch/web-patch-v2.6.4.zip',
+          url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v9.8.1-patch/web-patch-v9.8.1.zip',
           sha256: 'abc123',
           size_bytes: 1_850_000,
         },
@@ -174,19 +174,19 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
     const patchRes = await checkForAppUpdate('https://example.test/latest.json');
     expect(patchRes.status).toBe('update_available');
     expect(patchRes.updateKind).toBe('web_patch');
-    expect(patchRes.latestVersion).toBe('2.6.4');
+    expect(patchRes.latestVersion).toBe('9.8.1');
     expect(patchRes.downloadSizeBytes).toBe(1_850_000);
 
-    // Incompatible min_native_version (needs 3.0.0 native) -> Tier 2 native
+    // Incompatible min_native_version (needs 9.9.0 native) -> Tier 2 native
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        version: '3.0.0',
+        version: '9.9.0',
         notes: '- **Migrasi DB**: Skema baru.',
         web_patch: {
-          version: '3.0.0',
-          min_native_version: '3.0.0',
-          url: 'https://example.test/web-patch-v3.0.0.zip',
+          version: '9.9.0',
+          min_native_version: '9.9.0',
+          url: 'https://example.test/web-patch-v9.9.0.zip',
           sha256: 'def456',
           size_bytes: 1_900_000,
         },
@@ -196,7 +196,7 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
     const nativeRes = await checkForAppUpdate('https://example.test/latest.json');
     expect(nativeRes.status).toBe('update_available');
     expect(nativeRes.updateKind).toBe('native');
-    expect(nativeRes.latestVersion).toBe('3.0.0');
+    expect(nativeRes.latestVersion).toBe('9.9.0');
   });
 
   it('SettingsPage stages web_patch for next launch without disrupting operations', async () => {
@@ -207,9 +207,9 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
         pub_date: '2026-12-23T08:00:00Z',
         notes: '- **Patch Cepat**: Perbaikan tampilan laporan harian.',
         web_patch: {
-          version: '2.6.4',
+          version: '9.8.1',
           min_native_version: CURRENT_APP_VERSION,
-          url: 'https://example.test/web-patch-v2.6.4.zip',
+          url: 'https://example.test/web-patch-v9.8.1.zip',
           sha256: 'abc123',
           size_bytes: 1_800_000,
         },

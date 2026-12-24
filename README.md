@@ -99,8 +99,25 @@ Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 
 ---
 
+## Riwayat Build & Pembaruan
+
+| Versi | Tanggal | Tipe Build | Ringkasan Perubahan & Perbaikan |
+| :--- | :---: | :---: | :--- |
+| **`v2.6.4`** | 2026-12-24 | Full Build | **Fix fatal harga varian & grosir** (isolasi ketat `variant_id`, pagar `grosir < eceran`, sinkronisasi keranjang ↔ struk), **toggle proteksi stok 0** (konfirmasi 2 arah), **konfirmasi operasi penting** (stok, keranjang, checkout), & **fix Back virtual Android** |
+| **`v2.6.3`** | 2026-12-24 | Full Build | Bersihkan layout bawah Android & Windows (hapus tombol bayar/scan/footer duplikat), fix Web Hot-Patch via Rust `fetch_update_manifest` (bebas CORS) & `reqwest 0.12` webpki-roots Android |
+| **`v2.6.2_Hotfix`** | 2026-12-24 | Full Build | Permanent Android Release Keystore (upgrade menimpa tanpa uninstall), fix crash startup Windows updater tanpa `pubkey`, fix rollback 404 & Master Setup upgrade |
+| **`v2.6.1`** | 2026-12-22 | Full Build | Sistem **Zero-Disruption Web Hot-Patch** (loopback server, SHA-256, watchdog auto-rollback) |
+| **`v2.6.0`** | 2026-12-22 | Full Build | Fitur **In-App Update** & tampilan **Keterangan Pembaruan** untuk Windows & Android |
+| **`v2.5.1`** | 2026-12-22 | Full Build | Paritas stok multi-varian, form varian *Single-Entry*, & fix margin struk thermal 58mm/80mm |
+| **`v2.5.0`** | 2026-12-04 | Full Build | Rilis produksi **GO PoS**: Windows Master Installer, Android APK, 6-role RBAC, Log Center, & Pajak UMKM |
+
+> Rincian lengkap setiap rilis, akar masalah, dan perbaikan teknis tersedia di [**CHANGELOG.md**](CHANGELOG.md).
+
+---
+
 ## Dokumentasi Lengkap
 
+- 📋 [**Riwayat Build, Perubahan & Perbaikan (CHANGELOG)**](CHANGELOG.md)
 - ⚡ [**Panduan Install & Rilis Web Hot-Patch**](docs/PANDUAN_HOT_PATCH.md)
 - 📘 [**Panduan Pemilik & Operasional Toko**](docs/PANDUAN_PEMILIK_DAN_OPERASIONAL_TOKO.md)
 - 🗺️ [**Peta Lengkap Sistem (Rute, Tombol, & Business Logic)**](docs/FULL_SYSTEM_MAP.md)
@@ -115,8 +132,8 @@ Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 ### Perintah Pengembangan & Build
 ```bash
 pnpm install             # Instal dependensi (Node >= 22 + pnpm >= 10)
-cargo test --workspace   # Jalankan test backend Rust (24 tests)
-pnpm test:web            # Jalankan test frontend Vitest (52 tests)
+cargo test --workspace   # Jalankan test backend Rust (22 tests)
+pnpm test:web            # Jalankan test frontend Vitest (57 tests)
 pnpm build:web           # Build frontend produksi (apps/web/dist)
 pnpm dev:web             # Jalankan mode pengembangan web
 ./scripts/build-android.sh                      # Build Signed Android APK
