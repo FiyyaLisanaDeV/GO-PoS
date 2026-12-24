@@ -8,11 +8,8 @@
 *Windows Desktop • Android (HP/Tablet) • Web PWA*
 
 <p>
-  <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/tag/v2.6.2_Hotfix">
-    <img alt="Native v2.6.2_Hotfix" src="https://img.shields.io/badge/Native-v2.6.2__Hotfix-134E3E?style=for-the-badge&logo=github" />
-  </a>
   <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest">
-    <img alt="Web Hot-Patch v2.6.3" src="https://img.shields.io/badge/Hot--Patch-v2.6.3-1F7A5A?style=for-the-badge&logo=github" />
+    <img alt="Release v2.6.3" src="https://img.shields.io/badge/Release-v2.6.3-134E3E?style=for-the-badge&logo=github" />
   </a>
   <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/actions/workflows/build-release.yml">
     <img alt="CI Build" src="https://img.shields.io/github/actions/workflow/status/FiyyaLisanaDeV/GO-PoS/build-release.yml?branch=main&style=for-the-badge&label=Build%20%26%20Tests&color=1F7A5A" />
@@ -31,23 +28,23 @@
 
 ---
 
-## Unduh Aplikasi (`Native v2.6.2_Hotfix` + `Hot-Patch v2.6.3`)
+## Unduh Aplikasi (`v2.6.3`)
 
-Installer penuh tersedia di [**Release v2.6.2_Hotfix**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/tag/v2.6.2_Hotfix), sedangkan patch terbaru (`latest.json`) tersedia di [**Latest Release**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest):
+Seluruh installer dan manifest pembaruan (`latest.json`) tersedia di [**GitHub Releases**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest):
 
 | Perangkat | File Unduhan | Ukuran | Kegunaan |
 | :--- | :--- | :---: | :--- |
-| **Windows 10/11 (PC Kasir Utama)** | [**`GO-PoS-v2.6.2-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/tag/v2.6.2_Hotfix) *(Direkomendasikan)* | 32,6 MB | **Fresh Install & Upgrade lengkap**: memasang GO PoS, VC++ & WebView2 Runtime, plus opsi **Server Sync LAN** & port `8080` |
-| **Windows 10/11 (Standar)** | [**`GO.PoS_2.6.2_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/tag/v2.6.2_Hotfix) / `.msi` | 6,1 MB | Installer desktop standar & paket update native Windows |
-| **Android 7.0+ (HP / Tablet)** | [**`app-universal-release.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/tag/v2.6.2_Hotfix) | 74,4 MB | Installer APK *signed* permanen (cetak thermal Bluetooth, PrintManager, & struk PNG WhatsApp) |
-| **Web Hot-Patch (Terbaru)** | [**`web-patch-v2.6.3.zip`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~1,5 MB | Paket patch ringan (diunduh & dipasang otomatis dari dalam aplikasi — bersih UI bagian bawah Android & Windows) |
+| **Windows 10/11 (PC Kasir Utama)** | [**`GO-PoS-v2.6.3-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **Fresh Install & Upgrade lengkap**: memasang GO PoS, VC++ & WebView2 Runtime, plus opsi **Server Sync LAN** & port `8080` |
+| **Windows 10/11 (Standar)** | [**`GO.PoS_2.6.3_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) / `.msi` | ~6 MB | Installer desktop standar & paket update native Windows |
+| **Android 7.0+ (HP / Tablet)** | [**`app-universal-release.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~74 MB | Installer APK *signed* permanen (cetak thermal Bluetooth, PrintManager, & struk PNG WhatsApp) |
+| **Web Hot-Patch** | [**`web-patch-v2.6.3.zip`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~1,5 MB | Paket patch ringan (diunduh & dipasang otomatis dari dalam aplikasi) |
 
 ---
 
 ## 1. Instruksi Fresh Install (Instalasi Baru)
 
 ### A. Di Windows (PC / Laptop Kasir)
-1. Unduh **`GO-PoS-v2.6.2-Master-Setup.exe`** dari [GitHub Releases](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest).
+1. Unduh **`GO-PoS-v2.6.3-Master-Setup.exe`** dari [GitHub Releases](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest).
 2. Jalankan file installer. *(Jika muncul peringatan Windows SmartScreen, klik **More info → Run anyway**).*
 3. Ikuti wizard hingga selesai. Centang **Server Sync LAN** jika PC ini akan menjadi server sinkronisasi untuk HP kasir lain.
 4. Buka **GO PoS**, lalu login awal sebagai Pemilik:
@@ -66,13 +63,13 @@ Installer penuh tersedia di [**Release v2.6.2_Hotfix**](https://github.com/Fiyya
 
 ## 2. Instruksi Patch Install (Update Tanpa Mengganggu Kasir)
 
-Mulai **`v2.6.2_Hotfix`**, pembaruan tidak perlu install ulang dan **tidak menghapus data transaksi maupun stok**. GO PoS memakai sistem **2 tingkat**:
+Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus data transaksi maupun stok**. GO PoS memakai sistem **2 tingkat**:
 
-- **Web Hot-Patch (~1,8 MB)**: untuk pembaruan antarmuka/laporan/validasi. Diunduh diam-diam di latar belakang dan diverifikasi SHA-256.
-- **Update Native (10–45 MB)**: otomatis hanya jika ada perubahan mesin Rust atau migrasi database.
+- **Web Hot-Patch (~1,5 MB)**: untuk pembaruan antarmuka/laporan/validasi. Diunduh diam-diam oleh mesin Rust (bebas CORS) dan diverifikasi SHA-256.
+- **Update Native (6–74 MB)**: otomatis hanya jika ada perubahan mesin Rust atau migrasi database.
 
 ### Cara Memasang Patch di Aplikasi
-> **Prasyarat**: Perangkat minimal harus sudah terpasang **`v2.6.2_Hotfix`**. Jika masih di **`v2.5.x` / `v2.6.0` / `v2.6.1`**: backup database (`.db`) dulu, lalu pasang installer **`v2.6.2_Hotfix`** menimpa versi lama (tanpa uninstall di Windows). Setelah di `v2.6.2_Hotfix`, update selanjutnya berjalan otomatis via Web Hot-Patch.
+> **Prasyarat**: Perangkat minimal harus sudah terpasang **`v2.6.3`**. Jika masih di **`v2.6.2_Hotfix`**: cukup pasang installer **`v2.6.3`** langsung menimpa tanpa uninstall (data aman). Jika masih di **`v2.5.x`**: backup database (`.db`) dulu sebelum upgrade ke **`v2.6.3`**. Setelah di `v2.6.3`, semua update frontend berikutnya berjalan otomatis via Web Hot-Patch.
 
 1. **Otomatis (0 Gangguan)**:
    - Pastikan internet aktif dan opsi **Unduh Patch Ringan di Latar Belakang** menyala di **Pengaturan → Pembaruan Aplikasi & Info Versi** *(aktif bawaan)*.

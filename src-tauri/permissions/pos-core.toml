@@ -76,6 +76,7 @@ commands.allow = [
   "enterprise_login_password",
   "enterprise_login_pin",
   "enterprise_logout",
+  "fetch_update_manifest",
   "get_patch_status",
   "stage_web_patch",
   "schedule_patch_on_next_launch",

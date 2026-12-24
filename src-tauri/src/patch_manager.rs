@@ -19,6 +19,25 @@ pub struct PatchRuntimeState {
     pub server_port: u16,
 }
 
+fn bind_loopback_listener() -> std::net::TcpListener {
+    // Prefer deterministic loopback ports so localStorage origin stays stable across restarts
+    for port in 17421u16..=17430u16 {
+        if let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", port)) {
+            return listener;
+        }
+    }
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .expect("Gagal mengikat loopback server patch lokal")
+}
+
+fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(concat!("GO-PoS-Updater/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(timeout_secs))
+        .build()
+        .map_err(|e| format!("Gagal inisialisasi HTTP client: {e}"))
+}
+
 impl PatchRuntimeState {
     pub fn boot(app_data_dir: &Path, native_version: impl Into<String>) -> Self {
         let patches_dir = app_data_dir.join("patches");
@@ -26,9 +45,8 @@ impl PatchRuntimeState {
         let initial_dir = resolve_startup_patch(&patches_dir, &native_ver).unwrap_or(None);
         let active_dir = Arc::new(RwLock::new(initial_dir));
 
-        // Bind strictly to 127.0.0.1:0 (loopback-only, never exposed to LAN/Wi-Fi)
-        let std_listener = std::net::TcpListener::bind("127.0.0.1:0")
-            .expect("Gagal mengikat loopback server patch lokal");
+        // Bind strictly to 127.0.0.1 (loopback-only, never exposed to LAN/Wi-Fi)
+        let std_listener = bind_loopback_listener();
         std_listener
             .set_nonblocking(true)
             .expect("Gagal menyetel non-blocking pada loopback patch server");
@@ -81,6 +99,32 @@ impl PatchRuntimeState {
         }
     }
 
+    pub async fn fetch_manifest_json(&self, url: &str) -> Result<String, String> {
+        let clean_url = url.trim();
+        if !clean_url.starts_with("https://") {
+            return Err("URL manifest pembaruan harus menggunakan HTTPS".to_string());
+        }
+        let client = build_http_client(15)?;
+        let resp = client
+            .get(clean_url)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .header(reqwest::header::CACHE_CONTROL, "no-cache")
+            .send()
+            .await
+            .map_err(|e| format!("Gagal menghubungi server pembaruan: {e}"))?;
+
+        if !resp.status().is_success() {
+            return Err(format!(
+                "Server pembaruan mengembalikan status HTTP {}",
+                resp.status()
+            ));
+        }
+
+        resp.text()
+            .await
+            .map_err(|e| format!("Gagal membaca isi manifest pembaruan: {e}"))
+    }
+
     pub async fn download_and_stage(
         &self,
         url: &str,
@@ -89,10 +133,7 @@ impl PatchRuntimeState {
         min_native_version: &str,
         notes: &str,
     ) -> Result<PatchStatusSnapshot, String> {
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(60))
-            .build()
-            .map_err(|e| format!("Gagal inisialisasi HTTP client: {e}"))?;
+        let client = build_http_client(60)?;
 
         let resp = client
             .get(url)
@@ -215,8 +256,10 @@ fn serve_relative_file(active_dir: Arc<RwLock<Option<PathBuf>>>, req_path: &str)
     let mut resp = Response::new(axum::body::Body::from(bytes));
     resp.headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
-    resp.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store, no-cache, must-revalidate"),
+    );
     resp
 }
 

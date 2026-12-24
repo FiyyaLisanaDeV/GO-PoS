@@ -843,6 +843,17 @@ pub async fn run_backend_health_check(
 
 // ── ZERO-DISRUPTION WEB HOT-PATCH COMMANDS ──────────────────────────────────
 #[tauri::command]
+pub async fn fetch_update_manifest(
+    patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
+    url: String,
+) -> CmdResult<String> {
+    patch_state
+        .fetch_manifest_json(&url)
+        .await
+        .map_err(DomainError::Internal)
+}
+
+#[tauri::command]
 pub async fn get_patch_status(
     patch_state: State<'_, crate::patch_manager::PatchRuntimeState>,
 ) -> CmdResult<pos_db::patch::PatchStatusSnapshot> {

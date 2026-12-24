@@ -1,7 +1,7 @@
 import pkg from '../../../package.json';
 import { isTauriRuntime } from '../hardware/scanner';
 
-export const CURRENT_APP_VERSION: string = pkg.version || '2.6.2';
+export const CURRENT_APP_VERSION: string = pkg.version || '2.6.3';
 export const GITHUB_REPO_SLUG = 'FiyyaLisanaDeV/GO-PoS';
 export const LATEST_MANIFEST_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`;
@@ -442,6 +442,14 @@ export async function rollbackActiveWebPatch(): Promise<PatchStatusSnapshot> {
 }
 
 async function fetchLatestManifest(manifestUrl = LATEST_MANIFEST_URL): Promise<LatestManifestPayload> {
+  // Inside Tauri WebView (Android & Windows), GitHub Releases redirects lack CORS headers.
+  // Fetch via native Rust reqwest command to bypass WebView CORS completely.
+  if (isTauriRuntime()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const rawJson = await invoke<string>('fetch_update_manifest', { url: manifestUrl });
+    return JSON.parse(rawJson) as LatestManifestPayload;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
@@ -598,10 +606,16 @@ export async function checkForAppUpdate(
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    const lower = msg.toLowerCase();
     const isOffline =
-      msg.toLowerCase().includes('network') ||
-      msg.toLowerCase().includes('fetch') ||
-      msg.toLowerCase().includes('abort');
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      (!isTauriRuntime() && lower.includes('fetch')) ||
+      lower.includes('error sending request') ||
+      lower.includes('dns') ||
+      lower.includes('enotfound') ||
+      lower.includes('network') ||
+      lower.includes('timed out') ||
+      lower.includes('abort');
     return {
       status: isOffline ? 'offline' : 'error',
       updateKind: 'native',

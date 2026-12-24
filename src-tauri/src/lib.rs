@@ -216,6 +216,7 @@ pub fn run() {
             commands::get_diagnostic_summary,
             commands::clear_diagnostic_logs,
             commands::run_backend_health_check,
+            commands::fetch_update_manifest,
             commands::get_patch_status,
             commands::stage_web_patch,
             commands::schedule_patch_on_next_launch,

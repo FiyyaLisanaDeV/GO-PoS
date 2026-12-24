@@ -196,10 +196,27 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     });
   }, [user?.role]);
 
-  // Disarm 2-boot crash rollback watchdog & load active/staged patch status once UI mounts cleanly
+  // Verify active patch origin (guard against Android/Windows startup navigation race)
+  // and disarm 2-boot crash rollback watchdog once UI mounts cleanly on the target origin.
   useEffect(() => {
     let active = true;
-    void notifyPatchBootHealthy().then(() => getPatchStatus()).then((snap) => {
+    void getPatchStatus().then(async (snap) => {
+      if (!active) return;
+      if (snap.patch_server_url && typeof window !== 'undefined') {
+        try {
+          const targetOrigin = new URL(snap.patch_server_url).origin;
+          const currentOrigin = window.location.origin;
+          const isTauriOrigin =
+            currentOrigin.includes('tauri.localhost') || currentOrigin.startsWith('tauri://');
+          if (isTauriOrigin && targetOrigin !== currentOrigin) {
+            window.location.replace(snap.patch_server_url);
+            return;
+          }
+        } catch {
+          // ignore malformed URL
+        }
+      }
+      await notifyPatchBootHealthy();
       if (!active) return;
       setPatchStatus(snap);
     });
