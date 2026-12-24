@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GO PoS EXP",
+  "identifier": "com.ariscaplastik.kasmini.pos.exp",
+  "app": {
+    "windows": [
+      {
+        "title": "GO PoS EXP (Experimental)"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://exp.fiyya.cloud/releases/exp/latest-exp.json"
+      ]
+    }
+  }
+}

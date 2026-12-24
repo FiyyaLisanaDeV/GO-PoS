@@ -19,7 +19,7 @@ android {
     namespace = "com.ariscaplastik.kasmini.pos"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "true"
-        applicationId = "com.ariscaplastik.kasmini.pos"
+        applicationId = System.getenv("ANDROID_APP_ID")?.takeIf { it.isNotBlank() } ?: "com.ariscaplastik.kasmini.pos"
         minSdk = 24
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

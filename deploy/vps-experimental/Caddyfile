@@ -1,0 +1,42 @@
+exp.fiyya.cloud {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    handle /health {
+        header Content-Type "application/json"
+        respond `{"status":"ok","channel":"experimental","host":"exp.fiyya.cloud"}` 200
+    }
+
+    # Self-hosted release & Web Hot-Patch distribution for GO PoS EXP
+    handle /releases/* {
+        root * /srv/gopos-releases
+        header Access-Control-Allow-Origin "*"
+
+        @manifests path *.json
+        header @manifests Cache-Control "no-store, no-cache, must-revalidate"
+
+        @artifacts path *.apk *.zip *.exe *.msi *.sha256
+        header @artifacts Cache-Control "public, max-age=31536000, immutable"
+
+        file_server {
+            browse
+        }
+    }
+
+    # Reserved for Stage 3: GO PoS License & Billing Control Plane (Rust Axum)
+    # handle /v1/* {
+    #     reverse_proxy license-server:8090
+    # }
+
+    handle {
+        header Content-Type "text/plain; charset=utf-8"
+        respond "GO PoS Experimental Release Server (exp.fiyya.cloud) — Active" 200
+    }
+}

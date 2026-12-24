@@ -1,0 +1,207 @@
+name: Build & Publish Experimental (Android + Self-Hosted VPS)
+
+on:
+  push:
+    tags: ['exp-*']
+  workflow_dispatch:
+    inputs:
+      exp_version:
+        description: 'Versi experimental (opsional, default dari apps/web/package.json)'
+        required: false
+        default: ''
+        type: string
+      release_notes:
+        description: 'Keterangan Pembaruan Experimental'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  test-and-build-android-exp:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VITE_APP_CHANNEL: experimental
+      VITE_UPDATE_MANIFEST_URL: https://exp.fiyya.cloud/releases/exp/latest-exp.json
+      VITE_RELEASES_PAGE_URL: https://exp.fiyya.cloud/releases/exp/
+      ANDROID_APP_ID: com.ariscaplastik.kasmini.pos.exp
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018'
+      - name: Configure Android NDK environment
+        run: |
+          NDK_DIR=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install Linux WebKit deps for Tauri check
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf zip rsync
+      - run: pnpm install
+      - run: pnpm test:web
+      - run: pnpm build:web
+      - run: cargo test -p pos-core -p pos-db
+
+      - name: Set Android Experimental app_name (GO PoS EXP)
+        run: |
+          STRINGS_XML="src-tauri/gen/android/app/src/main/res/values/strings.xml"
+          if [ -f "$STRINGS_XML" ]; then
+            sed -i 's|<string name="app_name">.*</string>|<string name="app_name">GO PoS EXP</string>|g' "$STRINGS_XML"
+            sed -i 's|<string name="main_activity_title">.*</string>|<string name="main_activity_title">GO PoS EXP</string>|g' "$STRINGS_XML"
+          fi
+
+      - name: Configure Android Release Signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/gopos-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "ANDROID_SIGNING_MODE=permanent" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/gopos-exp-fallback.jks" \
+              -storepass "gopos-exp-2026" \
+              -keypass "gopos-exp-2026" \
+              -alias "gopos-exp" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=GO PoS EXP, OU=POS, O=GO PoS, L=Indonesia, C=ID"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-exp-fallback.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=gopos-exp-2026" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=gopos-exp" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=gopos-exp-2026" >> "$GITHUB_ENV"
+            echo "ANDROID_SIGNING_MODE=ephemeral-fallback" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android Experimental APK (side-by-side)
+        run: pnpm tauri android build --apk --config src-tauri/tauri.experimental.conf.json
+
+      - name: Package Experimental APK, Web Hot-Patch & latest-exp.json
+        env:
+          INPUT_VER: ${{ github.event.inputs.exp_version }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p exp-upload
+
+          PKG_VER="$(node -p "require('./apps/web/package.json').version")"
+          EXP_VER="${INPUT_VER:-$PKG_VER}"
+          EXP_VER="${EXP_VER#exp-}"
+          EXP_VER="${EXP_VER#v}"
+          BASE_URL="https://exp.fiyya.cloud/releases/exp"
+
+          APK_SRC="$(find src-tauri/gen/android/app/build/outputs/apk/universal/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          if [ -z "$APK_SRC" ]; then
+            echo "::error::Experimental APK not found!"
+            exit 1
+          fi
+          cp "$APK_SRC" "exp-upload/app-universal-experimental.apk"
+          APK_SHA="$(sha256sum exp-upload/app-universal-experimental.apk | awk '{print $1}')"
+          APK_SIZE="$(stat -c%s exp-upload/app-universal-experimental.apk)"
+          echo "$APK_SHA" > "exp-upload/app-universal-experimental.apk.sha256"
+
+          PATCH_ZIP="web-patch-exp-${EXP_VER}.zip"
+          (cd apps/web/dist && zip -r -9 "../../../exp-upload/${PATCH_ZIP}" .)
+          PATCH_SHA="$(sha256sum "exp-upload/${PATCH_ZIP}" | awk '{print $1}')"
+          PATCH_SIZE="$(stat -c%s "exp-upload/${PATCH_ZIP}")"
+          echo "$PATCH_SHA" > "exp-upload/${PATCH_ZIP}.sha256"
+
+          NOTES="${INPUT_NOTES}"
+          if [ -z "$NOTES" ]; then
+            NOTES="$(git log -n 5 --pretty=format:'- %s')"
+          fi
+
+          EXP_VER="$EXP_VER" BASE_URL="$BASE_URL" \
+          APK_SHA="$APK_SHA" APK_SIZE="$APK_SIZE" \
+          PATCH_ZIP="$PATCH_ZIP" PATCH_SHA="$PATCH_SHA" PATCH_SIZE="$PATCH_SIZE" \
+          NOTES="$NOTES" \
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.EXP_VER;
+            const base = process.env.BASE_URL;
+            const manifest = {
+              version: ver,
+              channel: "experimental",
+              pub_date: new Date().toISOString(),
+              mandatory: false,
+              notes: `## GO PoS EXP v${ver}\n${process.env.NOTES}`,
+              web_patch: {
+                version: ver,
+                min_native_version: ver,
+                url: `${base}/${process.env.PATCH_ZIP}`,
+                sha256: process.env.PATCH_SHA,
+                size_bytes: Number(process.env.PATCH_SIZE)
+              },
+              android: {
+                url: `${base}/app-universal-experimental.apk`,
+                sha256: process.env.APK_SHA,
+                size_bytes: Number(process.env.APK_SIZE)
+              }
+            };
+            fs.writeFileSync("exp-upload/latest-exp.json", JSON.stringify(manifest, null, 2));
+          '
+          cat exp-upload/latest-exp.json
+
+      - name: Deploy Experimental Artifacts to Self-Hosted VPS (exp.fiyya.cloud)
+        env:
+          VPS_EXP_HOST: ${{ secrets.VPS_EXP_HOST }}
+          VPS_EXP_USER: ${{ secrets.VPS_EXP_USER }}
+          VPS_EXP_SSH_KEY: ${{ secrets.VPS_EXP_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_EXP_HOST" ] || [ -z "$VPS_EXP_USER" ] || [ -z "$VPS_EXP_SSH_KEY" ]; then
+            echo "::warning::VPS_EXP_HOST / VPS_EXP_USER / VPS_EXP_SSH_KEY belum diset di GitHub Secrets — melewati upload ke VPS."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_EXP_SSH_KEY" > ~/.ssh/vps_exp_key
+          chmod 600 ~/.ssh/vps_exp_key
+          ssh-keyscan -H "$VPS_EXP_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          rsync -avz -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
+            exp-upload/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:/srv/gopos-releases/exp/"
+          echo "Uploaded Experimental artifacts to https://${VPS_EXP_HOST}/releases/exp/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gopos-experimental-android
+          path: exp-upload/*
+
+      - name: Publish GitHub Pre-Release (on exp-* tag only)
+        if: startsWith(github.ref, 'refs/tags/exp-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" exp-upload/* --clobber
+          else
+            gh release create "$TAG" exp-upload/* \
+              --title "GO PoS EXP (${TAG})" \
+              --notes "Build Experimental terisolasi (side-by-side \`com.ariscaplastik.kasmini.pos.exp\`). Unduhan utama tersedia di https://exp.fiyya.cloud/releases/exp/." \
+              --prerelease
+          fi

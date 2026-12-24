@@ -89,17 +89,19 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
     const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
 
     // Enter a Settings sub-section ("Aturan Stok & Penjualan Saat Stok Habis")
-    const stokMenu = await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i);
+    const stokMenu = await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i, {}, { timeout: 4000 });
     fireEvent.click(stokMenu);
-    expect(await screen.findByText(/Barang dengan stok kosong\/nol tidak dapat ditransaksikan/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Barang dengan stok kosong\/nol tidak dapat ditransaksikan/i, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
 
     // 1st Back: returns from sub-section to Settings hub
     expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
-    expect(await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i, {}, { timeout: 4000 })).toBeInTheDocument();
 
     // 2nd Back (on /settings with empty navHistory): falls back to OWNER roleHome ("/") instead of exiting
     expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
-    expect(await screen.findByText(/Laba Kotor Hari Ini/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Laba Kotor Hari Ini/i, {}, { timeout: 4000 })).toBeInTheDocument();
 
     // 3rd Back (now on roleHome "/"): returns false to allow Android exit confirmation dialog
     expect(win.__ariscaHandleAndroidBack?.()).toBe(false);

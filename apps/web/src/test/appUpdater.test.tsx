@@ -231,4 +231,14 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
       expect(screen.getByText(/Terjadwal Saat Buka Ulang/i)).toBeInTheDocument();
     });
   });
+
+  it('extractTauriErrorMessage unwraps Tauri DomainError objects instead of returning [object Object]', async () => {
+    const { extractTauriErrorMessage } = await import('../services/updater/appUpdater');
+    expect(
+      extractTauriErrorMessage({ Internal: 'Server pembaruan mengembalikan status HTTP 404 Not Found' }),
+    ).toBe('Server pembaruan mengembalikan status HTTP 404 Not Found');
+    expect(extractTauriErrorMessage({ Validation: 'URL tidak valid' })).toBe('URL tidak valid');
+    expect(extractTauriErrorMessage(new Error('Network down'))).toBe('Network down');
+    expect(extractTauriErrorMessage('Plain string error')).toBe('Plain string error');
+  });
 });

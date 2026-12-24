@@ -3,8 +3,20 @@ import { isTauriRuntime } from '../hardware/scanner';
 
 export const CURRENT_APP_VERSION: string = pkg.version || '2.6.4';
 export const GITHUB_REPO_SLUG = 'FiyyaLisanaDeV/GO-PoS';
-export const LATEST_MANIFEST_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`;
-export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`;
+const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+export const APP_CHANNEL: 'production' | 'experimental' =
+  viteEnv.VITE_APP_CHANNEL === 'experimental' ? 'experimental' : 'production';
+export const IS_EXPERIMENTAL_BUILD = APP_CHANNEL === 'experimental';
+export const LATEST_MANIFEST_URL =
+  viteEnv.VITE_UPDATE_MANIFEST_URL?.trim() ||
+  (IS_EXPERIMENTAL_BUILD
+    ? 'https://exp.fiyya.cloud/releases/exp/latest-exp.json'
+    : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`);
+export const RELEASES_PAGE_URL =
+  viteEnv.VITE_RELEASES_PAGE_URL?.trim() ||
+  (IS_EXPERIMENTAL_BUILD
+    ? 'https://exp.fiyya.cloud/releases/exp/'
+    : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`);
 
 const AUTO_CHECK_PREF_KEY = 'gopos_auto_update_check_v1';
 const AUTO_STAGE_PATCH_PREF_KEY = 'gopos_auto_stage_patch_v1';
@@ -605,8 +617,8 @@ export async function checkForAppUpdate(
       downloadSizeBytes: platform === 'android' ? (manifest.android?.size_bytes ?? null) : null,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const lower = msg.toLowerCase();
+    const rawMsg = extractTauriErrorMessage(err);
+    const lower = rawMsg.toLowerCase();
     const isOffline =
       (typeof navigator !== 'undefined' && navigator.onLine === false) ||
       (!isTauriRuntime() && lower.includes('fetch')) ||
@@ -616,6 +628,10 @@ export async function checkForAppUpdate(
       lower.includes('network') ||
       lower.includes('timed out') ||
       lower.includes('abort');
+    const friendlyMsg =
+      lower.includes('http 404') || lower.includes('status http 404')
+        ? 'Manifest pembaruan belum ditemukan di server (HTTP 404). Pastikan server rilis aktif.'
+        : rawMsg;
     return {
       status: isOffline ? 'offline' : 'error',
       updateKind: 'native',
@@ -632,9 +648,36 @@ export async function checkForAppUpdate(
       webPatchSha256: null,
       minNativeVersion: null,
       downloadSizeBytes: null,
-      errorMessage: msg,
+      errorMessage: friendlyMsg,
     };
   }
+}
+
+/**
+ * Unwraps Tauri IPC errors (which serialize Rust `DomainError` enums as plain objects
+ * such as `{ Internal: "..." }`) so the UI never displays `[object Object]`.
+ */
+export function extractTauriErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message || 'Terjadi kesalahan tidak dikenal';
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    const rec = err as Record<string, unknown>;
+    if (typeof rec.message === 'string' && rec.message.trim()) return rec.message;
+    if (typeof rec.error === 'string' && rec.error.trim()) return rec.error;
+    for (const key of ['Internal', 'Validation', 'Database', 'NotFound', 'Forbidden', 'Unauthorized', 'Conflict']) {
+      if (typeof rec[key] === 'string' && (rec[key] as string).trim()) {
+        return rec[key] as string;
+      }
+    }
+    const firstStr = Object.values(rec).find((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    if (firstStr) return firstStr;
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return 'Terjadi kesalahan saat menghubungi server pembaruan';
+    }
+  }
+  return String(err ?? 'Terjadi kesalahan tidak dikenal');
 }
 
 async function runPreUpdateBackup(targetVersion: string): Promise<void> {
