@@ -114,3 +114,23 @@ var
 begin
   Result := not RegQueryDWordValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', Installed) or (Installed <> 1);
 end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  NsisUninstall: String;
+begin
+  Result := '';
+  { Hentikan aplikasi & sync server agar file bisa ditimpa tanpa error sharing violation }
+  Exec('taskkill.exe', '/F /IM "GO PoS.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM "pos-sync-server.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  { Bersihkan instalasi NSIS per-user lama jika ada agar tidak terjadi instalasi ganda (database AppData tetap aman) }
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\GO PoS', 'UninstallString', NsisUninstall) then
+  begin
+    if NsisUninstall <> '' then
+    begin
+      Exec(RemoveQuotes(NsisUninstall), '/S', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    end;
+  end;
+end;

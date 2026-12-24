@@ -10,9 +10,9 @@ on:
         required: true
         type: string
       min_native_version:
-        description: 'Versi native minimum yang kompatibel (mis. 2.6.1)'
+        description: 'Versi native minimum yang kompatibel (mis. 2.6.2)'
         required: true
-        default: '2.6.1'
+        default: '2.6.2'
         type: string
       release_notes:
         description: 'Keterangan Pembaruan (Markdown bullet list)'

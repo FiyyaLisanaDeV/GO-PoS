@@ -54,6 +54,14 @@ android {
             if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            ndk {
+                debugSymbolLevel = "NONE"
+            }
+            packaging {
+                jniLibs {
+                    useLegacyPackaging = true
+                }
+            }
             optimization {
                enable = false
             }

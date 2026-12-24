@@ -162,9 +162,9 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
         version: '2.6.0',
         notes: '- **Struk**: Perbaikan jarak margin.',
         web_patch: {
-          version: '2.6.2',
+          version: '2.6.3',
           min_native_version: CURRENT_APP_VERSION,
-          url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v2.6.2-patch/web-patch-v2.6.2.zip',
+          url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v2.6.3-patch/web-patch-v2.6.3.zip',
           sha256: 'abc123',
           size_bytes: 1_850_000,
         },
@@ -174,7 +174,7 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
     const patchRes = await checkForAppUpdate('https://example.test/latest.json');
     expect(patchRes.status).toBe('update_available');
     expect(patchRes.updateKind).toBe('web_patch');
-    expect(patchRes.latestVersion).toBe('2.6.2');
+    expect(patchRes.latestVersion).toBe('2.6.3');
     expect(patchRes.downloadSizeBytes).toBe(1_850_000);
 
     // Incompatible min_native_version (needs 3.0.0 native) -> Tier 2 native
@@ -207,9 +207,9 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
         pub_date: '2026-12-23T08:00:00Z',
         notes: '- **Patch Cepat**: Perbaikan tampilan laporan harian.',
         web_patch: {
-          version: '2.6.2',
+          version: '2.6.3',
           min_native_version: CURRENT_APP_VERSION,
-          url: 'https://example.test/web-patch-v2.6.2.zip',
+          url: 'https://example.test/web-patch-v2.6.3.zip',
           sha256: 'abc123',
           size_bytes: 1_800_000,
         },

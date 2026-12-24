@@ -129,7 +129,18 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "Android release keystore configured for consistent in-place APK upgrades."
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret configured — building unsigned release APK."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set — generating fallback release keystore so APK is signed and installable."
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/gopos-fallback.jks" \
+              -storepass "gopos-fallback-2026" \
+              -keypass "gopos-fallback-2026" \
+              -alias "gopos" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=GO PoS, OU=POS, O=GO PoS, L=Indonesia, C=ID"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-fallback.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=gopos-fallback-2026" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=gopos" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=gopos-fallback-2026" >> "$GITHUB_ENV"
           fi
       - run: pnpm tauri android build --apk --aab
       - name: Generate APK SHA-256 checksum
@@ -180,8 +191,11 @@ jobs:
           set -euo pipefail
           mkdir -p release-upload
 
-          # Collect built files into flat release-upload directory
-          find release-artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.sig" -o -name "*.apk" -o -name "*.sha256" \) -exec cp {} release-upload/ \;
+          # Collect built files into flat release-upload directory (replace spaces with dots to match GitHub asset URLs)
+          while IFS= read -r -d '' f; do
+            base="$(basename "$f")"
+            cp "$f" "release-upload/${base// /.}"
+          done < <(find release-artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.sig" -o -name "*.apk" -o -name "*.sha256" \) -print0)
 
           # Package lightweight frontend web-patch zip (~1.5-2 MB) + SHA-256
           PATCH_ZIP="release-upload/web-patch-${TAG}.zip"

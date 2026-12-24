@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest">
-    <img alt="Release v2.6.1" src="https://img.shields.io/badge/Release-v2.6.1-134E3E?style=for-the-badge&logo=github" />
+    <img alt="Release v2.6.2" src="https://img.shields.io/badge/Release-v2.6.2-134E3E?style=for-the-badge&logo=github" />
   </a>
   <a href="https://github.com/FiyyaLisanaDeV/GO-PoS/actions/workflows/build-release.yml">
     <img alt="CI Build" src="https://img.shields.io/github/actions/workflow/status/FiyyaLisanaDeV/GO-PoS/build-release.yml?branch=main&style=for-the-badge&label=Build%20%26%20Tests&color=1F7A5A" />
@@ -28,23 +28,23 @@
 
 ---
 
-## Unduh Aplikasi (`v2.6.1`)
+## Unduh Aplikasi (`v2.6.2`)
 
 Semua paket rilis tersedia di [**GitHub Releases**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest):
 
 | Perangkat | File Unduhan | Ukuran | Kegunaan |
 | :--- | :--- | :---: | :--- |
-| **Windows 10/11 (PC Kasir Utama)** | [**`GO-PoS-v2.6.1-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **Fresh Install lengkap**: memasang GO PoS, VC++ & WebView2 Runtime, plus opsi **Server Sync LAN** & port `8080` |
-| **Windows 10/11 (Standar)** | [**`GO.PoS_2.6.1_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) / `.msi` | ~10 MB | Installer desktop standar & paket update native Windows |
-| **Android 7.0+ (HP / Tablet)** | [**`app-universal-release-unsigned.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~40 MB | Installer APK kasir (cetak thermal Bluetooth, PrintManager, & struk PNG WhatsApp) |
-| **Web Hot-Patch** | [**`web-patch-v2.6.1.zip`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~1,8 MB | Paket patch ringan (diunduh & dipasang otomatis dari dalam aplikasi) |
+| **Windows 10/11 (PC Kasir Utama)** | [**`GO-PoS-v2.6.2-Master-Setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) *(Direkomendasikan)* | ~33 MB | **Fresh Install lengkap**: memasang GO PoS, VC++ & WebView2 Runtime, plus opsi **Server Sync LAN** & port `8080` |
+| **Windows 10/11 (Standar)** | [**`GO.PoS_2.6.2_x64-setup.exe`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) / `.msi` | ~10 MB | Installer desktop standar & paket update native Windows |
+| **Android 7.0+ (HP / Tablet)** | [**`app-universal-release.apk`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~40 MB | Installer APK kasir (cetak thermal Bluetooth, PrintManager, & struk PNG WhatsApp) |
+| **Web Hot-Patch** | [**`web-patch-v2.6.2.zip`**](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest) | ~1,8 MB | Paket patch ringan (diunduh & dipasang otomatis dari dalam aplikasi) |
 
 ---
 
 ## 1. Instruksi Fresh Install (Instalasi Baru)
 
 ### A. Di Windows (PC / Laptop Kasir)
-1. Unduh **`GO-PoS-v2.6.1-Master-Setup.exe`** dari [GitHub Releases](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest).
+1. Unduh **`GO-PoS-v2.6.2-Master-Setup.exe`** dari [GitHub Releases](https://github.com/FiyyaLisanaDeV/GO-PoS/releases/latest).
 2. Jalankan file installer. *(Jika muncul peringatan Windows SmartScreen, klik **More info → Run anyway**).*
 3. Ikuti wizard hingga selesai. Centang **Server Sync LAN** jika PC ini akan menjadi server sinkronisasi untuk HP kasir lain.
 4. Buka **GO PoS**, lalu login awal sebagai Pemilik:
@@ -52,7 +52,7 @@ Semua paket rilis tersedia di [**GitHub Releases**](https://github.com/FiyyaLisa
 5. Segera ganti password/PIN di **Pengaturan → Ganti Password / Kelola Karyawan**, lalu bersihkan data contoh lewat **Pengaturan → Cadangan Data → Mulai Toko Bersih**.
 
 ### B. Di Android (HP / Tablet Kasir)
-1. Unduh **`app-universal-release-unsigned.apk`** langsung di HP/tablet.
+1. Unduh **`app-universal-release.apk`** langsung di HP/tablet.
 2. Buka file `.apk` tersebut, lalu izinkan **Install dari sumber tidak dikenal (*Unknown Sources*)** jika diminta.
 3. Buka **GO PoS**:
    - **Jika dipakai mandiri (1 perangkat)**: login dengan akun bawaan `owner` / `owner123`, ganti sandi, lalu klik **Mulai Toko Bersih**.
@@ -69,7 +69,7 @@ Mulai **`v2.6.1`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 - **Update Native (10–40 MB)**: otomatis hanya jika ada perubahan mesin Rust atau migrasi database.
 
 ### Cara Memasang Patch di Aplikasi
-> **Prasyarat**: Perangkat minimal harus sudah terpasang versi **`v2.6.1`**. Jika masih di `v2.6.0` atau lebih lama, lakukan 1x update penuh melalui **Pengaturan → Pembaruan Aplikasi & Info Versi**.
+> **Prasyarat**: Perangkat minimal harus sudah terpasang **`v2.6.1`** ke atas (rilis terbaru **`v2.6.2`**). Jika masih di **`v2.5.x`** atau lebih lama: backup database (`.db`) dulu, lalu pasang installer **`v2.6.2`** menimpa versi lama (tanpa uninstall di Windows). Untuk **`v2.6.0`**, cukup update via **Pengaturan → Pembaruan Aplikasi**.
 
 1. **Otomatis (0 Gangguan)**:
    - Pastikan internet aktif dan opsi **Unduh Patch Ringan di Latar Belakang** menyala di **Pengaturan → Pembaruan Aplikasi & Info Versi** *(aktif bawaan)*.
