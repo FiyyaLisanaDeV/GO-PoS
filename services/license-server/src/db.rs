@@ -79,6 +79,14 @@ CREATE TABLE IF NOT EXISTS billing_invoices (
 )
 "#;
 
+const SCHEMA_SQL_SETTINGS: &str = r#"
+CREATE TABLE IF NOT EXISTS system_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at_unix BIGINT NOT NULL
+)
+"#;
+
 impl LicenseDb {
     pub async fn connect(database_url: &str) -> DomainResult<Self> {
         if database_url.starts_with("postgres://") || database_url.starts_with("postgresql://") {
@@ -109,6 +117,10 @@ impl LicenseDb {
                     .execute(pool)
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_SETTINGS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
             }
             LicenseDb::Sqlite(pool) => {
                 sqlx::query(SCHEMA_SQL_LICENSES)
@@ -116,6 +128,57 @@ impl LicenseDb {
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
                 sqlx::query(SCHEMA_SQL_INVOICES)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_SETTINGS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn get_setting(&self, key: &str) -> DomainResult<Option<String>> {
+        let sql = "SELECT value FROM system_settings WHERE key = $1";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let row = sqlx::query(sql)
+                    .bind(key)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.map(|r| r.get::<String, _>(0)))
+            }
+            LicenseDb::Sqlite(pool) => {
+                let row = sqlx::query(sql)
+                    .bind(key)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.map(|r| r.get::<String, _>(0)))
+            }
+        }
+    }
+
+    pub async fn upsert_setting(&self, key: &str, value: &str, now_unix: i64) -> DomainResult<()> {
+        let sql = "INSERT INTO system_settings (key, value, updated_at_unix) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at_unix = EXCLUDED.updated_at_unix";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(sql)
+                    .bind(key)
+                    .bind(value)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(sql)
+                    .bind(key)
+                    .bind(value)
+                    .bind(now_unix)
                     .execute(pool)
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;

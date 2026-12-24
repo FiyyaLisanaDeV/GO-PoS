@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 /// Durasi standar dalam detik.
 pub const TRIAL_DURATION_SECS: i64 = 14 * 24 * 3600; // 14 hari
+pub const SANDBOX_DURATION_SECS: i64 = 7 * 24 * 3600; // 7 hari (paket uji coba QRIS Rp 1.500)
 pub const OFFLINE_LEASE_DURATION_SECS: i64 = 14 * 24 * 3600; // 14 hari offline-first saat ACTIVE/TRIAL
 pub const GRACE_PERIOD_DURATION_SECS: i64 = 7 * 24 * 3600; // 7 hari masa tenggang (STRICT ONLINE-ONLY)
 pub const ONLINE_GRACE_TOKEN_TTL_SECS: i64 = 30 * 60; // 30 menit token sesi online saat GRACE_PERIOD
@@ -15,6 +16,7 @@ pub const ANNUAL_DURATION_SECS: i64 = 365 * 24 * 3600; // 365 hari
 #[serde(rename_all = "snake_case")]
 pub enum SubscriptionTier {
     Trial,
+    TestSandbox,
     ProMonthly,
     ProAnnual,
     BisnisMonthly,
@@ -25,6 +27,7 @@ impl SubscriptionTier {
     pub fn as_str(self) -> &'static str {
         match self {
             SubscriptionTier::Trial => "trial",
+            SubscriptionTier::TestSandbox => "test_sandbox",
             SubscriptionTier::ProMonthly => "pro_monthly",
             SubscriptionTier::ProAnnual => "pro_annual",
             SubscriptionTier::BisnisMonthly => "bisnis_monthly",
@@ -35,6 +38,7 @@ impl SubscriptionTier {
     pub fn from_str_checked(raw: &str) -> DomainResult<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "trial" => Ok(SubscriptionTier::Trial),
+            "test_sandbox" => Ok(SubscriptionTier::TestSandbox),
             "pro_monthly" => Ok(SubscriptionTier::ProMonthly),
             "pro_annual" => Ok(SubscriptionTier::ProAnnual),
             "bisnis_monthly" => Ok(SubscriptionTier::BisnisMonthly),
@@ -49,6 +53,7 @@ impl SubscriptionTier {
     pub fn base_price_idr(self) -> i64 {
         match self {
             SubscriptionTier::Trial => 0,
+            SubscriptionTier::TestSandbox => 1_500,
             SubscriptionTier::ProMonthly => 79_000,
             SubscriptionTier::ProAnnual => 790_000, // Hemat 2 bulan
             SubscriptionTier::BisnisMonthly => 199_000,
@@ -59,6 +64,7 @@ impl SubscriptionTier {
     pub fn duration_secs(self) -> i64 {
         match self {
             SubscriptionTier::Trial => TRIAL_DURATION_SECS,
+            SubscriptionTier::TestSandbox => SANDBOX_DURATION_SECS,
             SubscriptionTier::ProMonthly | SubscriptionTier::BisnisMonthly => MONTHLY_DURATION_SECS,
             SubscriptionTier::ProAnnual | SubscriptionTier::BisnisAnnual => ANNUAL_DURATION_SECS,
         }
@@ -66,7 +72,7 @@ impl SubscriptionTier {
 
     pub fn max_devices(self) -> u32 {
         match self {
-            SubscriptionTier::Trial => 1,
+            SubscriptionTier::Trial | SubscriptionTier::TestSandbox => 1,
             SubscriptionTier::ProMonthly | SubscriptionTier::ProAnnual => 2,
             SubscriptionTier::BisnisMonthly | SubscriptionTier::BisnisAnnual => 10,
         }

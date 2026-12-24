@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Cloud,
   CreditCard,
+  Crown,
   Database,
   Download,
   Edit3,
@@ -34,6 +35,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QrisSettingsCard } from '../../components/QrisSettingsCard';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
 import { ReleaseNotesList } from '../../components/ReleaseNotesList';
+import { SubscriptionBillingCard } from '../../components/SubscriptionBillingCard';
 import { registerBackHandler } from '../../utils/androidBack';
 import {
   getAndroidNativeBridge,
@@ -94,6 +96,7 @@ type SettingSection =
   | 'backup'
   | 'staff'
   | 'metode'
+  | 'langganan'
   | 'password'
   | 'update';
 
@@ -1624,10 +1627,27 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     );
   }
 
+  // ── 11. LANGGANAN & LISENSI GO PoS (QRIS DINAMIS) ───────────────────────
+  if (section === 'langganan') {
+    return (
+      <div className="flex min-h-dvh flex-col pb-12">
+        <PageHeader title="Langganan & Lisensi" />
+        <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
+          <SubscriptionBillingCard
+            storeId={dashboard?.store?.id ?? 'default'}
+            storeName={dashboard?.store?.name ?? 'Toko GO PoS'}
+            onNotify={(msg, kind) => showToast(msg, kind)}
+          />
+        </main>
+      </div>
+    );
+  }
+
   /* PENGATURAN HUB — Setiap item kini membuka modul khusus yang fungsional penuh */
   const installedVersion = getInstalledAppVersion();
   const groups = [
     { group: 'PANDUAN AWAL', label: 'Panduan Pemakaian & Persiapan Toko (Onboarding)', icon: BookOpenCheck, bg: 'bg-[#1F7A5A]', onClick: () => setOnboardingOpen(true) },
+    { group: 'LANGGANAN & LISENSI', label: 'Langganan & Lisensi GO PoS (Bayar via QRIS Dinamis)', icon: Crown, bg: 'bg-amber-600', onClick: () => setSection('langganan') },
     { group: 'TOKO', label: 'Identitas Toko (Nama, Alamat, No. HP)', icon: Store, bg: 'bg-amber-500', onClick: () => setSection('toko') },
     { group: 'PERANGKAT', label: 'Printer Struk Thermal & Coba Cetak', icon: Printer, bg: 'bg-blue-500', onClick: () => setSection('printer') },
     { group: 'STOK', label: 'Aturan Stok & Penjualan Saat Stok Habis', icon: Boxes, bg: 'bg-teal-600', onClick: () => setSection('stok') },

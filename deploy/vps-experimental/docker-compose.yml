@@ -43,6 +43,7 @@ services:
       LICENSE_ADMIN_TOKEN: ${LICENSE_ADMIN_TOKEN:-CHANGE_ME_STRONG_ADMIN_TOKEN}
       LICENSE_ED25519_SEED_HEX: ${LICENSE_ED25519_SEED_HEX:-}
       BILLING_STATIC_QRIS: ${BILLING_STATIC_QRIS:-}
+      ENABLE_TEST_SANDBOX_TIER: ${ENABLE_TEST_SANDBOX_TIER:-true}
       RUST_LOG: license_server=info,tower_http=info
     depends_on:
       postgres:

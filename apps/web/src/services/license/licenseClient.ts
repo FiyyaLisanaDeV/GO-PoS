@@ -11,6 +11,7 @@
 
 export type SubscriptionTier =
   | 'trial'
+  | 'test_sandbox'
   | 'pro_monthly'
   | 'pro_annual'
   | 'bisnis_monthly'
@@ -238,4 +239,27 @@ export async function createSubscriptionInvoice(input: {
   tier: Exclude<SubscriptionTier, 'trial'>;
 }): Promise<BillingInvoiceRecord> {
   return postJson<BillingInvoiceRecord>('/billing/invoices', input);
+}
+
+export async function getSubscriptionInvoice(invoiceId: string): Promise<BillingInvoiceRecord> {
+  const res = await fetch(`${LICENSE_API_BASE_URL}/billing/invoices/${encodeURIComponent(invoiceId)}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+  }
+  return data as BillingInvoiceRecord;
+}
+
+const LOCAL_DEVICE_ID_KEY = 'gopos_license_device_id_v1';
+
+export function getOrCreateLocalDeviceId(): string {
+  try {
+    const existing = window.localStorage.getItem(LOCAL_DEVICE_ID_KEY);
+    if (existing && existing.trim()) return existing.trim();
+    const generated = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(LOCAL_DEVICE_ID_KEY, generated);
+    return generated;
+  } catch {
+    return 'dev_local_fallback';
+  }
 }

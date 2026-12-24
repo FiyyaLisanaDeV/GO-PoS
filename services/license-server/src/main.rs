@@ -19,7 +19,8 @@ use pos_core::{
         ONLINE_GRACE_TOKEN_TTL_SECS,
     },
     qris::{
-        allocate_unique_discount, convert_static_to_dynamic, DynamicQrisRequest, UniqueDiscountMode,
+        allocate_unique_discount, convert_static_to_dynamic, parse_and_validate_qris,
+        DynamicQrisRequest, UniqueDiscountMode,
     },
     DomainError,
 };
@@ -33,13 +34,15 @@ use tower_http::cors::{Any, CorsLayer};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 const INVOICE_TTL_SECS: i64 = 30 * 60; // 30 menit jendela pembayaran billing SaaS
+const SETTING_BILLING_STATIC_QRIS: &str = "billing_static_qris";
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: LicenseDb,
     pub signing_key: Arc<SigningKey>,
     pub admin_token: String,
-    pub billing_static_qris: Option<String>,
+    pub env_billing_static_qris: Option<String>,
+    pub enable_test_sandbox_tier: bool,
 }
 
 #[derive(Debug)]
@@ -75,6 +78,21 @@ fn now_unix() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+async fn resolve_active_static_qris(state: &AppState) -> ApiResult<(Option<String>, &'static str)> {
+    if let Some(db_val) = state.db.get_setting(SETTING_BILLING_STATIC_QRIS).await? {
+        let trimmed = db_val.trim().to_string();
+        if !trimmed.is_empty() {
+            return Ok((Some(trimmed), "database"));
+        }
+    }
+    if let Some(env_val) = state.env_billing_static_qris.as_ref() {
+        if !env_val.trim().is_empty() {
+            return Ok((Some(env_val.trim().to_string()), "env"));
+        }
+    }
+    Ok((None, "none"))
 }
 
 fn effective_state_for_record(rec: &LicenseRecord, now: i64) -> LicenseState {
@@ -178,6 +196,11 @@ struct ApproveInvoiceRequest {
     admin_name: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct UpdateStaticQrisRequest {
+    static_qris: String,
+}
+
 fn default_admin_name() -> String {
     "admin".into()
 }
@@ -196,12 +219,17 @@ fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<()> {
 }
 
 async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
+    let (active_qris, qris_source) = resolve_active_static_qris(&state)
+        .await
+        .unwrap_or((None, "none"));
     Json(serde_json::json!({
         "status": "ok",
         "service": "gopos-license-server",
         "server_time_unix": now_unix(),
         "public_key_b64": B64.encode(state.signing_key.verifying_key().to_bytes()),
-        "qris_billing_ready": state.billing_static_qris.is_some(),
+        "qris_billing_ready": active_qris.is_some(),
+        "qris_source": qris_source,
+        "test_sandbox_enabled": state.enable_test_sandbox_tier,
     }))
 }
 
@@ -259,6 +287,11 @@ async fn create_billing_invoice(
             "Paket Trial gratis, gunakan endpoint /v1/licenses/trial".into(),
         )));
     }
+    if req.tier == SubscriptionTier::TestSandbox && !state.enable_test_sandbox_tier {
+        return Err(ApiError(DomainError::Validation(
+            "Paket test_sandbox hanya aktif di server experimental".into(),
+        )));
+    }
     let rec = state
         .db
         .find_license_by_device(req.device_id.trim())
@@ -278,8 +311,10 @@ async fn create_billing_invoice(
         .map(|d| d.subsec_nanos() as u64 ^ d.as_secs())
         .unwrap_or(1);
 
+    let (active_qris, _) = resolve_active_static_qris(&state).await?;
+
     let (unique_discount, payable_amount, qris_payload) =
-        if let Some(static_qris) = state.billing_static_qris.as_deref() {
+        if let Some(static_qris) = active_qris.as_deref() {
             let dyn_res = convert_static_to_dynamic(
                 static_qris,
                 &DynamicQrisRequest {
@@ -339,6 +374,61 @@ async fn get_invoice(
     Ok(Json(inv))
 }
 
+async fn admin_get_qris_setting(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_admin(&state, &headers)?;
+    let (active_qris, source) = resolve_active_static_qris(&state).await?;
+    if let Some(raw) = active_qris {
+        let parsed = parse_and_validate_qris(&raw)?;
+        Ok(Json(serde_json::json!({
+            "configured": true,
+            "source": source,
+            "static_qris": raw,
+            "metadata": {
+                "merchant_name": parsed.merchant_name,
+                "merchant_city": parsed.merchant_city,
+                "nmid": parsed.nmid,
+                "acquirer_domain": parsed.acquirer_domain,
+                "crc": parsed.crc,
+            }
+        })))
+    } else {
+        Ok(Json(serde_json::json!({
+            "configured": false,
+            "source": "none",
+            "static_qris": null,
+            "metadata": null,
+        })))
+    }
+}
+
+async fn admin_put_qris_setting(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<UpdateStaticQrisRequest>,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_admin(&state, &headers)?;
+    let trimmed = req.static_qris.trim();
+    let parsed = parse_and_validate_qris(trimmed)?;
+    state
+        .db
+        .upsert_setting(SETTING_BILLING_STATIC_QRIS, trimmed, now_unix())
+        .await?;
+    Ok(Json(serde_json::json!({
+        "configured": true,
+        "source": "database",
+        "metadata": {
+            "merchant_name": parsed.merchant_name,
+            "merchant_city": parsed.merchant_city,
+            "nmid": parsed.nmid,
+            "acquirer_domain": parsed.acquirer_domain,
+            "crc": parsed.crc,
+        }
+    })))
+}
+
 async fn admin_list_invoices(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -375,11 +465,16 @@ pub fn build_router(state: AppState) -> Router {
 
     Router::new()
         .route("/admin", get(admin_panel_page))
+        .route("/admin/", get(admin_panel_page))
         .route("/v1/health", get(health))
         .route("/v1/licenses/trial", post(start_trial))
         .route("/v1/licenses/lease/refresh", post(refresh_lease))
         .route("/v1/billing/invoices", post(create_billing_invoice))
         .route("/v1/billing/invoices/{id}", get(get_invoice))
+        .route(
+            "/v1/admin/settings/qris",
+            get(admin_get_qris_setting).put(admin_put_qris_setting),
+        )
         .route("/v1/admin/invoices", get(admin_list_invoices))
         .route("/v1/admin/invoices/{id}/approve", post(admin_approve_invoice))
         .layer(cors)
@@ -416,10 +511,13 @@ async fn main() {
         .unwrap_or_else(|_| "sqlite::memory:".into());
     let admin_token = std::env::var("LICENSE_ADMIN_TOKEN")
         .unwrap_or_else(|_| "CHANGE_ME_STRONG_ADMIN_TOKEN".into());
-    let billing_static_qris = std::env::var("BILLING_STATIC_QRIS")
+    let env_billing_static_qris = std::env::var("BILLING_STATIC_QRIS")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
+    let enable_test_sandbox_tier = std::env::var("ENABLE_TEST_SANDBOX_TIER")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+        .unwrap_or(false);
 
     let db = LicenseDb::connect(&database_url)
         .await
@@ -428,7 +526,7 @@ async fn main() {
 
     tracing::info!(
         public_key_b64 = %B64.encode(signing_key.verifying_key().to_bytes()),
-        qris_enabled = billing_static_qris.is_some(),
+        test_sandbox = enable_test_sandbox_tier,
         "GO PoS License Control Plane siap"
     );
 
@@ -436,7 +534,8 @@ async fn main() {
         db,
         signing_key,
         admin_token,
-        billing_static_qris,
+        env_billing_static_qris,
+        enable_test_sandbox_tier,
     };
 
     let port: u16 = std::env::var("PORT")
@@ -462,17 +561,34 @@ mod tests {
     const SAMPLE_STATIC_QRIS: &str = "00020101021126440014ID.CO.QRIS.WWW0115ID10200240000000303UMI5204549953033605802ID5912TOKO DEMO QR6010JAKARTA UT61059999963045380";
 
     #[tokio::test]
-    async fn end_to_end_trial_billing_unique_discount_and_admin_approve() {
+    async fn end_to_end_admin_qris_setting_sandbox_invoice_and_approve() {
         let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
         let sk = Arc::new(SigningKey::from_bytes(&[9u8; 32]));
         let state = AppState {
             db,
             signing_key: sk.clone(),
             admin_token: "super-secret".into(),
-            billing_static_qris: Some(SAMPLE_STATIC_QRIS.into()),
+            env_billing_static_qris: None,
+            enable_test_sandbox_tier: true,
         };
 
-        // 1. Mulai Trial 14 hari
+        let mut headers = HeaderMap::new();
+        headers.insert("x-admin-token", "super-secret".parse().unwrap());
+
+        // 1. Admin simpan QRIS Statis langsung dari Panel Admin Web -> tersimpan di DB
+        let Json(saved_qris) = admin_put_qris_setting(
+            State(state.clone()),
+            headers.clone(),
+            Json(UpdateStaticQrisRequest {
+                static_qris: SAMPLE_STATIC_QRIS.into(),
+            }),
+        )
+        .await
+        .expect("save static qris");
+        assert_eq!(saved_qris["configured"], true);
+        assert_eq!(saved_qris["source"], "database");
+
+        // 2. Mulai Trial 14 hari
         let Json(trial_res) = start_trial(
             State(state.clone()),
             Json(StartTrialRequest {
@@ -488,25 +604,23 @@ mod tests {
         assert_eq!(verified.state, LicenseState::Trial);
         assert_eq!(trial_res.access.mode, EffectiveAccessMode::FullOffline);
 
-        // 2. Buat Invoice Pro Monthly dengan Unique Discount (-Rp 1..-Rp 499) + Dynamic QRIS
+        // 3. Buat Invoice TestSandbox (Rp 1.500 - Diskon Unik) memakai QRIS Statis dari DB
         let Json(inv) = create_billing_invoice(
             State(state.clone()),
             Json(CreateInvoiceRequest {
                 device_id: "android-dev-01".into(),
-                tier: SubscriptionTier::ProMonthly,
+                tier: SubscriptionTier::TestSandbox,
             }),
         )
         .await
-        .expect("create invoice");
+        .expect("create sandbox invoice");
 
-        assert_eq!(inv.base_amount_idr, 79_000);
+        assert_eq!(inv.base_amount_idr, 1_500);
         assert!(inv.unique_discount_idr >= 1 && inv.unique_discount_idr <= 499);
-        assert_eq!(inv.payable_amount_idr, 79_000 - inv.unique_discount_idr);
+        assert_eq!(inv.payable_amount_idr, 1_500 - inv.unique_discount_idr);
         assert!(inv.qris_payload.as_deref().unwrap().contains("010212"));
 
-        // 3. Admin 1-klik Approve -> Lisensi otomatis menjadi ACTIVE +30 hari
-        let mut headers = HeaderMap::new();
-        headers.insert("x-admin-token", "super-secret".parse().unwrap());
+        // 4. Admin 1-klik Approve -> Lisensi otomatis menjadi ACTIVE
         let Json(approved) = admin_approve_invoice(
             State(state.clone()),
             headers,
@@ -520,6 +634,6 @@ mod tests {
 
         assert_eq!(approved["invoice"]["status"], "PAID");
         assert_eq!(approved["lease"]["license"]["state"], "ACTIVE");
-        assert_eq!(approved["lease"]["license"]["tier"], "pro_monthly");
+        assert_eq!(approved["lease"]["license"]["tier"], "test_sandbox");
     }
 }
