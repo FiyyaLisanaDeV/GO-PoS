@@ -93,7 +93,8 @@ Workflow `publish-web-patch.yml` otomatis berjalan dan menerbitkan paket patch b
 
 | Gejala | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
-| Aplikasi menampilkan **Update Native** (bukan Patch Ringan) | Versi native di perangkat lebih lama dari `min_native_version` pada `latest.json` | Pasang 1x update native ke versi minimum tersebut (mis. `v2.6.1`). |
+| Android: **"Aplikasi tidak diinstal karena paket ini bentrok dengan paket yang sudah ada"** | APK baru ditandatangani dengan *signing keystore* berbeda dari versi lama yang terpasang di HP (mis. upgrade dari `v2.5.0` lokal ke build CI) | **1x migrasi aman**: Backup database (`.db`) di **Pengaturan → Cadangan Data** → Uninstall versi lama → Install APK terbaru → **Restore `.db`**. Setelah berada di rilis CI ber-keystore permanen, semua update berikutnya bisa ditimpa langsung tanpa uninstall. *(Jika developer masih memiliki file `kasmini-release.jks` dari `v2.5.0`, jalankan `./scripts/setup-android-signing.sh /path/ke/kasmini-release.jks` lalu bangun ulang rilis agar bisa langsung menimpa `v2.5.0`).* |
+| Aplikasi menampilkan **Update Native** (bukan Patch Ringan) | Versi native di perangkat lebih lama dari `min_native_version` pada `latest.json` | Pasang 1x update native ke versi minimum tersebut (mis. `v2.6.2_Hotfix`). |
 | Patch tidak terdeteksi | Perangkat sedang offline atau versi aktif sudah sama dengan versi terbaru | Pastikan internet aktif, lalu klik **Cek Pembaruan Sekarang** di Pengaturan. |
 | Gagal verifikasi SHA-256 | Unduhan terputus di tengah jalan | Ulangi **Cek Pembaruan Sekarang** saat sinyal stabil; file korup otomatis ditolak dan tidak dipasang. |
 | Tampilan aneh setelah patch | Bug pada build frontend patch | Gunakan **Kembalikan ke Versi Bawaan (Rollback)** di Pengaturan, lalu terbitkan patch perbaikan baru. |

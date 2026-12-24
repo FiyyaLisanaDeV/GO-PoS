@@ -122,14 +122,15 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gopos-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/gopos-release.jks"
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-release.jks" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
-            echo "Android release keystore configured for consistent in-place APK upgrades."
+            echo "ANDROID_SIGNING_MODE=permanent" >> "$GITHUB_ENV"
+            echo "Android permanent release keystore configured for consistent in-place APK upgrades."
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 not set — generating fallback release keystore so APK is signed and installable."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set — generating ephemeral fallback keystore (fresh install only; future upgrades will conflict until permanent keystore secret is set)."
             keytool -genkeypair -v \
               -keystore "$RUNNER_TEMP/gopos-fallback.jks" \
               -storepass "gopos-fallback-2026" \
@@ -141,12 +142,26 @@ jobs:
             echo "ANDROID_KEYSTORE_PASSWORD=gopos-fallback-2026" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_ALIAS=gopos" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_PASSWORD=gopos-fallback-2026" >> "$GITHUB_ENV"
+            echo "ANDROID_SIGNING_MODE=ephemeral-fallback" >> "$GITHUB_ENV"
           fi
       - run: pnpm tauri android build --apk --aab
-      - name: Generate APK SHA-256 checksum
+      - name: Verify APK signature & generate SHA-256 checksum
         run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           for apk in src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk; do
-            [ -f "$apk" ] && sha256sum "$apk" | awk '{print $1}' > "${apk}.sha256"
+            [ -f "$apk" ] || continue
+            sha256sum "$apk" | awk '{print $1}' > "${apk}.sha256"
+            echo "=== APK Signature Verification: $(basename "$apk") (mode: ${ANDROID_SIGNING_MODE:-unknown}) ==="
+            CERT_INFO="$("$APKSIGNER" verify --print-certs "$apk")"
+            echo "$CERT_INFO"
+            {
+              echo "### Android APK Signing Summary"
+              echo "- **File**: \`$(basename "$apk")\`"
+              echo "- **Signing Mode**: \`${ANDROID_SIGNING_MODE:-unknown}\`"
+              echo '```text'
+              echo "$CERT_INFO"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           done
       - uses: actions/upload-artifact@v7
         with:
