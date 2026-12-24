@@ -31,6 +31,7 @@ import { useNavigate } from 'react-router-dom';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
+import { QrisSettingsCard } from '../../components/QrisSettingsCard';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
 import { ReleaseNotesList } from '../../components/ReleaseNotesList';
 import { registerBackHandler } from '../../utils/androidBack';
@@ -1086,6 +1087,10 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               <Plus className="h-4 w-4" /> Tambah
             </button>
           </form>
+          <QrisSettingsCard
+            storeId={dashboard?.store?.id ?? 'default'}
+            onNotify={(msg, kind) => showToast(msg, kind)}
+          />
         </main>
       </div>
     );

@@ -30,13 +30,17 @@ exp.fiyya.cloud {
         }
     }
 
-    # Reserved for Stage 3: GO PoS License & Billing Control Plane (Rust Axum)
-    # handle /v1/* {
-    #     reverse_proxy license-server:8090
-    # }
+    # Stage 3: GO PoS License & Billing Control Plane (Rust Axum)
+    handle /v1/* {
+        reverse_proxy license-server:8090
+    }
+
+    handle /admin* {
+        reverse_proxy license-server:8090
+    }
 
     handle {
         header Content-Type "text/plain; charset=utf-8"
-        respond "GO PoS Experimental Release Server (exp.fiyya.cloud) — Active" 200
+        respond "GO PoS Experimental Release & License Server (exp.fiyya.cloud) — Active" 200
     }
 }

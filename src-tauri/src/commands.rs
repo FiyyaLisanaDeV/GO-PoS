@@ -922,3 +922,16 @@ pub async fn rollback_web_patch(
     }
     Ok(snap)
 }
+
+#[tauri::command]
+pub fn validate_qris_payload(raw_payload: String) -> CmdResult<pos_core::qris::ParsedQris> {
+    pos_core::qris::parse_and_validate_qris(&raw_payload)
+}
+
+#[tauri::command]
+pub fn generate_dynamic_qris(
+    static_qris: String,
+    request: pos_core::qris::DynamicQrisRequest,
+) -> CmdResult<pos_core::qris::DynamicQrisResult> {
+    pos_core::qris::convert_static_to_dynamic(&static_qris, &request)
+}

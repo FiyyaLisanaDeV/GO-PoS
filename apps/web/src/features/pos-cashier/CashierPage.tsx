@@ -8,6 +8,7 @@ import {
   PlayCircle,
   Plus,
   Printer,
+  QrCode,
   RotateCcw,
   ScanBarcode,
   Search,
@@ -24,9 +25,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarcodeScannerModal } from '../../components/BarcodeScannerModal';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { CurrencyInput } from '../../components/CurrencyInput';
+import { DynamicQrisModal } from '../../components/DynamicQrisModal';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
+import { loadMerchantQrisConfig, type DynamicQrisResult } from '../../services/qris/qrisEngine';
 import { enterpriseApi } from '../../services/enterprise/enterpriseApi';
 import { playScanBeep, triggerHaptic } from '../../services/hardware/haptics';
 import {
@@ -163,6 +166,7 @@ export function CashierPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedSearchIdx, setHighlightedSearchIdx] = useState(0);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [qrisModalOpen, setQrisModalOpen] = useState(false);
   const [variantProduct, setVariantProduct] = useState<Product | null>(null);
 
   // Pembayaran Modal
@@ -512,15 +516,21 @@ export function CashierPage() {
   }, !checkoutOpen && !scannerOpen && !completedTx);
 
   const executeCheckout = useCallback(
-    async (overridePaid?: number) => {
+    async (
+      overridePaid?: number,
+      qrisOverride?: { extraOrderDiscount: number; reference: string },
+    ) => {
       if (submittingRef.current || submitting || cart.length === 0) return;
       submittingRef.current = true;
       setSubmitting(true);
       try {
+        const extraDisc = Math.max(0, Math.round(qrisOverride?.extraOrderDiscount ?? 0));
+        const effectiveGrandTotal = Math.max(0, grandTotal - extraDisc);
+        const effectiveRef = qrisOverride?.reference || paymentRef;
         const splitAmt = splitEnabled && overridePaid === undefined ? Math.max(0, splitAmount) : 0;
         const primaryPaid = overridePaid !== undefined ? Math.max(0, overridePaid) : Math.max(0, paidAmount);
         const totalAttemptedPay = primaryPaid + splitAmt;
-        if (totalAttemptedPay < grandTotal && !selectedCustomerId) {
+        if (totalAttemptedPay < effectiveGrandTotal && !selectedCustomerId) {
           showToast('Pilih pembeli terlebih dahulu untuk mencatat Bon / Piutang', 'error');
           return;
         }
@@ -532,14 +542,14 @@ export function CashierPage() {
           paymentLegs.push({
             payment_method_id: chosenMethodId,
             amount: primaryPaid,
-            reference_no: paymentRef || undefined,
+            reference_no: effectiveRef || undefined,
           });
         }
         if (splitAmt > 0 && splitMethodId) {
           paymentLegs.push({
             payment_method_id: splitMethodId,
             amount: splitAmt,
-            reference_no: paymentRef ? `${paymentRef} (Campuran)` : 'CAMPURAN',
+            reference_no: effectiveRef ? `${effectiveRef} (Campuran)` : 'CAMPURAN',
           });
         }
 
@@ -555,10 +565,10 @@ export function CashierPage() {
               line_discount: Math.min(Math.max(0, c.line_discount), lineGross),
             };
           }),
-          order_discount: orderDiscount,
+          order_discount: orderDiscount + extraDisc,
           payment_method_id: chosenMethodId,
           paid_amount: primaryPaid + splitAmt,
-          payment_reference: paymentRef,
+          payment_reference: effectiveRef,
           payments: paymentLegs.length > 0 ? paymentLegs : undefined,
           discount_override_pin: activeDiscountPin ?? undefined,
           discount_approval_id: activeDiscountApprovalId ?? undefined,
@@ -1773,6 +1783,35 @@ export function CashierPage() {
             </div>
           </div>
 
+          {/* Tombol QRIS Dinamis Otomatis saat metode QRIS dipilih */}
+          {(() => {
+            const chosenPm = paymentMethods.find((m) => m.id === paymentMethodId);
+            const isQrisSelected = chosenPm?.kind === 'QRIS';
+            const qrisCfg = isQrisSelected
+              ? loadMerchantQrisConfig(dashboard?.store?.id ?? 'default')
+              : null;
+            if (!isQrisSelected) return null;
+            if (!qrisCfg) {
+              return (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] font-semibold text-amber-800">
+                  Tip: Atur <strong>QRIS Statis</strong> di menu <strong>Pengaturan → Kelola Metode Bayar</strong> agar kasir bisa membuat QRIS Dinamis bernominal otomatis.
+                </div>
+              );
+            }
+            return (
+              <button
+                type="button"
+                disabled={grandTotal <= 0}
+                onClick={() => setQrisModalOpen(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#134E3E]/25 bg-[#E6F4EF] px-4 py-3 text-xs font-extrabold text-[#134E3E] transition hover:bg-[#d7eee6] disabled:opacity-50"
+              >
+                <QrCode className="h-4 w-4" />
+                Tampilkan QRIS Dinamis ({formatRp(grandTotal)})
+                {qrisCfg.unique_discount_enabled ? ' • Diskon Unik Aktif' : ''}
+              </button>
+            );
+          })()}
+
           {/* Opsi Bayar Campuran */}
           {paymentMethods.length > 1 && (
             <div className="space-y-2.5 rounded-xl border border-gray-200 px-3.5 py-2.5">
@@ -2476,6 +2515,34 @@ export function CashierPage() {
           if (!submitting) setPendingCheckoutConfirm(null);
         }}
       />
+
+      {(() => {
+        const qrisCfg = qrisModalOpen
+          ? loadMerchantQrisConfig(dashboard?.store?.id ?? 'default')
+          : null;
+        if (!qrisCfg) return null;
+        return (
+          <DynamicQrisModal
+            open={qrisModalOpen}
+            storeId={dashboard?.store?.id ?? 'default'}
+            config={qrisCfg}
+            baseAmount={grandTotal}
+            onClose={() => setQrisModalOpen(false)}
+            onConfirmPaid={(qrisResult: DynamicQrisResult, confirmedByApp?: string) => {
+              setQrisModalOpen(false);
+              const viaTag = confirmedByApp ? ` via ${confirmedByApp}` : '';
+              const refText =
+                qrisResult.unique_discount > 0
+                  ? `QRIS-DINAMIS${viaTag} (Diskon Unik -Rp${qrisResult.unique_discount})`
+                  : `QRIS-DINAMIS${viaTag}`;
+              void executeCheckout(qrisResult.payable_amount, {
+                extraOrderDiscount: qrisResult.unique_discount,
+                reference: refText,
+              });
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

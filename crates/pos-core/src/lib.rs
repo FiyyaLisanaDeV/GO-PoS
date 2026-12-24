@@ -1,8 +1,10 @@
 pub mod error;
 pub mod escpos;
 pub mod hlc;
+pub mod license;
 pub mod models;
 pub mod pricing;
+pub mod qris;
 pub mod rbac;
 
 pub use error::{DomainError, DomainResult};

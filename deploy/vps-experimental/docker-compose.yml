@@ -12,7 +12,43 @@ services:
       - /srv/gopos-releases:/srv/gopos-releases:ro
       - caddy_data:/data
       - caddy_config:/config
+    depends_on:
+      - license-server
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: gopos-exp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gopos_license
+      POSTGRES_USER: gopos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gopos -d gopos_license"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  license-server:
+    build:
+      context: ../..
+      dockerfile: services/license-server/Dockerfile
+    container_name: gopos-exp-license-server
+    restart: unless-stopped
+    environment:
+      PORT: "8090"
+      DATABASE_URL: postgres://gopos:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/gopos_license
+      LICENSE_ADMIN_TOKEN: ${LICENSE_ADMIN_TOKEN:-CHANGE_ME_STRONG_ADMIN_TOKEN}
+      LICENSE_ED25519_SEED_HEX: ${LICENSE_ED25519_SEED_HEX:-}
+      BILLING_STATIC_QRIS: ${BILLING_STATIC_QRIS:-}
+      RUST_LOG: license_server=info,tower_http=info
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   caddy_data:
   caddy_config:
+  postgres_data:

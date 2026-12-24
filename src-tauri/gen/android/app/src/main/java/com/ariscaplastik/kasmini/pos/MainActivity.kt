@@ -3,6 +3,7 @@ package com.ariscaplastik.kasmini.pos
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -62,6 +63,21 @@ class MainActivity : TauriActivity() {
     super.onWebViewCreate(webView)
     appWebView = webView
     webView.addJavascriptInterface(AriscaNativeBridge(), "AriscaNative")
+    QrisNotificationBus.setListener { captured ->
+      val jsonPayload = captured.toJson().toString()
+      mainHandler.post {
+        val wv = appWebView ?: return@post
+        if (isFinishing || isDestroyed) return@post
+        try {
+          wv.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('arisca:qris-notification', { detail: $jsonPayload }));",
+            null
+          )
+        } catch (_: Exception) {
+          // Ignore if WebView is detaching
+        }
+      }
+    }
   }
 
   private fun sharedCacheDir(): File {
@@ -82,6 +98,56 @@ class MainActivity : TauriActivity() {
   }
 
   private inner class AriscaNativeBridge {
+    @JavascriptInterface
+    fun isNotificationListenerEnabled(): Boolean {
+      return try {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        val target = ComponentName(this@MainActivity, QrisNotificationListenerService::class.java)
+        val expectedFull = target.flattenToString()
+        val expectedShort = target.flattenToShortString()
+        flat.split(":").any { entry ->
+          val trimmed = entry.trim()
+          trimmed.equals(expectedFull, ignoreCase = true) ||
+            trimmed.equals(expectedShort, ignoreCase = true) ||
+            (trimmed.startsWith("$packageName/") && trimmed.endsWith("QrisNotificationListenerService"))
+        }
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    @JavascriptInterface
+    fun openNotificationListenerSettings(): String {
+      return try {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        "opened"
+      } catch (e: Exception) {
+        "error:${e.message ?: "unknown"}"
+      }
+    }
+
+    @JavascriptInterface
+    fun openAppInfoSettings(): String {
+      return try {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+          data = Uri.fromParts("package", packageName, null)
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        "opened"
+      } catch (e: Exception) {
+        "error:${e.message ?: "unknown"}"
+      }
+    }
+
+    @JavascriptInterface
+    fun getRecentQrisNotificationsJson(): String {
+      return QrisNotificationBus.snapshotJson()
+    }
+
     @JavascriptInterface
     fun requestBluetoothPermissions(): String {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
@@ -642,6 +708,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    QrisNotificationBus.setListener(null)
     for (wv in activePrintWebViews) {
       try {
         wv.destroy()

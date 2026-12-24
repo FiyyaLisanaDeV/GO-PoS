@@ -223,6 +223,8 @@ pub fn run() {
             commands::activate_staged_patch_now,
             commands::confirm_patch_boot_healthy,
             commands::rollback_web_patch,
+            commands::validate_qris_payload,
+            commands::generate_dynamic_qris,
             // Enterprise 4-Module Zero-Trust JWT & Anti-Fraud Commands
             enterprise_commands::enterprise_login_password,
             enterprise_commands::enterprise_login_pin,
