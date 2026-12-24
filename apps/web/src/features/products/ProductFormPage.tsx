@@ -728,18 +728,16 @@ export function ProductFormPage() {
           </>
         )}
 
-        {/* Sticky Save CTA */}
-        <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-gray-200/80 bg-white/95 px-4 py-3 backdrop-blur-md md:left-[78px] lg:left-[var(--sidebar-w,4.75rem)] transition-[left] duration-200 ease-out">
-          <div className="mx-auto max-w-md">
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-lg hover:bg-[#0E3B2F]"
-            >
-              <Save className="h-4 w-4" />
-              <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
-            </button>
-          </div>
+        {/* Inline Save CTA */}
+        <div className="pt-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-60 transition"
+          >
+            <Save className="h-4 w-4" />
+            <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
+          </button>
         </div>
       </form>
 

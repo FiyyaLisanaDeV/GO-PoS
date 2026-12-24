@@ -218,15 +218,13 @@ export function ExpensesPage() {
             </div>
           </div>
 
-          <div className="fixed bottom-16 left-0 right-0 z-20 border-t border-gray-200/80 bg-white/95 px-4 py-2.5 backdrop-blur-md md:bottom-0 md:left-[78px] lg:left-[var(--sidebar-w,4.75rem)] transition-[left] duration-200 ease-out">
-            <div className="mx-auto max-w-md">
-              <button
-                type="submit"
-                className="w-full rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-lg"
-              >
-                Simpan Pengeluaran
-              </button>
-            </div>
+          <div className="pt-2">
+            <button
+              type="submit"
+              className="w-full rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] transition"
+            >
+              Simpan Pengeluaran
+            </button>
           </div>
         </form>
       </div>
@@ -235,8 +233,22 @@ export function ExpensesPage() {
 
   /* LIST PENGELUARAN */
   return (
-    <div className="flex min-h-dvh flex-col pb-24">
-      <PageHeader title="List Pengeluaran" curved={false} />
+    <div className="flex min-h-dvh flex-col pb-8">
+      <PageHeader
+        title="List Pengeluaran"
+        curved={false}
+        rightAction={
+          !isReadOnly ? (
+            <button
+              type="button"
+              onClick={() => openForm()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+            >
+              + Tambah Pengeluaran
+            </button>
+          ) : undefined
+        }
+      />
 
       <main className="mx-auto w-full max-w-5xl space-y-3 p-4">
         {isReadOnly && (
@@ -376,20 +388,6 @@ export function ExpensesPage() {
           ))}
         </div>
       </main>
-
-      {!isReadOnly && (
-        <div className="fixed bottom-16 left-0 right-0 z-20 border-t border-gray-200/80 bg-white/95 px-4 py-2.5 backdrop-blur-md md:bottom-0 md:left-[78px] lg:left-[var(--sidebar-w,4.75rem)] transition-[left] duration-200 ease-out">
-          <div className="mx-auto max-w-md">
-            <button
-              type="button"
-              onClick={() => openForm()}
-              className="w-full rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-lg"
-            >
-              Tambah Pengeluaran
-            </button>
-          </div>
-        </div>
-      )}
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Hapus Pengeluaran"

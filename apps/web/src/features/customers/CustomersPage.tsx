@@ -90,8 +90,20 @@ export function CustomersPage() {
     : [];
 
   return (
-    <div className="flex min-h-dvh flex-col pb-24">
-      <PageHeader title="Kelola Pelanggan" curved={false} />
+    <div className="flex min-h-dvh flex-col pb-8">
+      <PageHeader
+        title="Kelola Pelanggan"
+        curved={false}
+        rightAction={
+          <button
+            type="button"
+            onClick={() => openEditor()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+          >
+            + Tambah Pelanggan
+          </button>
+        }
+      />
 
       <main className="mx-auto w-full max-w-5xl space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -181,18 +193,6 @@ export function CustomersPage() {
           ))}
         </div>
       </main>
-
-      <div className="fixed bottom-16 left-0 right-0 z-20 border-t border-gray-200/80 bg-white/95 px-4 py-2.5 backdrop-blur-md md:bottom-0 md:left-[78px] lg:left-[var(--sidebar-w,4.75rem)] transition-[left] duration-200 ease-out">
-        <div className="mx-auto max-w-md">
-          <button
-            type="button"
-            onClick={() => openEditor()}
-            className="w-full rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-lg"
-          >
-            Tambah Pelanggan
-          </button>
-        </div>
-      </div>
 
       {/* Riwayat & Piutang Pelanggan Modal */}
       <ModalDialog

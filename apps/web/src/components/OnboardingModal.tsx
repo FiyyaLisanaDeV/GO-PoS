@@ -142,7 +142,7 @@ export function OnboardingModal() {
             },
             {
               title: '3. Terima Pembayaran & Cetak Struk',
-              desc: 'Klik "Bayar Sekarang", ketik nominal uang pembeli (otomatis berformat Rp. 1,000,000), lalu cetak struk atau kirim ke WhatsApp pembeli.',
+              desc: 'Klik "Checkout / Bayar", ketik nominal uang pembeli (otomatis berformat Rp. 1,000,000), lalu cetak struk atau kirim ke WhatsApp pembeli.',
             },
             {
               title: '4. Tutup Kasir Saat Selesai Jaga',

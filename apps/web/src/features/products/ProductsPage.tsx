@@ -123,10 +123,32 @@ export function ProductsPage() {
   const activeCategoryName = categories.find((c) => c.id === categoryId)?.name;
 
   return (
-    <div className="flex min-h-dvh flex-col pb-24">
+    <div className="flex min-h-dvh flex-col pb-8">
       {/* Curved Header with 3 Pill Tabs matching 1000018814.jpg / 1000018816.jpg / 1000018818.jpg */}
       <PageHeader
         title="Kelola Produk"
+        rightAction={
+          canManage ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab === 'produk') navigate('/products/new');
+                else if (activeTab === 'kategori') setAddCatOpen(true);
+                else void openFavPicker();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+            >
+              <Plus className="h-4 w-4" />
+              <span>
+                {activeTab === 'produk'
+                  ? 'Tambah Produk'
+                  : activeTab === 'kategori'
+                    ? 'Tambah Kategori'
+                    : 'Tambah Favorit'}
+              </span>
+            </button>
+          ) : undefined
+        }
         bottomSlot={
           <div className="grid grid-cols-3 rounded-full bg-[#0E3B2F] p-1">
             {(
@@ -420,32 +442,6 @@ export function ProductsPage() {
           </div>
         )}
       </main>
-
-      {/* Bottom Sticky CTA */}
-      {canManage && (
-        <div className="fixed bottom-16 left-0 right-0 z-20 border-t border-gray-200/80 bg-white/95 px-4 py-2.5 backdrop-blur-md md:bottom-0 md:left-[78px] lg:left-[var(--sidebar-w,4.75rem)] transition-[left] duration-200 ease-out">
-          <div className="mx-auto max-w-md">
-            <button
-              type="button"
-              onClick={() => {
-                if (activeTab === 'produk') navigate('/products/new');
-                else if (activeTab === 'kategori') setAddCatOpen(true);
-                else void openFavPicker();
-              }}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-lg hover:bg-[#0E3B2F]"
-            >
-              <Plus className="h-5 w-5" />
-              <span>
-                {activeTab === 'produk'
-                  ? 'Tambah Produk'
-                  : activeTab === 'kategori'
-                    ? 'Tambah Kategori'
-                    : 'Tambah Favorit'}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Filter Berdasarkan Kategori Modal (matching 1000018820.jpg) */}
       <ModalDialog

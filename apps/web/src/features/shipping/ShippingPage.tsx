@@ -227,15 +227,13 @@ export function ShippingPage() {
           </div>
         )}
 
-        <div className="fixed bottom-16 left-0 right-0 z-20 border-t border-gray-200/80 bg-white/95 px-4 py-2.5 backdrop-blur-md md:bottom-0 md:left-[78px] lg:left-[var(--sidebar-w,4.75rem)] transition-[left] duration-200 ease-out">
-          <div className="mx-auto max-w-md">
-            <button
-              type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-lg"
-            >
-              <Printer className="h-4 w-4" /> Cetak Label Resi
-            </button>
-          </div>
+        <div className="pt-2">
+          <button
+            type="submit"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] transition"
+          >
+            <Printer className="h-4 w-4" /> Cetak Label Resi
+          </button>
         </div>
       </form>
 

@@ -26,8 +26,11 @@ describe('Layer 3.2 — UI CashierPage & TransactionsPage (Buttons, Inputs & Che
       expect(usePosStore.getState().cart.length).toBeGreaterThan(0);
     });
 
-    // Click primary checkout button ("Bayar")
-    const bayarBtns = screen.getAllByRole('button', { name: /Bayar|Checkout/i });
+    // Verify clean bottom: only 1 primary Checkout/Bayar button, no duplicate "Bayar Sekarang" or footer strip
+    const bayarBtns = screen.getAllByRole('button', { name: /Checkout \/ Bayar/i });
+    expect(bayarBtns).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Bayar Sekarang/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Pintasan Keyboard Kasir/i)).not.toBeInTheDocument();
     fireEvent.click(bayarBtns[0]);
 
     // Enable Split Payment and verify our new visible labels exist

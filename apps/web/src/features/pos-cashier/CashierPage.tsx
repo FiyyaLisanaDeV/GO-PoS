@@ -616,8 +616,15 @@ export function CashierPage() {
           break;
         case 'F7':
           e.preventDefault();
-          orderDiscountRef.current?.focus();
-          orderDiscountRef.current?.select();
+          if (cart.length > 0) {
+            if (!checkoutOpen) {
+              void openCheckoutModal();
+            }
+            window.setTimeout(() => {
+              orderDiscountRef.current?.focus();
+              orderDiscountRef.current?.select();
+            }, 80);
+          }
           break;
         case 'F8':
           e.preventDefault();
@@ -691,15 +698,6 @@ export function CashierPage() {
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Transaksi Baru</span>
               <kbd className="hidden rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px] sm:inline">F9</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScannerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold hover:bg-white/25 transition"
-            >
-              <ScanBarcode className="h-4 w-4" />
-              <span>Scan</span>
-              <kbd className="hidden rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px] sm:inline">F8</kbd>
             </button>
           </div>
         }
@@ -1161,8 +1159,13 @@ export function CashierPage() {
                 key: 'F7',
                 label: 'Potongan',
                 onClick: () => {
-                  orderDiscountRef.current?.focus();
-                  orderDiscountRef.current?.select();
+                  if (cart.length > 0) {
+                    if (!checkoutOpen) void openCheckoutModal();
+                    window.setTimeout(() => {
+                      orderDiscountRef.current?.focus();
+                      orderDiscountRef.current?.select();
+                    }, 80);
+                  }
                 },
               },
               { key: 'F9', label: 'Reset', onClick: startNewTransaction },
@@ -1320,79 +1323,9 @@ export function CashierPage() {
               })
             )}
           </div>
-
-          {/* Ringkasan Tagihan & Tombol Bayar */}
-          <div className="space-y-2.5 border-t border-gray-200 bg-[#F9FAFB] p-4">
-            <div className="flex items-center justify-between text-xs text-gray-600">
-              <span>Subtotal Belanja</span>
-              <span className="font-bold text-gray-900">{formatRp(subtotal)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-2 text-xs text-gray-600">
-              <label htmlFor="order-discount">
-                Potongan Nota <kbd className="hidden rounded bg-gray-200 px-1 font-mono text-[10px] sm:inline">F7</kbd>
-              </label>
-              <CurrencyInput
-                ref={orderDiscountRef}
-                id="order-discount"
-                value={orderDiscount}
-                allowEmptyZero
-                placeholder="Rp. 0"
-                onValueChange={setOrderDiscount}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void openCheckoutModal();
-                  }
-                }}
-                className="w-40 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-right text-xs font-bold text-gray-800"
-              />
-            </div>
-            {taxAmount > 0 && (
-              <div className="flex items-center justify-between text-xs text-gray-600">
-                <span>PPN ({(taxRateBps / 100).toFixed(1)}%)</span>
-                <span className="font-bold text-gray-900">{formatRp(taxAmount)}</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between border-t border-gray-200 pt-2.5 text-lg font-black text-gray-900">
-              <span>Total Tagihan</span>
-              <span className="text-[#1F7A5A]">{formatRp(grandTotal)}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('tap');
-                void openCheckoutModal();
-              }}
-              disabled={cart.length === 0}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-4 text-base font-extrabold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-40 transition"
-            >
-              <span className="tabular-nums">Bayar Sekarang • {formatRp(grandTotal)}</span>
-              <kbd className="hidden rounded-md bg-white/20 px-2 py-0.5 font-mono text-xs sm:inline">F2</kbd>
-            </button>
-          </div>
         </section>
         </div>
       </main>
-
-      {/* Windows Desktop Keyboard Shortcut Strip */}
-      <footer
-        aria-label="Pintasan Keyboard Kasir"
-        className="hidden lg:flex items-center justify-between border-t border-gray-200/80 bg-white/95 px-5 py-2 text-[11px] font-semibold text-gray-500 backdrop-blur-xs"
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F2</kbd> Cari / Scan</span>
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F4</kbd> Diskon</span>
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F8</kbd> Parkir Nota</span>
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">F9</kbd> Bayar</span>
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">Esc</kbd> Tutup Modal</span>
-        </div>
-        <div className="flex items-center gap-3 text-gray-400">
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">Ctrl+K</kbd> Pindah Menu</span>
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">Ctrl+B</kbd> Sidebar</span>
-          <span><kbd className="rounded border border-gray-200 bg-[#F4F6F8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">F1</kbd> Bantuan</span>
-        </div>
-      </footer>
 
       {/* Pilih Varian / Satuan */}
       <ModalDialog
@@ -1504,6 +1437,43 @@ export function CashierPage() {
                 );
               })}
             </div>
+          </div>
+
+          {/* Rincian Subtotal, Potongan Nota & PPN */}
+          <div className="space-y-2 rounded-2xl border border-gray-100 bg-[#F9FAFB] px-4 py-3 text-xs text-gray-600">
+            <div className="flex items-center justify-between">
+              <span>Subtotal Belanja</span>
+              <span className="font-bold tabular-nums text-gray-900">{formatRp(subtotal)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="order-discount" className="font-semibold text-gray-700">
+                Potongan Nota <kbd className="hidden rounded bg-gray-200 px-1 font-mono text-[10px] sm:inline">F7</kbd>
+              </label>
+              <CurrencyInput
+                ref={orderDiscountRef}
+                id="order-discount"
+                value={orderDiscount}
+                allowEmptyZero
+                placeholder="Rp. 0"
+                onValueChange={(nextDiscount) => {
+                  const prevTotal = grandTotal;
+                  const nextTaxable = Math.max(0, subtotal - nextDiscount);
+                  const nextTax = taxRateBps > 0 ? Math.round((nextTaxable * taxRateBps) / 10000) : 0;
+                  const nextTotal = nextTaxable + nextTax;
+                  setOrderDiscount(nextDiscount);
+                  if (paidAmount === prevTotal) {
+                    setPaidAmount(nextTotal);
+                  }
+                }}
+                className="w-40 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-right text-xs font-bold text-gray-800"
+              />
+            </div>
+            {taxAmount > 0 && (
+              <div className="flex items-center justify-between">
+                <span>PPN ({(taxRateBps / 100).toFixed(1)}%)</span>
+                <span className="font-bold tabular-nums text-gray-900">{formatRp(taxAmount)}</span>
+              </div>
+            )}
           </div>
 
           {/* Total Tagihan */}
