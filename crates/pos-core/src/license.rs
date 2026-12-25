@@ -54,8 +54,8 @@ impl SubscriptionTier {
         match self {
             SubscriptionTier::Trial => 0,
             SubscriptionTier::TestSandbox => 1_500,
-            SubscriptionTier::ProMonthly => 79_000,
-            SubscriptionTier::ProAnnual => 790_000, // Hemat 2 bulan
+            SubscriptionTier::ProMonthly => 80_000,
+            SubscriptionTier::ProAnnual => 800_000, // Hemat 2 bulan
             SubscriptionTier::BisnisMonthly => 199_000,
             SubscriptionTier::BisnisAnnual => 1_990_000, // Hemat 2 bulan
         }

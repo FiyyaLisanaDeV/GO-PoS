@@ -3,14 +3,17 @@ mod db;
 
 use axum::{
     body::Bytes,
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Path, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64URL, engine::general_purpose::STANDARD as B64, Engine as _};
-use db::{InstallPingInput, InvoiceRecord, LicenseDb, LicenseRecord, TelemetrySummary};
+use db::{
+    InstallPingInput, InvoiceRecord, LicenseDb, LicenseRecord, SecurityEventRecord,
+    TelemetrySummary,
+};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
 use pos_core::{
     license::{
@@ -27,6 +30,7 @@ use pos_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     net::SocketAddr,
     sync::{Arc, Mutex},
     time::{SystemTime, UNIX_EPOCH},
@@ -39,7 +43,8 @@ const SETTING_BILLING_STATIC_QRIS: &str = "billing_static_qris";
 const ADMIN_COOKIE_NAME: &str = "gopos_admin_session";
 const ADMIN_SESSION_TTL_SECS: i64 = 12 * 3600; // 12 jam
 const MAX_LOGIN_FAILURES: usize = 5;
-const LOGIN_LOCKOUT_WINDOW_SECS: i64 = 300; // 5 menit
+const LOGIN_LOCKOUT_WINDOW_SECS: i64 = 600; // 10 menit per-IP
+const MAX_PENDING_INVOICES_PER_DEVICE: i64 = 2;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -50,7 +55,7 @@ pub struct AppState {
     pub admin_password: String,
     pub env_billing_static_qris: Option<String>,
     pub enable_test_sandbox_tier: bool,
-    pub failed_logins: Arc<Mutex<Vec<i64>>>,
+    pub rate_buckets: Arc<Mutex<HashMap<String, Vec<i64>>>>,
 }
 
 #[derive(Debug)]
@@ -302,23 +307,97 @@ fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<String> {
     )))
 }
 
+fn extract_client_ip(headers: &HeaderMap) -> String {
+    if let Some(ip) = headers.get("cf-connecting-ip").and_then(|v| v.to_str().ok()) {
+        let t = ip.trim();
+        if !t.is_empty() {
+            return t.chars().take(64).collect();
+        }
+    }
+    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+        if let Some(first) = xff.split(',').next() {
+            let t = first.trim();
+            if !t.is_empty() {
+                return t.chars().take(64).collect();
+            }
+        }
+    }
+    "direct".to_string()
+}
+
+fn check_and_record_rate_limit(
+    state: &AppState,
+    bucket_key: &str,
+    max_hits: usize,
+    window_secs: i64,
+    now: i64,
+) -> bool {
+    let mut map = state.rate_buckets.lock().unwrap_or_else(|e| e.into_inner());
+    let entry = map.entry(bucket_key.to_string()).or_default();
+    entry.retain(|&ts| now - ts <= window_secs);
+    if entry.len() >= max_hits {
+        return false;
+    }
+    entry.push(now);
+    true
+}
+
+async fn log_sec_event(
+    state: &AppState,
+    event_type: &str,
+    severity: &str,
+    source_ip: &str,
+    install_id: &str,
+    detail: &str,
+    now: i64,
+) {
+    let event_id = format!("sec_{}", ulid::Ulid::generate());
+    let _ = state
+        .db
+        .record_security_event(
+            &event_id,
+            event_type,
+            severity,
+            &sanitize_str(source_ip, 64),
+            &sanitize_str(install_id, 64),
+            &sanitize_str(detail, 240),
+            now,
+        )
+        .await;
+}
+
 async fn admin_login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<AdminLoginRequest>,
 ) -> Response {
     let now = now_unix();
-    {
-        let mut fails = state.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
+    let ip = extract_client_ip(&headers);
+    let fail_key = format!("admin_fail:{ip}");
+    let locked_out = {
+        let mut map = state.rate_buckets.lock().unwrap_or_else(|e| e.into_inner());
+        let fails = map.entry(fail_key.clone()).or_default();
         fails.retain(|&ts| now - ts <= LOGIN_LOCKOUT_WINDOW_SECS);
-        if fails.len() >= MAX_LOGIN_FAILURES {
-            return (
-                StatusCode::TOO_MANY_REQUESTS,
-                Json(serde_json::json!({
-                    "error": "Terlalu banyak percobaan login gagal. Coba lagi dalam 5 menit."
-                })),
-            )
-                .into_response();
-        }
+        fails.len() >= MAX_LOGIN_FAILURES
+    };
+    if locked_out {
+        log_sec_event(
+            &state,
+            "ADMIN_BRUTEFORCE",
+            "HIGH",
+            &ip,
+            "",
+            "IP terkunci sementara karena 5x percobaan login admin gagal.",
+            now,
+        )
+        .await;
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(serde_json::json!({
+                "error": "Terlalu banyak percobaan login gagal dari IP Anda. Coba lagi dalam 10 menit."
+            })),
+        )
+            .into_response();
     }
 
     let user_ok = constant_time_eq(req.username.trim(), &state.admin_username);
@@ -326,8 +405,20 @@ async fn admin_login(
         || constant_time_eq(&req.password, &state.admin_token);
 
     if !user_ok || !pass_ok {
-        let mut fails = state.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
-        fails.push(now);
+        {
+            let mut map = state.rate_buckets.lock().unwrap_or_else(|e| e.into_inner());
+            map.entry(fail_key).or_default().push(now);
+        }
+        log_sec_event(
+            &state,
+            "ADMIN_LOGIN_FAILED",
+            "MEDIUM",
+            &ip,
+            "",
+            &format!("Login gagal untuk username '{}'", sanitize_str(req.username.trim(), 32)),
+            now,
+        )
+        .await;
         return (
             StatusCode::UNAUTHORIZED,
             Json(serde_json::json!({
@@ -395,6 +486,7 @@ async fn admin_panel_page() -> Html<&'static str> {
 
 async fn start_trial(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<StartTrialRequest>,
 ) -> ApiResult<Json<LicenseRefreshResponse>> {
     if req.device_id.trim().is_empty() || req.store_name.trim().is_empty() {
@@ -403,6 +495,22 @@ async fn start_trial(
         )));
     }
     let now = now_unix();
+    let ip = extract_client_ip(&headers);
+    if !check_and_record_rate_limit(&state, &format!("trial:{ip}"), 5, 86_400, now) {
+        log_sec_event(
+            &state,
+            "TRIAL_RATE_LIMIT",
+            "HIGH",
+            &ip,
+            req.device_id.trim(),
+            "Melebihi batas 5 permintaan aktivasi trial per hari dari 1 IP.",
+            now,
+        )
+        .await;
+        return Err(ApiError(DomainError::Conflict(
+            "Batas aktivasi trial harian tercapai. Hubungi CS GO PoS bila butuh bantuan.".into(),
+        )));
+    }
     let rec = state
         .db
         .get_or_create_trial(
@@ -436,6 +544,7 @@ async fn refresh_lease(
 
 async fn create_billing_invoice(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<CreateInvoiceRequest>,
 ) -> ApiResult<Json<InvoiceRecord>> {
     if req.tier == SubscriptionTier::Trial {
@@ -448,6 +557,44 @@ async fn create_billing_invoice(
             "Paket test_sandbox hanya aktif di server experimental".into(),
         )));
     }
+    let now = now_unix();
+    let ip = extract_client_ip(&headers);
+    if !check_and_record_rate_limit(&state, &format!("inv:{ip}"), 6, 3600, now) {
+        log_sec_event(
+            &state,
+            "INVOICE_RATE_LIMIT",
+            "HIGH",
+            &ip,
+            req.device_id.trim(),
+            "Melebihi batas 6 pembuatan invoice per jam dari 1 IP.",
+            now,
+        )
+        .await;
+        return Err(ApiError(DomainError::Conflict(
+            "Terlalu banyak pembuatan tagihan dalam 1 jam. Selesaikan tagihan aktif terlebih dahulu.".into(),
+        )));
+    }
+
+    let pending_count = state
+        .db
+        .count_pending_invoices_for_device(req.device_id.trim(), now)
+        .await?;
+    if pending_count >= MAX_PENDING_INVOICES_PER_DEVICE {
+        log_sec_event(
+            &state,
+            "INVOICE_POOL_GUARD",
+            "MEDIUM",
+            &ip,
+            req.device_id.trim(),
+            "Mencoba membuat >2 invoice PENDING sekaligus untuk 1 perangkat.",
+            now,
+        )
+        .await;
+        return Err(ApiError(DomainError::Conflict(
+            "Masih ada tagihan QRIS aktif yang belum dibayar. Selesaikan atau tunggu 30 menit.".into(),
+        )));
+    }
+
     let rec = state
         .db
         .find_license_by_device(req.device_id.trim())
@@ -458,7 +605,6 @@ async fn create_billing_invoice(
             ))
         })?;
 
-    let now = now_unix();
     let base_amount = req.tier.base_price_idr();
     let active_payables = state.db.list_active_pending_payable_amounts(now).await?;
     let invoice_id = format!("INV-{}", ulid::Ulid::generate());
@@ -675,8 +821,26 @@ fn csv_escape(val: &str) -> String {
 
 async fn telemetry_ping(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<TelemetryPingRequest>,
 ) -> ApiResult<Json<serde_json::Value>> {
+    let now = now_unix();
+    let ip = extract_client_ip(&headers);
+    if !check_and_record_rate_limit(&state, &format!("ping:{ip}"), 15, 60, now) {
+        log_sec_event(
+            &state,
+            "TELEMETRY_RATE_LIMIT",
+            "MEDIUM",
+            &ip,
+            req.install_id.trim(),
+            "Melebihi batas 15 ping telemetry per menit dari 1 IP.",
+            now,
+        )
+        .await;
+        return Err(ApiError(DomainError::Conflict(
+            "Rate limit telemetry tercapai.".into(),
+        )));
+    }
     let install_id = req.install_id.trim();
     if install_id.len() < 6
         || install_id.len() > 64
@@ -741,7 +905,6 @@ async fn telemetry_ping(
         tx_count_30d: req.tx_count_30d.clamp(0, 10_000_000),
     };
 
-    let now = now_unix();
     let (rec, is_new_install) = state.db.record_install_ping(&input, now).await?;
     Ok(Json(serde_json::json!({
         "ok": true,
@@ -753,8 +916,16 @@ async fn telemetry_ping(
 
 async fn telemetry_download_click(
     State(state): State<AppState>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> ApiResult<Json<serde_json::Value>> {
+    let now = now_unix();
+    let ip = extract_client_ip(&headers);
+    if !check_and_record_rate_limit(&state, &format!("dl:{ip}"), 20, 60, now) {
+        return Err(ApiError(DomainError::Conflict(
+            "Rate limit klik unduh tercapai.".into(),
+        )));
+    }
     let parsed: DownloadClickRequest = serde_json::from_slice(&body).unwrap_or_default();
     let source = sanitize_str(
         if parsed.source.trim().is_empty() {
@@ -769,7 +940,6 @@ async fn telemetry_download_click(
         _ => "android",
     };
     let event_id = format!("evt_{}", ulid::Ulid::generate());
-    let now = now_unix();
     state
         .db
         .record_download_click(&event_id, &source, platform, now)
@@ -787,6 +957,45 @@ async fn admin_telemetry_summary(
     require_admin(&state, &headers)?;
     let summary = state.db.get_telemetry_summary(now_unix()).await?;
     Ok(Json(summary))
+}
+
+async fn admin_list_security_events(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Vec<SecurityEventRecord>>> {
+    require_admin(&state, &headers)?;
+    let list = state.db.list_recent_security_events(100).await?;
+    Ok(Json(list))
+}
+
+async fn admin_revoke_license(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(device_id): Path<String>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let admin_user = require_admin(&state, &headers)?;
+    let now = now_unix();
+    let ip = extract_client_ip(&headers);
+    let trimmed = device_id.trim();
+    if trimmed.is_empty() {
+        return Err(DomainError::Validation("device_id wajib diisi".into()).into());
+    }
+    let updated = state.db.revoke_license_by_device(trimmed, now).await?;
+    log_sec_event(
+        &state,
+        "LICENSE_REVOKED",
+        "HIGH",
+        &ip,
+        trimmed,
+        &format!("Lisensi dicabut oleh admin '{admin_user}'."),
+        now,
+    )
+    .await;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "device_id": trimmed,
+        "revoked": updated,
+    })))
 }
 
 async fn admin_telemetry_export_csv(
@@ -852,12 +1061,18 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/admin/me", get(admin_me))
         .route("/v1/admin/telemetry/summary", get(admin_telemetry_summary))
         .route("/v1/admin/telemetry/export.csv", get(admin_telemetry_export_csv))
+        .route("/v1/admin/security/events", get(admin_list_security_events))
+        .route(
+            "/v1/admin/licenses/{device_id}/revoke",
+            post(admin_revoke_license),
+        )
         .route(
             "/v1/admin/settings/qris",
             get(admin_get_qris_setting).put(admin_put_qris_setting),
         )
         .route("/v1/admin/invoices", get(admin_list_invoices))
         .route("/v1/admin/invoices/{id}/approve", post(admin_approve_invoice))
+        .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(cors)
         .with_state(state)
 }
@@ -929,7 +1144,7 @@ async fn main() {
         admin_password,
         env_billing_static_qris,
         enable_test_sandbox_tier,
-        failed_logins: Arc::new(Mutex::new(Vec::new())),
+        rate_buckets: Arc::new(Mutex::new(HashMap::new())),
     };
 
     let port: u16 = std::env::var("PORT")
@@ -966,7 +1181,7 @@ mod tests {
             admin_password: "MyStrongPassword!2026".into(),
             env_billing_static_qris: None,
             enable_test_sandbox_tier: true,
-            failed_logins: Arc::new(Mutex::new(Vec::new())),
+            rate_buckets: Arc::new(Mutex::new(HashMap::new())),
         };
 
         // 0. Verifikasi Login Cookie Ed25519-signed
@@ -999,6 +1214,7 @@ mod tests {
         // 2. Mulai Trial 14 hari
         let Json(trial_res) = start_trial(
             State(state.clone()),
+            HeaderMap::new(),
             Json(StartTrialRequest {
                 tenant_id: "ten_1".into(),
                 store_name: "Toko Plastik Jaya".into(),
@@ -1015,6 +1231,7 @@ mod tests {
         // 3. Buat Invoice TestSandbox (Rp 1.500 - Diskon Unik) memakai QRIS Statis dari DB
         let Json(inv) = create_billing_invoice(
             State(state.clone()),
+            HeaderMap::new(),
             Json(CreateInvoiceRequest {
                 device_id: "android-dev-01".into(),
                 tier: SubscriptionTier::TestSandbox,
@@ -1028,10 +1245,32 @@ mod tests {
         assert_eq!(inv.payable_amount_idr, 1_500 - inv.unique_discount_idr);
         assert!(inv.qris_payload.as_deref().unwrap().contains("010212"));
 
+        // 3b. Anti-exhaustion check: buat invoice ke-2 (diizinkan) lalu ke-3 (harus ditolak)
+        let _ = create_billing_invoice(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(CreateInvoiceRequest {
+                device_id: "android-dev-01".into(),
+                tier: SubscriptionTier::ProMonthly,
+            }),
+        )
+        .await
+        .expect("second pending invoice allowed");
+        let third_inv = create_billing_invoice(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(CreateInvoiceRequest {
+                device_id: "android-dev-01".into(),
+                tier: SubscriptionTier::ProMonthly,
+            }),
+        )
+        .await;
+        assert!(third_inv.is_err(), "third concurrent PENDING invoice must be blocked");
+
         // 4. Admin 1-klik Approve -> Lisensi otomatis menjadi ACTIVE
         let Json(approved) = admin_approve_invoice(
             State(state.clone()),
-            headers,
+            headers.clone(),
             Path(inv.invoice_id.clone()),
             Json(ApproveInvoiceRequest {
                 admin_name: "owner".into(),
@@ -1043,6 +1282,22 @@ mod tests {
         assert_eq!(approved["invoice"]["status"], "PAID");
         assert_eq!(approved["lease"]["license"]["state"], "ACTIVE");
         assert_eq!(approved["lease"]["license"]["tier"], "test_sandbox");
+
+        // 5. Admin 1-klik Revoke -> tercatat di security_events & lease menjadi REVOKED
+        let Json(revoked) = admin_revoke_license(
+            State(state.clone()),
+            headers.clone(),
+            Path("android-dev-01".to_string()),
+        )
+        .await
+        .expect("revoke license");
+        assert_eq!(revoked["revoked"], true);
+
+        let Json(events) = admin_list_security_events(State(state), headers)
+            .await
+            .expect("security events");
+        assert!(events.iter().any(|e| e.event_type == "INVOICE_POOL_GUARD"));
+        assert!(events.iter().any(|e| e.event_type == "LICENSE_REVOKED"));
     }
 
     #[tokio::test]
@@ -1057,12 +1312,13 @@ mod tests {
             admin_password: "pass".into(),
             env_billing_static_qris: None,
             enable_test_sandbox_tier: true,
-            failed_logins: Arc::new(Mutex::new(Vec::new())),
+            rate_buckets: Arc::new(Mutex::new(HashMap::new())),
         };
 
         // 1. First install ping (pre-login, belum ada profil toko)
         let Json(p1) = telemetry_ping(
             State(state.clone()),
+            HeaderMap::new(),
             Json(TelemetryPingRequest {
                 install_id: "dev_android_001".into(),
                 platform: "android".into(),
@@ -1086,6 +1342,7 @@ mod tests {
         // 2. Repeat ping dari perangkat yang sama setelah login + input produk & transaksi -> jadi Hot Lead, total_installs tetap 1
         let Json(p2) = telemetry_ping(
             State(state.clone()),
+            HeaderMap::new(),
             Json(TelemetryPingRequest {
                 install_id: "dev_android_001".into(),
                 platform: "android".into(),
@@ -1109,6 +1366,7 @@ mod tests {
         // 3. Perangkat kedua (Windows, sudah ACTIVE)
         let Json(p3) = telemetry_ping(
             State(state.clone()),
+            HeaderMap::new(),
             Json(TelemetryPingRequest {
                 install_id: "dev_win_002".into(),
                 platform: "windows".into(),
@@ -1131,6 +1389,7 @@ mod tests {
         // 4. Download click beacon dari landing page
         let _ = telemetry_download_click(
             State(state.clone()),
+            HeaderMap::new(),
             Bytes::from_static(br#"{"source":"fiyya.cloud/hero","platform":"android"}"#),
         )
         .await

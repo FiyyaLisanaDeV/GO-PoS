@@ -64,9 +64,9 @@ const PLANS: Array<{
     badge: 'Khusus Test EXP',
     experimentalOnly: true,
   },
-  { tier: 'pro_monthly', name: 'GO PoS Pro', price: 79_000, period: '30 hari' },
-  { tier: 'pro_annual', name: 'GO PoS Pro Tahunan', price: 790_000, period: '365 hari', badge: 'Hemat 2 Bln' },
-  { tier: 'bisnis_monthly', name: 'GO PoS Bisnis', price: 199_000, period: '30 hari' },
+  { tier: 'pro_monthly', name: 'GO PoS Pro (Promo)', price: 80_000, period: '30 hari', badge: 'Promo' },
+  { tier: 'pro_annual', name: 'GO PoS Pro Tahunan', price: 800_000, period: '365 hari', badge: 'Hemat 2 Bln' },
+  { tier: 'bisnis_monthly', name: 'GO PoS Bisnis / Franchise', price: 199_000, period: '30 hari' },
   { tier: 'bisnis_annual', name: 'GO PoS Bisnis Tahunan', price: 1_990_000, period: '365 hari', badge: 'Hemat 2 Bln' },
 ];
 

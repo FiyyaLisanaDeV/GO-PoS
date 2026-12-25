@@ -14,6 +14,11 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { enterpriseApi } from '../services/enterprise/enterpriseApi';
+import {
+  getOrCreateLocalDeviceId,
+  loadCachedLicenseBundle,
+  startDeviceTrial,
+} from '../services/license/licenseClient';
 import { posApi } from '../services/transport';
 import { usePosStore } from '../stores/usePosStore';
 import { formatRoleLabel } from '../utils/format';
@@ -27,7 +32,7 @@ export function OnboardingModal() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [storeName, setStoreName] = useState('ARISCA PLASTIK');
+  const [storeName, setStoreName] = useState('');
   const [storeAddress, setStoreAddress] = useState('');
   const [storePhone, setStorePhone] = useState('');
   const [receiptHeader, setReceiptHeader] = useState('');
@@ -66,8 +71,9 @@ export function OnboardingModal() {
     }
     setSavingStep(true);
     try {
+      const cleanName = storeName.trim() || 'Toko GO PoS';
       await posApi.updateStore({
-        name: storeName.trim() || 'ARISCA PLASTIK',
+        name: cleanName,
         address: storeAddress.trim(),
         phone: storePhone.trim(),
         receipt_header: receiptHeader.trim(),
@@ -76,7 +82,17 @@ export function OnboardingModal() {
         allow_neg_stock: dashboard.store.allow_neg_stock,
       });
       await refreshDashboard();
-      showToast('Identitas toko disimpan');
+      // Auto-aktivasi Trial 14 Hari secara non-blocking saat profil bisnis pertama kali disimpan
+      if (!loadCachedLicenseBundle()) {
+        void startDeviceTrial({
+          tenant_id: dashboard.store.id || 'store_default',
+          store_name: cleanName,
+          device_id: getOrCreateLocalDeviceId(),
+        }).catch(() => {
+          // Offline-safe: tetap bisa lanjut onboarding meski tanpa internet
+        });
+      }
+      showToast('Identitas bisnis & cabang disimpan');
       setStep(2);
     } finally {
       setSavingStep(false);

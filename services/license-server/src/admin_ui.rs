@@ -188,6 +188,27 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
         </table>
       </div>
     </div>
+
+    <div class="card">
+      <h2>4. Log Keamanan &amp; Abuse Alerts (Live)</h2>
+      <p class="muted">Memantau percobaan brute-force login, rate-limit API, penyalahgunaan tagihan QRIS, serta pencabutan lisensi.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Jenis Insiden</th>
+              <th>Level</th>
+              <th>IP / Perangkat</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="secTbody">
+            <tr><td colspan="5" class="muted">Memuat log keamanan...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -212,8 +233,8 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
       if (!digits || digits.length < 8) return null;
       if (digits.startsWith('0')) digits = '62' + digits.slice(1);
       else if (!digits.startsWith('62')) digits = '62' + digits;
-      const nama = storeName ? storeName : 'Toko Anda';
-      const msg = 'Halo Kak ' + nama + ', terima kasih sudah menggunakan aplikasi kasir GO PoS! Jika butuh bantuan setup QRIS Dinamis, stok, atau ingin mengaktifkan Promo Launching Rp 30.000/bulan, silakan balas pesan ini ya.';
+      const nama = storeName ? storeName : 'Bapak/Ibu';
+      const msg = 'Halo Kak ' + nama + ', terima kasih sudah menggunakan GO PoS! Jika butuh bantuan setup Multi-Cabang, QRIS Dinamis, atau ingin mengaktifkan Promo Launching Rp 80.000/bulan, silakan balas pesan ini ya.';
       return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
     }
 
@@ -281,7 +302,42 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
 
     async function loadAll() {
       document.getElementById('err').textContent = '';
-      await Promise.all([loadTelemetry(), loadQrisSetting(), loadInvoices()]);
+      await Promise.all([loadTelemetry(), loadQrisSetting(), loadInvoices(), loadSecurityEvents()]);
+    }
+
+    async function loadSecurityEvents() {
+      try {
+        const res = await fetch('/v1/admin/security/events', { credentials: 'same-origin' });
+        if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
+        if (!res.ok) return;
+        const list = await res.json();
+        const tb = document.getElementById('secTbody');
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="5" class="muted">Aman — belum ada insiden abuse/tamper tercatat.</td></tr>';
+          return;
+        }
+        tb.innerHTML = list.map((ev) => {
+          const sevCls = ev.severity === 'HIGH' ? 'EXPIRED' : 'PENDING';
+          return '<tr>' +
+            '<td>' + fmtTimeAgo(ev.created_at_unix) + '</td>' +
+            '<td><code>' + esc(ev.event_type) + '</code></td>' +
+            '<td><span class="badge ' + sevCls + '">' + esc(ev.severity) + '</span></td>' +
+            '<td>' + esc(ev.source_ip || '-') + (ev.install_id ? '<br/><span class="muted">' + esc(ev.install_id) + '</span>' : '') + '</td>' +
+            '<td>' + esc(ev.detail) + '</td>' +
+          '</tr>';
+        }).join('');
+      } catch (_e) {}
+    }
+
+    async function revokeDevice(deviceId) {
+      if (!confirm('Cabut (REVOKE) lisensi perangkat ' + deviceId + '? Perangkat akan masuk mode blokir pada sinkronisasi berikutnya.')) return;
+      const res = await fetch('/v1/admin/licenses/' + encodeURIComponent(deviceId) + '/revoke', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
+      if (!res.ok) { alert('Gagal revoke: ' + res.status); return; }
+      await Promise.all([loadTelemetry(), loadSecurityEvents()]);
     }
 
     function setLeadFilter(filter, btn) {
@@ -356,7 +412,10 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
           '<td><span class="badge ' + stateCls + '">' + esc(r.license_state) + '</span><br/><span class="muted">' + esc(r.license_tier) + '</span></td>' +
           '<td>' + esc(r.platform) + ' • <code>v' + esc(r.app_version) + '</code><br/><span class="muted">' + esc(r.channel) + '</span></td>' +
           '<td>' + fmtTimeAgo(r.last_seen_unix) + '<br/><span class="muted">' + Number(r.ping_count || 1) + 'x ping</span></td>' +
-          '<td>' + (wa ? '<a class="wa-btn" target="_blank" rel="noopener" href="' + wa + '">Chat WA</a>' : '<span class="muted">Belum ada HP</span>') + '</td>' +
+          '<td>' +
+            (wa ? '<a class="wa-btn" target="_blank" rel="noopener" href="' + wa + '">Chat WA</a> ' : '') +
+            (r.license_state !== 'REVOKED' ? '<button type="button" class="danger" style="padding:5px 8px;font-size:11px;margin-top:4px" onclick="revokeDevice(\'' + esc(r.install_id) + '\')">Revoke</button>' : '<span class="badge EXPIRED">REVOKED</span>') +
+          '</td>' +
         '</tr>';
       }).join('');
     }

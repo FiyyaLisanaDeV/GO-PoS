@@ -36,15 +36,15 @@
 
       const cycle = btn.getAttribute('data-billing');
       if (cycle === 'yearly') {
-        if (proStrikeEl) proStrikeEl.textContent = 'Harga normal Rp 900.000/tahun';
-        if (proMainEl) proMainEl.textContent = 'Rp 300.000';
+        if (proStrikeEl) proStrikeEl.textContent = 'Harga normal Rp 1.800.000/tahun';
+        if (proMainEl) proMainEl.textContent = 'Rp 800.000';
         if (proPeriodEl) proPeriodEl.textContent = '/tahun';
-        if (proNoteEl) proNoteEl.textContent = 'Hemat Rp 60.000 — setara Rp 25.000/bulan (Gratis 2 bulan)';
+        if (proNoteEl) proNoteEl.textContent = 'Hemat Rp 160.000 — setara Rp 66.667/bulan (Gratis 2 bulan)';
       } else {
-        if (proStrikeEl) proStrikeEl.textContent = 'Harga normal Rp 75.000/bulan';
-        if (proMainEl) proMainEl.textContent = 'Rp 30.000';
+        if (proStrikeEl) proStrikeEl.textContent = 'Harga normal Rp 150.000/bulan';
+        if (proMainEl) proMainEl.textContent = 'Rp 80.000';
         if (proPeriodEl) proPeriodEl.textContent = '/bulan';
-        if (proNoteEl) proNoteEl.textContent = 'Promo Launching Hemat 60% — cuma Rp 1.000/hari!';
+        if (proNoteEl) proNoteEl.textContent = 'Promo Launching Hemat 47% — Tanpa potongan omzet!';
       }
     });
   });
@@ -82,11 +82,11 @@
   if (copyPromoBtn) {
     copyPromoBtn.addEventListener('click', async () => {
       const promoCopy =
-        'PROMO LAUNCHING GO PoS — Aplikasi Kasir Pintar UMKM cuma Rp 30.000/bulan (Rp 1.000/hari)!\n' +
-        '- Tetap lancar 100% saat offline\n' +
-        '- QRIS Dinamis 0% biaya tambahan + verifikasi notifikasi otomatis\n' +
-        '- Harga grosir bertingkat, stok anti-bocor, & cetak struk thermal Bluetooth\n' +
-        'Info & Unduh Aplikasi: https://fiyya.cloud';
+        'PROMO LAUNCHING GO PoS — Aplikasi Kasir Multi-Cabang, Franchise & F&B cuma Rp 80.000/bulan!\n' +
+        '- Support Multi-Cabang, Bisnis Franchise F&B, Retail & Grosir\n' +
+        '- Dashboard Terpusat Profesional & Laporan Laba Rugi\n' +
+        '- Tetap lancar 100% saat offline + QRIS Dinamis 0% biaya tambahan\n' +
+        'Info & Trial Gratis 14 Hari: https://fiyya.cloud';
       try {
         await navigator.clipboard.writeText(promoCopy);
         showToast('Teks & link promosi berhasil disalin! Siap dibagikan ke WhatsApp/IG.');

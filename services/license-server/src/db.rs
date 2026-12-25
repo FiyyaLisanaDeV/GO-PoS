@@ -180,12 +180,35 @@ CREATE TABLE IF NOT EXISTS app_installations (
 )
 "#;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SecurityEventRecord {
+    pub event_id: String,
+    pub event_type: String,
+    pub severity: String,
+    pub source_ip: String,
+    pub install_id: String,
+    pub detail: String,
+    pub created_at_unix: i64,
+}
+
 const SCHEMA_SQL_TELEMETRY_EVENTS: &str = r#"
 CREATE TABLE IF NOT EXISTS telemetry_events (
     event_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
     source TEXT NOT NULL DEFAULT '',
     platform TEXT NOT NULL DEFAULT 'android',
+    created_at_unix BIGINT NOT NULL
+)
+"#;
+
+const SCHEMA_SQL_SECURITY_EVENTS: &str = r#"
+CREATE TABLE IF NOT EXISTS security_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    source_ip TEXT NOT NULL DEFAULT '',
+    install_id TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
     created_at_unix BIGINT NOT NULL
 )
 "#;
@@ -232,6 +255,10 @@ impl LicenseDb {
                     .execute(pool)
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_SECURITY_EVENTS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
             }
             LicenseDb::Sqlite(pool) => {
                 sqlx::query(SCHEMA_SQL_LICENSES)
@@ -251,6 +278,10 @@ impl LicenseDb {
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
                 sqlx::query(SCHEMA_SQL_TELEMETRY_EVENTS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_SECURITY_EVENTS)
                     .execute(pool)
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
@@ -900,6 +931,164 @@ ON CONFLICT (install_id) DO UPDATE SET
             by_version,
             installs,
         })
+    }
+
+    pub async fn count_pending_invoices_for_device(
+        &self,
+        device_id: &str,
+        now_unix: i64,
+    ) -> DomainResult<i64> {
+        let sql = r#"
+SELECT COUNT(*) FROM billing_invoices bi
+INNER JOIN licenses l ON bi.license_id = l.license_id
+WHERE l.device_id = $1 AND bi.status = 'PENDING' AND bi.expires_at_unix >= $2
+"#;
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let c: i64 = sqlx::query(sql)
+                    .bind(device_id)
+                    .bind(now_unix)
+                    .fetch_one(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?
+                    .get(0);
+                Ok(c)
+            }
+            LicenseDb::Sqlite(pool) => {
+                let c: i64 = sqlx::query(sql)
+                    .bind(device_id)
+                    .bind(now_unix)
+                    .fetch_one(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?
+                    .get(0);
+                Ok(c)
+            }
+        }
+    }
+
+    pub async fn revoke_license_by_device(
+        &self,
+        device_id: &str,
+        now_unix: i64,
+    ) -> DomainResult<bool> {
+        let sql_lic = "UPDATE licenses SET state = 'REVOKED', updated_at_unix = $1 WHERE device_id = $2";
+        let sql_inst = "UPDATE app_installations SET license_state = 'REVOKED' WHERE install_id = $1";
+        let affected = match self {
+            LicenseDb::Postgres(pool) => {
+                let r1 = sqlx::query(sql_lic)
+                    .bind(now_unix)
+                    .bind(device_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                let r2 = sqlx::query(sql_inst)
+                    .bind(device_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                r1.rows_affected() + r2.rows_affected()
+            }
+            LicenseDb::Sqlite(pool) => {
+                let r1 = sqlx::query(sql_lic)
+                    .bind(now_unix)
+                    .bind(device_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                let r2 = sqlx::query(sql_inst)
+                    .bind(device_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                r1.rows_affected() + r2.rows_affected()
+            }
+        };
+        Ok(affected > 0)
+    }
+
+    pub async fn record_security_event(
+        &self,
+        event_id: &str,
+        event_type: &str,
+        severity: &str,
+        source_ip: &str,
+        install_id: &str,
+        detail: &str,
+        now_unix: i64,
+    ) -> DomainResult<()> {
+        let sql = "INSERT INTO security_events (event_id, event_type, severity, source_ip, install_id, detail, created_at_unix) VALUES ($1, $2, $3, $4, $5, $6, $7)";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(sql)
+                    .bind(event_id)
+                    .bind(event_type)
+                    .bind(severity)
+                    .bind(source_ip)
+                    .bind(install_id)
+                    .bind(detail)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(sql)
+                    .bind(event_id)
+                    .bind(event_type)
+                    .bind(severity)
+                    .bind(source_ip)
+                    .bind(install_id)
+                    .bind(detail)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn list_recent_security_events(
+        &self,
+        limit: i64,
+    ) -> DomainResult<Vec<SecurityEventRecord>> {
+        let sql = "SELECT event_id, event_type, severity, source_ip, install_id, detail, created_at_unix FROM security_events ORDER BY created_at_unix DESC LIMIT $1";
+        let rows: Vec<SecurityEventRecord> = match self {
+            LicenseDb::Postgres(pool) => sqlx::query(sql)
+                .bind(limit)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?
+                .iter()
+                .map(|r| SecurityEventRecord {
+                    event_id: r.get("event_id"),
+                    event_type: r.get("event_type"),
+                    severity: r.get("severity"),
+                    source_ip: r.get("source_ip"),
+                    install_id: r.get("install_id"),
+                    detail: r.get("detail"),
+                    created_at_unix: r.get("created_at_unix"),
+                })
+                .collect(),
+            LicenseDb::Sqlite(pool) => sqlx::query(sql)
+                .bind(limit)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?
+                .iter()
+                .map(|r| SecurityEventRecord {
+                    event_id: r.get("event_id"),
+                    event_type: r.get("event_type"),
+                    severity: r.get("severity"),
+                    source_ip: r.get("source_ip"),
+                    install_id: r.get("install_id"),
+                    detail: r.get("detail"),
+                    created_at_unix: r.get("created_at_unix"),
+                })
+                .collect(),
+        };
+        Ok(rows)
     }
 }
 

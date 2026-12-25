@@ -31,6 +31,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  evaluateCachedLicenseAccess,
+  loadCachedLicenseBundle,
+} from '../../services/license/licenseClient';
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
 import type { PermissionKey } from '../../types/pos';
@@ -323,6 +327,52 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
           </div>
         )}
 
+        {/* Banner Pengingat Trial (H-5) / Masa Tenggang / Soft-Lock */}
+        {(() => {
+          const cachedLic = loadCachedLicenseBundle();
+          if (!cachedLic) return null;
+          const licAccess = evaluateCachedLicenseAccess(cachedLic);
+          const nowSec = Math.floor(Date.now() / 1000);
+          const daysLeft = Math.max(
+            0,
+            Math.ceil((cachedLic.license.subscription_ends_at_unix - nowSec) / 86400),
+          );
+          const showTrialNudge = cachedLic.license.state === 'TRIAL' && daysLeft <= 5;
+          if (licAccess.can_transact && !showTrialNudge) return null;
+          const isBlocked = !licAccess.can_transact;
+          return (
+            <div
+              className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+                isBlocked
+                  ? 'border-red-200 bg-red-50 text-red-900'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              <div className="min-w-0 text-xs">
+                <p className="font-extrabold">
+                  {isBlocked
+                    ? 'Langganan Perlu Diaktifkan — Mode Baca-Saja'
+                    : `Sisa ${daysLeft} Hari Masa Trial GO PoS`}
+                </p>
+                <p className="mt-0.5 text-[11px] opacity-85">
+                  {isBlocked
+                    ? licAccess.message
+                    : 'Aktifkan Promo Launching Rp 80.000/bulan agar operasional cabang tetap lancar.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/settings')}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold text-white ${
+                  isBlocked ? 'bg-red-600 hover:bg-red-700' : 'bg-[#134E3E] hover:bg-[#0E3B2F]'
+                }`}
+              >
+                Aktifkan
+              </button>
+            </div>
+          );
+        })()}
+
         {/* Tombol Utama Transaksi Kasir — Paling Atas untuk Akses Checkout Cepat */}
         {canUser(user?.role, user?.permissions, 'checkout') && (
           <button
@@ -351,17 +401,14 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
         <section className="rounded-2xl border border-gray-100 bg-white px-3.5 py-3 shadow-[0_1px_6px_rgb(15_23_42/0.04)]">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-gray-100 bg-[#F9FAFB]">
-                <span className="text-sm font-black leading-none tracking-tighter">
-                  <span className="text-red-600">A</span>
-                  <span className="text-blue-800">P</span>
-                </span>
-                <span className="text-[6.5px] font-bold text-red-600">ARISCA</span>
+              <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-[#134E3E] text-white">
+                <span className="text-xs font-black leading-none tracking-tight">GO</span>
+                <span className="text-[7px] font-bold tracking-wider text-[#5CC98D]">PoS</span>
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="truncate text-sm font-extrabold uppercase tracking-tight text-gray-900">
-                    {dashboard?.store.name ?? 'ARISCA PLASTIK'}
+                    {dashboard?.store.name ?? 'Toko GO PoS'}
                   </h2>
                 </div>
                 <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-gray-500">

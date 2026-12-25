@@ -38,6 +38,10 @@ import {
   shareReceiptImageWhatsApp,
 } from '../../services/hardware/printer';
 import { useHidBarcodeScanner } from '../../services/hardware/scanner';
+import {
+  evaluateCachedLicenseAccess,
+  loadCachedLicenseBundle,
+} from '../../services/license/licenseClient';
 import { posApi } from '../../services/transport';
 import {
   applyStagedWebPatchSafely,
@@ -521,6 +525,14 @@ export function CashierPage() {
       qrisOverride?: { extraOrderDiscount: number; reference: string },
     ) => {
       if (submittingRef.current || submitting || cart.length === 0) return;
+      const licAccess = evaluateCachedLicenseAccess(loadCachedLicenseBundle());
+      if (!licAccess.can_transact) {
+        showToast(
+          `${licAccess.message} Buka Pengaturan → Langganan & Lisensi untuk aktivasi.`,
+          'error',
+        );
+        return;
+      }
       submittingRef.current = true;
       setSubmitting(true);
       try {
