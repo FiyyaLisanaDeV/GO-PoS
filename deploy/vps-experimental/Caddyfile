@@ -1,3 +1,52 @@
+# Redirect www.fiyya.cloud -> fiyya.cloud
+www.fiyya.cloud {
+    redir https://fiyya.cloud{uri} 301
+}
+
+# Primary Promotional Landing Page Domain (fiyya.cloud)
+fiyya.cloud {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    handle /health {
+        header Content-Type "application/json"
+        respond `{"status":"ok","channel":"landing","host":"fiyya.cloud"}` 200
+    }
+
+    # Allow direct APK / release downloads from fiyya.cloud/releases/*
+    handle_path /releases/* {
+        root * /srv/gopos-releases
+        header Access-Control-Allow-Origin "*"
+
+        @manifests path *.json
+        header @manifests Cache-Control "no-store, no-cache, must-revalidate"
+
+        @artifacts path *.apk *.zip *.exe *.msi *.sha256
+        header @artifacts Cache-Control "public, max-age=31536000, immutable"
+
+        file_server
+    }
+
+    # Promotional Landing Page for GO PoS (auto-synced via CI to /srv/gopos-releases/landing)
+    handle {
+        root * /srv/gopos-releases/landing
+
+        @landing_assets path *.css *.js *.jpg *.jpeg *.png *.webp *.svg *.ico
+        header @landing_assets Cache-Control "public, max-age=86400"
+
+        try_files {path} /index.html
+        file_server
+    }
+}
+
+# Experimental Release & License Control Plane (exp.fiyya.cloud)
 exp.fiyya.cloud {
     encode zstd gzip
 
@@ -39,7 +88,7 @@ exp.fiyya.cloud {
         reverse_proxy license-server:8090
     }
 
-    # Promotional Landing Page for GO PoS (synced automatically to /srv/gopos-releases/landing)
+    # Promotional Landing Page fallback on exp.fiyya.cloud root
     handle {
         root * /srv/gopos-releases/landing
 
