@@ -79,11 +79,114 @@ CREATE TABLE IF NOT EXISTS billing_invoices (
 )
 "#;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InstallRecord {
+    pub install_id: String,
+    pub platform: String,
+    pub channel: String,
+    pub app_version: String,
+    pub os_info: String,
+    pub store_name: String,
+    pub store_phone: String,
+    pub store_address: String,
+    pub license_tier: String,
+    pub license_state: String,
+    pub product_count: i64,
+    pub tx_count_30d: i64,
+    pub first_seen_unix: i64,
+    pub last_seen_unix: i64,
+    pub ping_count: i64,
+    pub is_hot_lead: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct InstallPingInput {
+    pub install_id: String,
+    pub platform: String,
+    pub channel: String,
+    pub app_version: String,
+    pub os_info: String,
+    pub store_name: String,
+    pub store_phone: String,
+    pub store_address: String,
+    pub license_tier: String,
+    pub license_state: String,
+    pub product_count: i64,
+    pub tx_count_30d: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VersionCount {
+    pub version: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlatformBreakdown {
+    pub android: i64,
+    pub windows: i64,
+    pub web: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChannelBreakdown {
+    pub production: i64,
+    pub experimental: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TelemetrySummary {
+    pub total_installs: i64,
+    pub new_installs_24h: i64,
+    pub new_installs_7d: i64,
+    pub active_24h: i64,
+    pub active_7d: i64,
+    pub active_30d: i64,
+    pub hot_leads_count: i64,
+    pub paid_active_count: i64,
+    pub download_clicks_total: i64,
+    pub download_clicks_24h: i64,
+    pub by_platform: PlatformBreakdown,
+    pub by_channel: ChannelBreakdown,
+    pub by_version: Vec<VersionCount>,
+    pub installs: Vec<InstallRecord>,
+}
+
 const SCHEMA_SQL_SETTINGS: &str = r#"
 CREATE TABLE IF NOT EXISTS system_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
     updated_at_unix BIGINT NOT NULL
+)
+"#;
+
+const SCHEMA_SQL_INSTALLATIONS: &str = r#"
+CREATE TABLE IF NOT EXISTS app_installations (
+    install_id TEXT PRIMARY KEY,
+    platform TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    app_version TEXT NOT NULL,
+    os_info TEXT NOT NULL DEFAULT '',
+    store_name TEXT NOT NULL DEFAULT '',
+    store_phone TEXT NOT NULL DEFAULT '',
+    store_address TEXT NOT NULL DEFAULT '',
+    license_tier TEXT NOT NULL DEFAULT 'unlinked',
+    license_state TEXT NOT NULL DEFAULT 'UNLINKED',
+    product_count BIGINT NOT NULL DEFAULT 0,
+    tx_count_30d BIGINT NOT NULL DEFAULT 0,
+    first_seen_unix BIGINT NOT NULL,
+    last_seen_unix BIGINT NOT NULL,
+    ping_count BIGINT NOT NULL DEFAULT 1
+)
+"#;
+
+const SCHEMA_SQL_TELEMETRY_EVENTS: &str = r#"
+CREATE TABLE IF NOT EXISTS telemetry_events (
+    event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT 'android',
+    created_at_unix BIGINT NOT NULL
 )
 "#;
 
@@ -121,6 +224,14 @@ impl LicenseDb {
                     .execute(pool)
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_INSTALLATIONS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_TELEMETRY_EVENTS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
             }
             LicenseDb::Sqlite(pool) => {
                 sqlx::query(SCHEMA_SQL_LICENSES)
@@ -132,6 +243,14 @@ impl LicenseDb {
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
                 sqlx::query(SCHEMA_SQL_SETTINGS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_INSTALLATIONS)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query(SCHEMA_SQL_TELEMETRY_EVENTS)
                     .execute(pool)
                     .await
                     .map_err(|e| DomainError::Database(e.to_string()))?;
@@ -490,6 +609,349 @@ impl LicenseDb {
         }
 
         Ok((inv, lic))
+    }
+
+    pub async fn record_install_ping(
+        &self,
+        input: &InstallPingInput,
+        now_unix: i64,
+    ) -> DomainResult<(InstallRecord, bool)> {
+        let existed = self.install_exists(&input.install_id).await?;
+        let sql = r#"
+INSERT INTO app_installations (
+    install_id, platform, channel, app_version, os_info,
+    store_name, store_phone, store_address,
+    license_tier, license_state, product_count, tx_count_30d,
+    first_seen_unix, last_seen_unix, ping_count
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, 1)
+ON CONFLICT (install_id) DO UPDATE SET
+    platform = EXCLUDED.platform,
+    channel = EXCLUDED.channel,
+    app_version = EXCLUDED.app_version,
+    os_info = CASE WHEN EXCLUDED.os_info != '' THEN EXCLUDED.os_info ELSE app_installations.os_info END,
+    store_name = CASE WHEN EXCLUDED.store_name != '' THEN EXCLUDED.store_name ELSE app_installations.store_name END,
+    store_phone = CASE WHEN EXCLUDED.store_phone != '' THEN EXCLUDED.store_phone ELSE app_installations.store_phone END,
+    store_address = CASE WHEN EXCLUDED.store_address != '' THEN EXCLUDED.store_address ELSE app_installations.store_address END,
+    license_tier = CASE WHEN EXCLUDED.license_tier != 'unlinked' THEN EXCLUDED.license_tier ELSE app_installations.license_tier END,
+    license_state = CASE WHEN EXCLUDED.license_state != 'UNLINKED' THEN EXCLUDED.license_state ELSE app_installations.license_state END,
+    product_count = CASE WHEN EXCLUDED.product_count > 0 THEN EXCLUDED.product_count ELSE app_installations.product_count END,
+    tx_count_30d = CASE WHEN EXCLUDED.tx_count_30d > 0 THEN EXCLUDED.tx_count_30d ELSE app_installations.tx_count_30d END,
+    last_seen_unix = EXCLUDED.last_seen_unix,
+    ping_count = app_installations.ping_count + 1
+"#;
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(sql)
+                    .bind(&input.install_id)
+                    .bind(&input.platform)
+                    .bind(&input.channel)
+                    .bind(&input.app_version)
+                    .bind(&input.os_info)
+                    .bind(&input.store_name)
+                    .bind(&input.store_phone)
+                    .bind(&input.store_address)
+                    .bind(&input.license_tier)
+                    .bind(&input.license_state)
+                    .bind(input.product_count)
+                    .bind(input.tx_count_30d)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(sql)
+                    .bind(&input.install_id)
+                    .bind(&input.platform)
+                    .bind(&input.channel)
+                    .bind(&input.app_version)
+                    .bind(&input.os_info)
+                    .bind(&input.store_name)
+                    .bind(&input.store_phone)
+                    .bind(&input.store_address)
+                    .bind(&input.license_tier)
+                    .bind(&input.license_state)
+                    .bind(input.product_count)
+                    .bind(input.tx_count_30d)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        let rec = self
+            .get_install_by_id(&input.install_id)
+            .await?
+            .ok_or_else(|| DomainError::Internal("Install record tidak ditemukan setelah upsert".into()))?;
+        Ok((rec, !existed))
+    }
+
+    async fn install_exists(&self, install_id: &str) -> DomainResult<bool> {
+        let sql = "SELECT 1 FROM app_installations WHERE install_id = $1";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let row = sqlx::query(sql)
+                    .bind(install_id)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.is_some())
+            }
+            LicenseDb::Sqlite(pool) => {
+                let row = sqlx::query(sql)
+                    .bind(install_id)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.is_some())
+            }
+        }
+    }
+
+    async fn get_install_by_id(&self, install_id: &str) -> DomainResult<Option<InstallRecord>> {
+        let sql = "SELECT install_id, platform, channel, app_version, os_info, store_name, store_phone, store_address, license_tier, license_state, product_count, tx_count_30d, first_seen_unix, last_seen_unix, ping_count FROM app_installations WHERE install_id = $1";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let row = sqlx::query(sql)
+                    .bind(install_id)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.map(|r| decode_pg_install(&r)))
+            }
+            LicenseDb::Sqlite(pool) => {
+                let row = sqlx::query(sql)
+                    .bind(install_id)
+                    .fetch_optional(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.map(|r| decode_sqlite_install(&r)))
+            }
+        }
+    }
+
+    pub async fn record_download_click(
+        &self,
+        event_id: &str,
+        source: &str,
+        platform: &str,
+        now_unix: i64,
+    ) -> DomainResult<()> {
+        let sql = "INSERT INTO telemetry_events (event_id, event_type, source, platform, created_at_unix) VALUES ($1, 'download_click', $2, $3, $4)";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(sql)
+                    .bind(event_id)
+                    .bind(source)
+                    .bind(platform)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(sql)
+                    .bind(event_id)
+                    .bind(source)
+                    .bind(platform)
+                    .bind(now_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn get_telemetry_summary(&self, now_unix: i64) -> DomainResult<TelemetrySummary> {
+        let sql_all = "SELECT install_id, platform, channel, app_version, os_info, store_name, store_phone, store_address, license_tier, license_state, product_count, tx_count_30d, first_seen_unix, last_seen_unix, ping_count FROM app_installations ORDER BY last_seen_unix DESC";
+        let all_installs: Vec<InstallRecord> = match self {
+            LicenseDb::Postgres(pool) => sqlx::query(sql_all)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?
+                .iter()
+                .map(decode_pg_install)
+                .collect(),
+            LicenseDb::Sqlite(pool) => sqlx::query(sql_all)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?
+                .iter()
+                .map(decode_sqlite_install)
+                .collect(),
+        };
+
+        let cutoff_24h = now_unix - 86_400;
+        let cutoff_7d = now_unix - 7 * 86_400;
+        let cutoff_30d = now_unix - 30 * 86_400;
+
+        let (download_clicks_total, download_clicks_24h): (i64, i64) = {
+            let sql_tot = "SELECT COUNT(*) FROM telemetry_events WHERE event_type = 'download_click'";
+            let sql_24 = "SELECT COUNT(*) FROM telemetry_events WHERE event_type = 'download_click' AND created_at_unix >= $1";
+            match self {
+                LicenseDb::Postgres(pool) => {
+                    let t: i64 = sqlx::query(sql_tot)
+                        .fetch_one(pool)
+                        .await
+                        .map_err(|e| DomainError::Database(e.to_string()))?
+                        .get(0);
+                    let d: i64 = sqlx::query(sql_24)
+                        .bind(cutoff_24h)
+                        .fetch_one(pool)
+                        .await
+                        .map_err(|e| DomainError::Database(e.to_string()))?
+                        .get(0);
+                    (t, d)
+                }
+                LicenseDb::Sqlite(pool) => {
+                    let t: i64 = sqlx::query(sql_tot)
+                        .fetch_one(pool)
+                        .await
+                        .map_err(|e| DomainError::Database(e.to_string()))?
+                        .get(0);
+                    let d: i64 = sqlx::query(sql_24)
+                        .bind(cutoff_24h)
+                        .fetch_one(pool)
+                        .await
+                        .map_err(|e| DomainError::Database(e.to_string()))?
+                        .get(0);
+                    (t, d)
+                }
+            }
+        };
+
+        let mut new_installs_24h = 0i64;
+        let mut new_installs_7d = 0i64;
+        let mut active_24h = 0i64;
+        let mut active_7d = 0i64;
+        let mut active_30d = 0i64;
+        let mut hot_leads_count = 0i64;
+        let mut paid_active_count = 0i64;
+        let mut by_platform = PlatformBreakdown {
+            android: 0,
+            windows: 0,
+            web: 0,
+        };
+        let mut by_channel = ChannelBreakdown {
+            production: 0,
+            experimental: 0,
+        };
+        let mut version_map: std::collections::BTreeMap<String, i64> =
+            std::collections::BTreeMap::new();
+
+        for rec in &all_installs {
+            if rec.first_seen_unix >= cutoff_24h {
+                new_installs_24h += 1;
+            }
+            if rec.first_seen_unix >= cutoff_7d {
+                new_installs_7d += 1;
+            }
+            if rec.last_seen_unix >= cutoff_24h {
+                active_24h += 1;
+            }
+            if rec.last_seen_unix >= cutoff_7d {
+                active_7d += 1;
+            }
+            if rec.last_seen_unix >= cutoff_30d {
+                active_30d += 1;
+            }
+            if rec.is_hot_lead {
+                hot_leads_count += 1;
+            }
+            if rec.license_state == "ACTIVE" {
+                paid_active_count += 1;
+            }
+            match rec.platform.as_str() {
+                "android" => by_platform.android += 1,
+                "windows" => by_platform.windows += 1,
+                _ => by_platform.web += 1,
+            }
+            if rec.channel == "experimental" {
+                by_channel.experimental += 1;
+            } else {
+                by_channel.production += 1;
+            }
+            *version_map.entry(rec.app_version.clone()).or_insert(0) += 1;
+        }
+
+        let mut by_version: Vec<VersionCount> = version_map
+            .into_iter()
+            .map(|(version, count)| VersionCount { version, count })
+            .collect();
+        by_version.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| b.version.cmp(&a.version)));
+
+        let total_installs = all_installs.len() as i64;
+        let installs = all_installs.into_iter().take(200).collect();
+
+        Ok(TelemetrySummary {
+            total_installs,
+            new_installs_24h,
+            new_installs_7d,
+            active_24h,
+            active_7d,
+            active_30d,
+            hot_leads_count,
+            paid_active_count,
+            download_clicks_total,
+            download_clicks_24h,
+            by_platform,
+            by_channel,
+            by_version,
+            installs,
+        })
+    }
+}
+
+fn is_hot_lead_eval(license_state: &str, product_count: i64, tx_count_30d: i64) -> bool {
+    license_state != "ACTIVE" && (tx_count_30d >= 5 || product_count >= 10)
+}
+
+fn decode_pg_install(r: &sqlx::postgres::PgRow) -> InstallRecord {
+    let license_state: String = r.get("license_state");
+    let product_count: i64 = r.get("product_count");
+    let tx_count_30d: i64 = r.get("tx_count_30d");
+    InstallRecord {
+        install_id: r.get("install_id"),
+        platform: r.get("platform"),
+        channel: r.get("channel"),
+        app_version: r.get("app_version"),
+        os_info: r.get("os_info"),
+        store_name: r.get("store_name"),
+        store_phone: r.get("store_phone"),
+        store_address: r.get("store_address"),
+        license_tier: r.get("license_tier"),
+        is_hot_lead: is_hot_lead_eval(&license_state, product_count, tx_count_30d),
+        license_state,
+        product_count,
+        tx_count_30d,
+        first_seen_unix: r.get("first_seen_unix"),
+        last_seen_unix: r.get("last_seen_unix"),
+        ping_count: r.get("ping_count"),
+    }
+}
+
+fn decode_sqlite_install(r: &sqlx::sqlite::SqliteRow) -> InstallRecord {
+    let license_state: String = r.get("license_state");
+    let product_count: i64 = r.get("product_count");
+    let tx_count_30d: i64 = r.get("tx_count_30d");
+    InstallRecord {
+        install_id: r.get("install_id"),
+        platform: r.get("platform"),
+        channel: r.get("channel"),
+        app_version: r.get("app_version"),
+        os_info: r.get("os_info"),
+        store_name: r.get("store_name"),
+        store_phone: r.get("store_phone"),
+        store_address: r.get("store_address"),
+        license_tier: r.get("license_tier"),
+        is_hot_lead: is_hot_lead_eval(&license_state, product_count, tx_count_30d),
+        license_state,
+        product_count,
+        tx_count_30d,
+        first_seen_unix: r.get("first_seen_unix"),
+        last_seen_unix: r.get("last_seen_unix"),
+        ping_count: r.get("ping_count"),
     }
 }
 

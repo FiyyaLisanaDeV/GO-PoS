@@ -39,6 +39,25 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     .err { color: #b91c1c; font-size: 12px; font-weight: 700; margin-top: 8px; }
     .ok-msg { color: #047857; font-size: 12px; font-weight: 700; margin-top: 8px; }
     .hidden { display: none !important; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+    .kpi { background: #f4f7f6; border: 1px solid #e2ebe7; border-radius: 12px; padding: 12px 14px; }
+    .kpi-val { font-size: 22px; font-weight: 800; color: #134e3e; line-height: 1.1; }
+    .kpi-lbl { font-size: 11px; font-weight: 700; color: #5c716a; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi.hot { background: #fffbeb; border-color: #fde68a; }
+    .kpi.hot .kpi-val { color: #b45309; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip { background: #e6f4ef; color: #134e3e; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 14px; }
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab-btn { background: #eef3f1; color: #365048; border: 1px solid #d7e2de; padding: 6px 11px; font-size: 11.5px; border-radius: 999px; }
+    .tab-btn.active { background: #134e3e; color: #fff; border-color: #134e3e; }
+    .search-box { max-width: 240px; padding: 7px 11px; font-size: 12px; }
+    .HOT { background: #fef3c7; color: #b45309; }
+    .ACTIVE { background: #d1fae5; color: #065f46; }
+    .TRIAL { background: #e0f2fe; color: #075985; }
+    .UNLINKED { background: #f1f5f9; color: #475569; }
+    .wa-btn { display: inline-block; background: #16a34a; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .wa-btn:hover { background: #15803d; }
   </style>
 </head>
 <body>
@@ -75,7 +94,60 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     </div>
 
     <div class="card">
-      <h2>1. Pengaturan QRIS Statis Penerima Langganan (GoPay Merchant / QRIS Anda)</h2>
+      <div class="topbar">
+        <div>
+          <h2>1. Pantauan Instalasi Aplikasi &amp; Leads Sales (Live)</h2>
+          <p class="muted">Memantau jumlah perangkat terinstall, keaktifan toko (produk &amp; transaksi 30 hari), dan daftar <strong>Hot Leads</strong> siap follow-up.</p>
+        </div>
+        <div class="row" style="margin-top:0">
+          <a href="/v1/admin/telemetry/export.csv" class="wa-btn" style="background:#134e3e">Ekspor CSV Leads</a>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="telemetryKpis">
+        <div class="kpi"><div class="kpi-val" id="kpiTotal">-</div><div class="kpi-lbl">Total Install Unik</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiDau">-</div><div class="kpi-lbl">Aktif 24 Jam (DAU)</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiWau">-</div><div class="kpi-lbl">Aktif 7 Hari (WAU)</div></div>
+        <div class="kpi hot"><div class="kpi-val" id="kpiHot">-</div><div class="kpi-lbl">Hot Leads Sales</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiNew7d">-</div><div class="kpi-lbl">Install Baru (7h)</div></div>
+        <div class="kpi"><div class="kpi-val" id="kpiClicks">-</div><div class="kpi-lbl">Klik Unduh APK</div></div>
+      </div>
+
+      <div class="chip-row" id="telemetryBreakdown"></div>
+
+      <div class="filter-bar">
+        <div class="filter-tabs" id="leadFilterTabs">
+          <button type="button" class="tab-btn active" onclick="setLeadFilter('all', this)">Semua</button>
+          <button type="button" class="tab-btn" onclick="setLeadFilter('hot', this)">Hot Leads</button>
+          <button type="button" class="tab-btn" onclick="setLeadFilter('trial', this)">Trial / Belum Pro</button>
+          <button type="button" class="tab-btn" onclick="setLeadFilter('active', this)">Pro Aktif</button>
+          <button type="button" class="tab-btn" onclick="setLeadFilter('inactive', this)">Pasif &gt;7 Hari</button>
+        </div>
+        <input id="leadSearch" class="search-box" type="search" placeholder="Cari nama toko, HP, kota..." oninput="renderInstallTable()" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Toko &amp; Lokasi</th>
+              <th>Kontak / WA</th>
+              <th>Aktivitas</th>
+              <th>Status Lisensi</th>
+              <th>Platform &amp; Versi</th>
+              <th>Terakhir Aktif</th>
+              <th>Follow-Up</th>
+            </tr>
+          </thead>
+          <tbody id="installsTbody">
+            <tr><td colspan="7" class="muted">Memuat data instalasi...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Pengaturan QRIS Statis Penerima Langganan (GoPay Merchant / QRIS Anda)</h2>
       <p class="muted">QRIS Statis yang disimpan di sini langsung dipakai server untuk membuat QRIS Dinamis bernominal otomatis pada seluruh tagihan langganan GO PoS (tanpa restart server).</p>
       <div id="qrisStatusBox" class="warn-box">Memuat status QRIS Statis...</div>
 
@@ -95,7 +167,7 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     </div>
 
     <div class="card">
-      <h2>2. Antrean Verifikasi Transfer &amp; QRIS Diskon Unik</h2>
+      <h2>3. Antrean Verifikasi Transfer &amp; QRIS Diskon Unik</h2>
       <p class="muted">Cocokkan nominal masuk di GoPay Merchant dengan kolom <strong>Nominal Masuk</strong>, lalu klik <strong>Approve &amp; Aktifkan</strong>.</p>
       <div class="table-wrap">
         <table>
@@ -120,8 +192,30 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
 
   <script>
     const fmt = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const loginView = document.getElementById('loginView');
     const dashboardView = document.getElementById('dashboardView');
+    let telemetryInstalls = [];
+    let currentLeadFilter = 'all';
+
+    function fmtTimeAgo(unixSec) {
+      if (!unixSec) return '-';
+      const diff = Math.max(0, Math.floor(Date.now() / 1000) - Number(unixSec));
+      if (diff < 60) return 'Baru saja';
+      if (diff < 3600) return Math.floor(diff / 60) + ' mnt lalu';
+      if (diff < 86400) return Math.floor(diff / 3600) + ' jam lalu';
+      return Math.floor(diff / 86400) + ' hari lalu';
+    }
+
+    function buildWaLink(phone, storeName) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (!digits || digits.length < 8) return null;
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      else if (!digits.startsWith('62')) digits = '62' + digits;
+      const nama = storeName ? storeName : 'Toko Anda';
+      const msg = 'Halo Kak ' + nama + ', terima kasih sudah menggunakan aplikasi kasir GO PoS! Jika butuh bantuan setup QRIS Dinamis, stok, atau ingin mengaktifkan Promo Launching Rp 30.000/bulan, silakan balas pesan ini ya.';
+      return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
+    }
 
     function showLogin(msg) {
       dashboardView.classList.add('hidden');
@@ -187,7 +281,84 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
 
     async function loadAll() {
       document.getElementById('err').textContent = '';
-      await Promise.all([loadQrisSetting(), loadInvoices()]);
+      await Promise.all([loadTelemetry(), loadQrisSetting(), loadInvoices()]);
+    }
+
+    function setLeadFilter(filter, btn) {
+      currentLeadFilter = filter;
+      document.querySelectorAll('#leadFilterTabs .tab-btn').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderInstallTable();
+    }
+
+    async function loadTelemetry() {
+      try {
+        const res = await fetch('/v1/admin/telemetry/summary', { credentials: 'same-origin' });
+        if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
+        if (!res.ok) throw new Error('Gagal memuat telemetry (' + res.status + ')');
+        const d = await res.json();
+        document.getElementById('kpiTotal').textContent = Number(d.total_installs || 0).toLocaleString('id-ID');
+        document.getElementById('kpiDau').textContent = Number(d.active_24h || 0).toLocaleString('id-ID');
+        document.getElementById('kpiWau').textContent = Number(d.active_7d || 0).toLocaleString('id-ID');
+        document.getElementById('kpiHot').textContent = Number(d.hot_leads_count || 0).toLocaleString('id-ID');
+        document.getElementById('kpiNew7d').textContent = Number(d.new_installs_7d || 0).toLocaleString('id-ID');
+        document.getElementById('kpiClicks').textContent = Number(d.download_clicks_total || 0).toLocaleString('id-ID');
+
+        const chips = [];
+        if (d.by_platform) {
+          chips.push('Android: ' + (d.by_platform.android || 0));
+          chips.push('Windows: ' + (d.by_platform.windows || 0));
+          if (d.by_platform.web) chips.push('Web: ' + d.by_platform.web);
+        }
+        if (d.by_channel) {
+          chips.push('Prod: ' + (d.by_channel.production || 0));
+          chips.push('Exp: ' + (d.by_channel.experimental || 0));
+        }
+        if (Array.isArray(d.by_version)) {
+          d.by_version.slice(0, 6).forEach((v) => chips.push('v' + v.version + ': ' + v.count));
+        }
+        document.getElementById('telemetryBreakdown').innerHTML = chips.map((c) => '<span class="chip">' + esc(c) + '</span>').join('');
+        telemetryInstalls = Array.isArray(d.installs) ? d.installs : [];
+        renderInstallTable();
+      } catch (e) {
+        document.getElementById('err').textContent = e.message;
+      }
+    }
+
+    function renderInstallTable() {
+      const tb = document.getElementById('installsTbody');
+      const q = (document.getElementById('leadSearch').value || '').trim().toLowerCase();
+      const nowSec = Math.floor(Date.now() / 1000);
+      const filtered = telemetryInstalls.filter((r) => {
+        if (currentLeadFilter === 'hot' && !r.is_hot_lead) return false;
+        if (currentLeadFilter === 'trial' && r.license_state === 'ACTIVE') return false;
+        if (currentLeadFilter === 'active' && r.license_state !== 'ACTIVE') return false;
+        if (currentLeadFilter === 'inactive' && (nowSec - Number(r.last_seen_unix || 0)) < 7 * 86400) return false;
+        if (q) {
+          const hay = (r.store_name + ' ' + r.store_phone + ' ' + r.store_address + ' ' + r.install_id + ' ' + r.app_version).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (!filtered.length) {
+        tb.innerHTML = '<tr><td colspan="7" class="muted">Belum ada data perangkat pada filter ini.</td></tr>';
+        return;
+      }
+      tb.innerHTML = filtered.map((r) => {
+        const wa = buildWaLink(r.store_phone, r.store_name);
+        const stateCls = ['ACTIVE', 'TRIAL', 'UNLINKED'].includes(r.license_state) ? r.license_state : 'PENDING';
+        return '<tr>' +
+          '<td><strong>' + esc(r.store_name || '(Belum isi nama toko)') + '</strong>' +
+            (r.is_hot_lead ? ' <span class="badge HOT">HOT LEAD</span>' : '') +
+            '<br/><span class="muted">' + esc(r.store_address || r.install_id) + '</span></td>' +
+          '<td>' + esc(r.store_phone || '-') + '</td>' +
+          '<td><strong>' + Number(r.tx_count_30d || 0) + '</strong> tx/30h<br/><span class="muted">' + Number(r.product_count || 0) + ' produk</span></td>' +
+          '<td><span class="badge ' + stateCls + '">' + esc(r.license_state) + '</span><br/><span class="muted">' + esc(r.license_tier) + '</span></td>' +
+          '<td>' + esc(r.platform) + ' • <code>v' + esc(r.app_version) + '</code><br/><span class="muted">' + esc(r.channel) + '</span></td>' +
+          '<td>' + fmtTimeAgo(r.last_seen_unix) + '<br/><span class="muted">' + Number(r.ping_count || 1) + 'x ping</span></td>' +
+          '<td>' + (wa ? '<a class="wa-btn" target="_blank" rel="noopener" href="' + wa + '">Chat WA</a>' : '<span class="muted">Belum ada HP</span>') + '</td>' +
+        '</tr>';
+      }).join('');
     }
 
     async function loadQrisSetting() {

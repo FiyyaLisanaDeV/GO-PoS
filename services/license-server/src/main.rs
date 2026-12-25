@@ -2,6 +2,7 @@ mod admin_ui;
 mod db;
 
 use axum::{
+    body::Bytes,
     extract::{Path, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
@@ -9,7 +10,7 @@ use axum::{
     Json, Router,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64URL, engine::general_purpose::STANDARD as B64, Engine as _};
-use db::{InvoiceRecord, LicenseDb, LicenseRecord};
+use db::{InstallPingInput, InvoiceRecord, LicenseDb, LicenseRecord, TelemetrySummary};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
 use pos_core::{
     license::{
@@ -617,6 +618,219 @@ async fn admin_approve_invoice(
     })))
 }
 
+#[derive(Debug, Deserialize)]
+struct TelemetryPingRequest {
+    install_id: String,
+    platform: String,
+    #[serde(default)]
+    channel: String,
+    app_version: String,
+    #[serde(default)]
+    os_info: String,
+    #[serde(default)]
+    store_name: String,
+    #[serde(default)]
+    store_phone: String,
+    #[serde(default)]
+    store_address: String,
+    #[serde(default)]
+    license_tier: String,
+    #[serde(default)]
+    license_state: String,
+    #[serde(default)]
+    product_count: i64,
+    #[serde(default)]
+    tx_count_30d: i64,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct DownloadClickRequest {
+    #[serde(default)]
+    source: String,
+    #[serde(default)]
+    platform: String,
+}
+
+fn sanitize_str(raw: &str, max_chars: usize) -> String {
+    raw.trim()
+        .replace(['\r', '\n', '\t'], " ")
+        .chars()
+        .take(max_chars)
+        .collect()
+}
+
+fn csv_escape(val: &str) -> String {
+    let cleaned = val.replace(['\r', '\n'], " ");
+    let guarded = if cleaned.starts_with(['=', '+', '-', '@']) {
+        format!("'{cleaned}")
+    } else {
+        cleaned
+    };
+    if guarded.contains([',', '"']) {
+        format!("\"{}\"", guarded.replace('"', "\"\""))
+    } else {
+        guarded
+    }
+}
+
+async fn telemetry_ping(
+    State(state): State<AppState>,
+    Json(req): Json<TelemetryPingRequest>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let install_id = req.install_id.trim();
+    if install_id.len() < 6
+        || install_id.len() > 64
+        || !install_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(DomainError::Validation(
+            "install_id harus 6-64 karakter alfanumerik, '_' atau '-'".into(),
+        )
+        .into());
+    }
+
+    let platform = match req.platform.trim().to_ascii_lowercase().as_str() {
+        "android" => "android",
+        "windows" => "windows",
+        "web" => "web",
+        _ => "web",
+    }
+    .to_string();
+
+    let channel = match req.channel.trim().to_ascii_lowercase().as_str() {
+        "experimental" | "exp" => "experimental",
+        _ => "production",
+    }
+    .to_string();
+
+    let app_version = sanitize_str(&req.app_version, 32);
+    if app_version.is_empty() {
+        return Err(DomainError::Validation("app_version wajib diisi".into()).into());
+    }
+
+    let license_tier = {
+        let t = sanitize_str(&req.license_tier, 32).to_ascii_lowercase();
+        if t.is_empty() {
+            "unlinked".to_string()
+        } else {
+            t
+        }
+    };
+    let license_state = {
+        let s = sanitize_str(&req.license_state, 32).to_ascii_uppercase();
+        if s.is_empty() {
+            "UNLINKED".to_string()
+        } else {
+            s
+        }
+    };
+
+    let input = InstallPingInput {
+        install_id: install_id.to_string(),
+        platform,
+        channel,
+        app_version,
+        os_info: sanitize_str(&req.os_info, 64),
+        store_name: sanitize_str(&req.store_name, 100),
+        store_phone: sanitize_str(&req.store_phone, 32),
+        store_address: sanitize_str(&req.store_address, 180),
+        license_tier,
+        license_state,
+        product_count: req.product_count.clamp(0, 1_000_000),
+        tx_count_30d: req.tx_count_30d.clamp(0, 10_000_000),
+    };
+
+    let now = now_unix();
+    let (rec, is_new_install) = state.db.record_install_ping(&input, now).await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "is_new_install": is_new_install,
+        "ping_count": rec.ping_count,
+        "server_time_unix": now,
+    })))
+}
+
+async fn telemetry_download_click(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> ApiResult<Json<serde_json::Value>> {
+    let parsed: DownloadClickRequest = serde_json::from_slice(&body).unwrap_or_default();
+    let source = sanitize_str(
+        if parsed.source.trim().is_empty() {
+            "fiyya.cloud"
+        } else {
+            &parsed.source
+        },
+        80,
+    );
+    let platform = match parsed.platform.trim().to_ascii_lowercase().as_str() {
+        "windows" => "windows",
+        _ => "android",
+    };
+    let event_id = format!("evt_{}", ulid::Ulid::generate());
+    let now = now_unix();
+    state
+        .db
+        .record_download_click(&event_id, &source, platform, now)
+        .await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "event_id": event_id,
+    })))
+}
+
+async fn admin_telemetry_summary(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<TelemetrySummary>> {
+    require_admin(&state, &headers)?;
+    let summary = state.db.get_telemetry_summary(now_unix()).await?;
+    Ok(Json(summary))
+}
+
+async fn admin_telemetry_export_csv(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Response> {
+    require_admin(&state, &headers)?;
+    let summary = state.db.get_telemetry_summary(now_unix()).await?;
+    let mut csv = String::from(
+        "install_id,store_name,store_phone,store_address,platform,channel,app_version,license_state,license_tier,product_count,tx_count_30d,is_hot_lead,first_seen_unix,last_seen_unix,ping_count\n",
+    );
+    for r in summary.installs {
+        csv.push_str(&format!(
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
+            csv_escape(&r.install_id),
+            csv_escape(&r.store_name),
+            csv_escape(&r.store_phone),
+            csv_escape(&r.store_address),
+            csv_escape(&r.platform),
+            csv_escape(&r.channel),
+            csv_escape(&r.app_version),
+            csv_escape(&r.license_state),
+            csv_escape(&r.license_tier),
+            r.product_count,
+            r.tx_count_30d,
+            if r.is_hot_lead { "YES" } else { "NO" },
+            r.first_seen_unix,
+            r.last_seen_unix,
+            r.ping_count,
+        ));
+    }
+
+    let mut res = (StatusCode::OK, csv).into_response();
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    res.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"gopos-installs-leads.csv\""),
+    );
+    Ok(res)
+}
+
 pub fn build_router(state: AppState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -627,6 +841,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/admin", get(admin_panel_page))
         .route("/admin/", get(admin_panel_page))
         .route("/v1/health", get(health))
+        .route("/v1/telemetry/ping", post(telemetry_ping))
+        .route("/v1/telemetry/download-click", post(telemetry_download_click))
         .route("/v1/licenses/trial", post(start_trial))
         .route("/v1/licenses/lease/refresh", post(refresh_lease))
         .route("/v1/billing/invoices", post(create_billing_invoice))
@@ -634,6 +850,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/admin/login", post(admin_login))
         .route("/v1/admin/logout", post(admin_logout))
         .route("/v1/admin/me", get(admin_me))
+        .route("/v1/admin/telemetry/summary", get(admin_telemetry_summary))
+        .route("/v1/admin/telemetry/export.csv", get(admin_telemetry_export_csv))
         .route(
             "/v1/admin/settings/qris",
             get(admin_get_qris_setting).put(admin_put_qris_setting),
@@ -825,5 +1043,125 @@ mod tests {
         assert_eq!(approved["invoice"]["status"], "PAID");
         assert_eq!(approved["lease"]["license"]["state"], "ACTIVE");
         assert_eq!(approved["lease"]["license"]["tier"], "test_sandbox");
+    }
+
+    #[tokio::test]
+    async fn end_to_end_install_telemetry_hot_leads_download_click_and_csv_export() {
+        let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
+        let sk = Arc::new(SigningKey::from_bytes(&[7u8; 32]));
+        let state = AppState {
+            db,
+            signing_key: sk.clone(),
+            admin_token: "tok-test".into(),
+            admin_username: "admin".into(),
+            admin_password: "pass".into(),
+            env_billing_static_qris: None,
+            enable_test_sandbox_tier: true,
+            failed_logins: Arc::new(Mutex::new(Vec::new())),
+        };
+
+        // 1. First install ping (pre-login, belum ada profil toko)
+        let Json(p1) = telemetry_ping(
+            State(state.clone()),
+            Json(TelemetryPingRequest {
+                install_id: "dev_android_001".into(),
+                platform: "android".into(),
+                channel: "production".into(),
+                app_version: "2.7.0".into(),
+                os_info: "Android 14".into(),
+                store_name: "".into(),
+                store_phone: "".into(),
+                store_address: "".into(),
+                license_tier: "unlinked".into(),
+                license_state: "UNLINKED".into(),
+                product_count: 0,
+                tx_count_30d: 0,
+            }),
+        )
+        .await
+        .expect("first ping");
+        assert_eq!(p1["is_new_install"], true);
+        assert_eq!(p1["ping_count"], 1);
+
+        // 2. Repeat ping dari perangkat yang sama setelah login + input produk & transaksi -> jadi Hot Lead, total_installs tetap 1
+        let Json(p2) = telemetry_ping(
+            State(state.clone()),
+            Json(TelemetryPingRequest {
+                install_id: "dev_android_001".into(),
+                platform: "android".into(),
+                channel: "production".into(),
+                app_version: "2.7.0".into(),
+                os_info: "".into(),
+                store_name: "Toko Berkah Plastik".into(),
+                store_phone: "081234567890".into(),
+                store_address: "Jl. Merdeka No. 12, Bekasi".into(),
+                license_tier: "trial".into(),
+                license_state: "TRIAL".into(),
+                product_count: 42,
+                tx_count_30d: 18,
+            }),
+        )
+        .await
+        .expect("second ping");
+        assert_eq!(p2["is_new_install"], false);
+        assert_eq!(p2["ping_count"], 2);
+
+        // 3. Perangkat kedua (Windows, sudah ACTIVE)
+        let Json(p3) = telemetry_ping(
+            State(state.clone()),
+            Json(TelemetryPingRequest {
+                install_id: "dev_win_002".into(),
+                platform: "windows".into(),
+                channel: "experimental".into(),
+                app_version: "2.7.0".into(),
+                os_info: "Windows 11".into(),
+                store_name: "Kopi Nusantara".into(),
+                store_phone: "085511223344".into(),
+                store_address: "Bandung".into(),
+                license_tier: "pro_monthly".into(),
+                license_state: "ACTIVE".into(),
+                product_count: 15,
+                tx_count_30d: 90,
+            }),
+        )
+        .await
+        .expect("windows ping");
+        assert_eq!(p3["is_new_install"], true);
+
+        // 4. Download click beacon dari landing page
+        let _ = telemetry_download_click(
+            State(state.clone()),
+            Bytes::from_static(br#"{"source":"fiyya.cloud/hero","platform":"android"}"#),
+        )
+        .await
+        .expect("download click");
+
+        // 5. Unauthorized admin telemetry check -> ditolak
+        let unauth = admin_telemetry_summary(State(state.clone()), HeaderMap::new()).await;
+        assert!(unauth.is_err());
+
+        // 6. Authenticated admin summary (via signed HttpOnly session cookie)
+        let sess_tok = issue_admin_session_token(&sk, "admin", now_unix());
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            format!("{ADMIN_COOKIE_NAME}={sess_tok}").parse().unwrap(),
+        );
+        let Json(summary) = admin_telemetry_summary(State(state.clone()), headers.clone())
+            .await
+            .expect("admin summary");
+        assert_eq!(summary.total_installs, 2);
+        assert_eq!(summary.active_24h, 2);
+        assert_eq!(summary.hot_leads_count, 1);
+        assert_eq!(summary.paid_active_count, 1);
+        assert_eq!(summary.download_clicks_total, 1);
+        assert_eq!(summary.by_platform.android, 1);
+        assert_eq!(summary.by_platform.windows, 1);
+
+        // 7. Authenticated CSV export
+        let csv_res = admin_telemetry_export_csv(State(state), headers)
+            .await
+            .expect("csv export");
+        assert_eq!(csv_res.status(), StatusCode::OK);
     }
 }

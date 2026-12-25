@@ -20,6 +20,11 @@ fiyya.cloud {
         respond `{"status":"ok","channel":"landing","host":"fiyya.cloud"}` 200
     }
 
+    # Same-origin download-click & install telemetry beacon
+    handle /v1/telemetry/* {
+        reverse_proxy license-server:8090
+    }
+
     # Allow direct APK / release downloads from fiyya.cloud/releases/*
     handle_path /releases/* {
         root * /srv/gopos-releases

@@ -114,4 +114,26 @@
   } else {
     reveals.forEach((el) => el.classList.add('visible'));
   }
+
+  /* 6. Lightweight APK Download Click Funnel Tracking */
+  document.querySelectorAll('a[href$=".apk"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      try {
+        const source = 'fiyya.cloud/' + (link.id || 'download');
+        const payload = JSON.stringify({ source, platform: 'android' });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/v1/telemetry/download-click', payload);
+        } else {
+          fetch('/v1/telemetry/download-click', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true,
+          }).catch(() => {});
+        }
+      } catch (_e) {
+        // never block download
+      }
+    });
+  });
 })();

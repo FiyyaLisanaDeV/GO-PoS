@@ -7,6 +7,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { CashierPage } from './features/pos-cashier/CashierPage';
 import { StockPage } from './features/stock/StockPage';
 import { usePosStore } from './stores/usePosStore';
+import { reportAppInstallHeartbeat } from './services/telemetry/installTracker';
 import type { PermissionKey } from './types/pos';
 import { runRegisteredBackHandlers } from './utils/androidBack';
 import { canUser } from './utils/format';
@@ -90,6 +91,11 @@ export function App() {
   const navigateRef = useRef(navigate);
   pathnameRef.current = location.pathname;
   navigateRef.current = navigate;
+
+  // Laporkan instalasi & sinyal keaktifan toko secara non-blocking (throttled 24 jam, offline-safe)
+  useEffect(() => {
+    void reportAppInstallHeartbeat({ includeStoreData: Boolean(user) });
+  }, [user?.id]);
 
   // Bridge for Android hardware/gesture Back button in MainActivity.kt:
   // 1) Close open drawer; 2) Close topmost open modal; 3) Run page sub-view back handlers;
