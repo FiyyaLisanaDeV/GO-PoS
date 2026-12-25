@@ -7,6 +7,7 @@ import {
   Boxes,
   Calculator,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Download,
   Keyboard,
@@ -27,6 +28,7 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
+  Tag,
   Users,
   Wallet,
   X,
@@ -36,6 +38,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ModalDialog } from './ModalDialog';
 import { ReleaseNotesList } from './ReleaseNotesList';
 import { logCenter } from '../services/diagnostics/logCenter';
+import { useStoreModeConfig } from '../services/settings/storeMode';
 import { posApi } from '../services/transport';
 import { triggerHaptic } from '../services/hardware/haptics';
 import {
@@ -63,48 +66,60 @@ import { usePosStore } from '../stores/usePosStore';
 import type { PermissionKey } from '../types/pos';
 import { canUser, formatRoleLabel } from '../utils/format';
 
+type NavGroupId = 'operasional' | 'inventori' | 'keuangan' | 'sistem';
+
 interface NavEntry {
   label: string;
+  cafeLabel?: string;
   financeLabel?: string;
   to: string;
   icon: typeof Store;
+  group: NavGroupId;
+  core?: boolean;
+  retailOnly?: boolean;
   perm?: PermissionKey | PermissionKey[];
-  dividerBefore?: boolean;
 }
 
+const NAV_GROUPS: Array<{ id: NavGroupId; title: string }> = [
+  { id: 'operasional', title: 'Operasional Harian' },
+  { id: 'inventori', title: 'Produk & Stok' },
+  { id: 'keuangan', title: 'Keuangan & Pajak' },
+  { id: 'sistem', title: 'Tim & Pengaturan' },
+];
+
 const NAV_ITEMS: NavEntry[] = [
-  { label: 'BERANDA TOKO', to: '/', icon: Store },
-  { label: 'KASIR / TRANSAKSI', to: '/cashier', icon: ShoppingCart, perm: 'checkout' },
-  { label: 'DAFTAR BARANG', to: '/products', icon: Package, perm: 'manage_products' },
-  { label: 'MANAJEMEN STOK', to: '/stock', icon: Boxes, perm: 'manage_stock' },
+  { label: 'Beranda Toko', cafeLabel: 'Beranda Outlet', to: '/', icon: Store, group: 'operasional', core: true },
+  { label: 'Kasir / Transaksi', cafeLabel: 'Kasir Order', to: '/cashier', icon: ShoppingCart, group: 'operasional', core: true, perm: 'checkout' },
   {
-    label: 'RIWAYAT NOTA',
+    label: 'Riwayat Nota',
+    cafeLabel: 'Riwayat Order',
     to: '/transactions',
     icon: ReceiptText,
+    group: 'operasional',
+    core: true,
     perm: ['checkout', 'finance_readonly', 'view_reports'],
   },
-  { label: 'PENGELUARAN TOKO', to: '/expenses', icon: Wallet, perm: ['manage_expenses', 'finance_readonly'] },
-  { label: 'LAPORAN USAHA', to: '/reports', icon: BarChart3, perm: 'view_reports' },
-  { label: 'PAJAK TOKO', to: '/tax', icon: Landmark, perm: ['view_reports', 'finance_readonly'] },
-  { label: 'CETAK RESI', to: '/shipping', icon: Printer, perm: 'print_shipping_label' },
+  { label: 'Pelanggan', to: '/customers', icon: Users, group: 'operasional', perm: 'manage_customers' },
+  { label: 'Daftar Barang', cafeLabel: 'Daftar Menu', to: '/products', icon: Package, group: 'inventori', core: true, perm: 'manage_products' },
+  { label: 'Manajemen Stok', cafeLabel: 'Stok & Dapur (BOM)', to: '/stock', icon: Boxes, group: 'inventori', core: true, perm: 'manage_stock' },
+  { label: 'Harga Grosir', to: '/wholesale', icon: Tag, group: 'inventori', retailOnly: true, perm: 'manage_wholesale' },
+  { label: 'Cetak Resi', to: '/shipping', icon: Printer, group: 'inventori', retailOnly: true, perm: 'print_shipping_label' },
+  { label: 'Laporan Usaha', to: '/reports', icon: BarChart3, group: 'keuangan', core: true, perm: 'view_reports' },
+  { label: 'Pengeluaran', to: '/expenses', icon: Wallet, group: 'keuangan', perm: ['manage_expenses', 'finance_readonly'] },
+  { label: 'Pajak Toko', cafeLabel: 'Pajak & PB1', to: '/tax', icon: Landmark, group: 'keuangan', perm: ['view_reports', 'finance_readonly'] },
+  { label: 'Modal & HPP', to: '/costing', icon: Calculator, group: 'keuangan', perm: 'manage_costing' },
   {
-    label: 'MODAL & HARGA JUAL',
-    to: '/costing',
-    icon: Calculator,
-    perm: 'manage_costing',
-    dividerBefore: true,
-  },
-  {
-    label: 'PENGAWASAN & IZIN',
-    financeLabel: 'SETORAN KASIR',
+    label: 'Pengawasan & Audit',
+    financeLabel: 'Setoran Kasir',
     to: '/fraud-audit',
     icon: ShieldAlert,
+    group: 'sistem',
     perm: ['view_audit_fraud', 'finance_readonly'],
   },
-  { label: 'PENGATURAN TOKO', to: '/settings', icon: Settings, perm: 'manage_settings' },
-  { label: 'KELOLA KARYAWAN', to: '/security', icon: Shield, perm: 'manage_users' },
-  { label: 'LOG CENTER', to: '/logs', icon: Activity, perm: 'view_diagnostics' },
-  { label: 'GANTI SANDI', to: '/change-password', icon: KeyRound },
+  { label: 'Kelola Karyawan', to: '/security', icon: Shield, group: 'sistem', perm: 'manage_users' },
+  { label: 'Pengaturan Toko', to: '/settings', icon: Settings, group: 'sistem', core: true, perm: 'manage_settings' },
+  { label: 'Log Center', to: '/logs', icon: Activity, group: 'sistem', perm: 'view_diagnostics' },
+  { label: 'Ganti Sandi', to: '/change-password', icon: KeyRound, group: 'sistem' },
 ];
 
 const SIDEBAR_PREF_KEY = 'kasmini_sidebar_expanded_v1';
@@ -422,11 +437,33 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     });
   };
 
+  const [storeMode, setStoreMode] = useStoreModeConfig(dashboard?.store.id);
+  const isCafeMode = storeMode.businessMode === 'CAFE_FNB';
+  const isSimpleUi = storeMode.uiMode === 'SIMPLE';
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<NavGroupId, boolean>>({
+    operasional: false,
+    inventori: false,
+    keuangan: false,
+    sistem: false,
+  });
+
   const visibleNav = NAV_ITEMS.filter((item) => {
+    if (isCafeMode && item.retailOnly) return false;
+    if (isSimpleUi && !item.core && user?.role !== 'DEV') return false;
     if (!item.perm) return true;
     const perms = Array.isArray(item.perm) ? item.perm : [item.perm];
     return perms.some((p) => canUser(user?.role, user?.permissions, p));
   });
+
+  const resolveNavLabel = (item: NavEntry) => {
+    if (user?.role === 'ADMIN_KEUANGAN' && item.financeLabel) return item.financeLabel;
+    if (isCafeMode && item.cafeLabel) return item.cafeLabel;
+    return item.label;
+  };
+
+  const toggleGroup = (gid: NavGroupId) => {
+    setCollapsedGroups((prev) => ({ ...prev, [gid]: !prev[gid] }));
+  };
 
   const handleLogout = async () => {
     await posApi.logout();
@@ -450,37 +487,89 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     setFloatingTip({ label, top: rect.top + rect.height / 2 });
   };
 
+  const renderNavLink = (item: NavEntry, collapsed: boolean) => {
+    const Icon = item.icon;
+    const active =
+      item.to === '/'
+        ? location.pathname === '/'
+        : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+    const label = resolveNavLabel(item);
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        aria-label={label}
+        aria-current={active ? 'page' : undefined}
+        onMouseEnter={(e) => showFloatingLabel(e, label, collapsed)}
+        onMouseLeave={() => setFloatingTip(null)}
+        onClick={(e) => {
+          onCloseDrawer();
+          setFloatingTip(null);
+          if (location.pathname === item.to) {
+            e.preventDefault();
+          }
+        }}
+        className={`flex items-center rounded-xl py-2.5 text-[13px] font-semibold transition ${
+          collapsed ? 'justify-center px-2' : 'justify-between px-3'
+        } ${
+          active
+            ? 'bg-white text-[#134E3E] font-extrabold shadow-xs'
+            : 'text-white/90 hover:bg-white/12'
+        }`}
+      >
+        <span className="flex items-center gap-3 min-w-0">
+          <Icon className="h-[18px] w-[18px] shrink-0" />
+          {!collapsed && <span className="truncate">{label}</span>}
+        </span>
+        {!collapsed && (
+          <span className="flex items-center gap-1.5 shrink-0">
+            {item.to === '/logs' && user?.role === 'DEV' && diagAlertCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                {diagAlertCount}
+              </span>
+            )}
+          </span>
+        )}
+      </Link>
+    );
+  };
+
   const renderSidebarContent = ({ isMobile, collapsed }: { isMobile: boolean; collapsed: boolean }) => (
     <div className="flex h-full flex-col bg-[#155142] text-white select-none overflow-hidden">
       {/* Header Profile & Explicit Toggle Icon */}
       <div
         className={`flex items-center bg-[#1F5E4E] border-b border-white/10 ${
-          collapsed ? 'flex-col gap-2.5 px-2 py-3.5' : 'justify-between px-4 py-4'
+          collapsed ? 'flex-col gap-2.5 px-2 py-3.5' : 'justify-between px-4 py-3.5'
         }`}
       >
         <div className={`flex items-center min-w-0 ${collapsed ? 'justify-center' : 'gap-3'}`}>
           <div
             title={`${user?.full_name ?? 'Pemilik Toko'} (${formatRoleLabel(user?.role)})`}
             className={`flex shrink-0 items-center justify-center rounded-full bg-white font-extrabold text-[#134E3E] ${
-              collapsed ? 'h-9 w-9 text-xs' : 'h-11 w-11 text-base'
+              collapsed ? 'h-9 w-9 text-xs' : 'h-10 w-10 text-sm'
             }`}
           >
             {(user?.full_name ?? 'O').slice(0, 2).toUpperCase()}
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold">{user?.full_name}</p>
-              <span
-                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  user?.role === 'ADMIN_STOK'
-                    ? 'bg-amber-400/25 text-amber-200'
-                    : user?.role === 'ADMIN_KEUANGAN'
-                      ? 'bg-sky-400/25 text-sky-200'
-                      : 'bg-[#5CC98D]/20 text-[#5CC98D]'
-                }`}
-              >
-                {formatRoleLabel(user?.role)}
-              </span>
+              <p className="truncate text-sm font-bold leading-tight">{user?.full_name}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                <span
+                  className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    user?.role === 'ADMIN_STOK'
+                      ? 'bg-amber-400/25 text-amber-200'
+                      : user?.role === 'ADMIN_KEUANGAN'
+                        ? 'bg-sky-400/25 text-sky-200'
+                        : 'bg-[#5CC98D]/20 text-[#5CC98D]'
+                  }`}
+                >
+                  {formatRoleLabel(user?.role)}
+                </span>
+                <span className="inline-block rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white/90">
+                  {isCafeMode ? 'Cafe/F&B' : 'Kelontong'}
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -510,6 +599,32 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           </button>
         )}
       </div>
+
+      {/* Quick Simple <-> Full UI Switcher (OWNER / MANAGER) */}
+      {!collapsed && (user?.role === 'OWNER' || user?.role === 'MANAGER') && (
+        <div className="border-b border-white/10 bg-[#134E3E]/60 px-3 py-2">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#0E3B2F] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setStoreMode({ ...storeMode, uiMode: 'SIMPLE' })}
+              className={`rounded-lg py-1.5 transition ${
+                isSimpleUi ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/75 hover:text-white'
+              }`}
+            >
+              Mode Simple
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoreMode({ ...storeMode, uiMode: 'FULL' })}
+              className={`rounded-lg py-1.5 transition ${
+                !isSimpleUi ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/75 hover:text-white'
+              }`}
+            >
+              Mode Penuh
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Desktop Quick Jump Trigger (Ctrl+K) */}
       {!isMobile && (
@@ -541,66 +656,46 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         </div>
       )}
 
-      {/* Navigation Links */}
-      <nav aria-label="Menu utama toko" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-1">
-        {visibleNav.map((item) => {
-          const Icon = item.icon;
-          const active =
-            item.to === '/'
-              ? location.pathname === '/'
-              : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
-          const label = user?.role === 'ADMIN_KEUANGAN' && item.financeLabel ? item.financeLabel : item.label;
-          return (
-            <div key={item.to}>
-              {item.dividerBefore && <hr className="my-2.5 border-white/15" />}
-              <Link
-                to={item.to}
-                aria-label={label}
-                aria-current={active ? 'page' : undefined}
-                onMouseEnter={(e) => showFloatingLabel(e, label, collapsed)}
-                onMouseLeave={() => setFloatingTip(null)}
-                onClick={(e) => {
-                  onCloseDrawer();
-                  setFloatingTip(null);
-                  // Prevent pushing duplicate history entries if already on this exact route
-                  if (location.pathname === item.to) {
-                    e.preventDefault();
-                  }
-                }}
-                className={`flex items-center rounded-xl py-2.5 text-[13px] font-semibold transition ${
-                  collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
-                } ${
-                  active
-                    ? 'bg-white text-[#134E3E] font-extrabold shadow-xs'
-                    : 'text-white/90 hover:bg-white/12'
-                }`}
-              >
-                <span className="flex items-center gap-3 min-w-0">
-                  <Icon className="h-5 w-5 shrink-0" />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </span>
-                {!collapsed && (
-                  <span className="flex items-center gap-1.5 shrink-0">
-                    {item.to === '/logs' && user?.role === 'DEV' && diagAlertCount > 0 && (
-                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                        {diagAlertCount}
-                      </span>
-                    )}
-                    <ChevronRight className={`h-4 w-4 shrink-0 ${active ? 'opacity-90' : 'opacity-45'}`} />
-                  </span>
+      {/* Navigation Links (Simple = ringkas; Penuh = Collapsible Groups) */}
+      <nav aria-label="Menu utama toko" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-2">
+        {isSimpleUi || collapsed ? (
+          <div className="space-y-1">
+            {visibleNav.map((item) => renderNavLink(item, collapsed))}
+          </div>
+        ) : (
+          NAV_GROUPS.map((group) => {
+            const items = visibleNav.filter((i) => i.group === group.id);
+            if (items.length === 0) return null;
+            const isFolded = collapsedGroups[group.id];
+            return (
+              <div key={group.id} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className="flex w-full items-center justify-between px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-wider text-white/55 hover:text-white/85"
+                >
+                  <span>{group.title}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${isFolded ? '-rotate-90' : ''}`}
+                  />
+                </button>
+                {!isFolded && (
+                  <div className="space-y-0.5">
+                    {items.map((item) => renderNavLink(item, false))}
+                  </div>
                 )}
-              </Link>
-            </div>
-          );
-        })}
+              </div>
+            );
+          })
+        )}
 
-        <hr className="my-2.5 border-white/15" />
+        <hr className="my-2 border-white/15" />
 
         {/* Interactive Onboarding & Role Guide Launcher */}
         <button
           type="button"
           aria-label="Panduan Pemakaian Toko"
-          onMouseEnter={(e) => showFloatingLabel(e, 'PANDUAN PEMAKAIAN', collapsed)}
+          onMouseEnter={(e) => showFloatingLabel(e, 'Panduan & Mode Kasir', collapsed)}
           onMouseLeave={() => setFloatingTip(null)}
           onClick={() => {
             onCloseDrawer();
@@ -608,12 +703,12 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
             setOnboardingOpen(true);
           }}
           className={`flex w-full items-center rounded-xl py-2.5 text-[13px] font-semibold text-[#9AF0C2] hover:bg-white/12 transition ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+            collapsed ? 'justify-center px-2' : 'justify-between px-3'
           }`}
         >
           <span className="flex items-center gap-3 min-w-0">
-            <BookOpenCheck className="h-5 w-5 shrink-0" />
-            {!collapsed && <span className="truncate">PANDUAN TOKO</span>}
+            <BookOpenCheck className="h-[18px] w-[18px] shrink-0" />
+            {!collapsed && <span className="truncate">Panduan &amp; Mode Kasir</span>}
           </span>
           {!collapsed && <ChevronRight className="h-4 w-4 opacity-50" />}
         </button>

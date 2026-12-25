@@ -35,6 +35,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QrisSettingsCard } from '../../components/QrisSettingsCard';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
 import { ReleaseNotesList } from '../../components/ReleaseNotesList';
+import { StoreModeTaxCard } from '../../components/StoreModeTaxCard';
 import { SubscriptionBillingCard } from '../../components/SubscriptionBillingCard';
 import { registerBackHandler } from '../../utils/androidBack';
 import {
@@ -294,6 +295,11 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               Simpan Identitas Toko
             </button>
           </div>
+          <StoreModeTaxCard
+            storeId={dashboard?.store.id}
+            onSyncTaxRateBps={(bps) => setTaxPercent(String(bps / 100))}
+            onNotify={showToast}
+          />
         </form>
       </div>
     );

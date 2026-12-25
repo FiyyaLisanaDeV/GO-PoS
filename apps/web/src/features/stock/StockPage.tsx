@@ -3,6 +3,7 @@ import {
   Box,
   Camera,
   CheckCircle2,
+  ChefHat,
   ClipboardCheck,
   Edit3,
   EyeOff,
@@ -27,8 +28,10 @@ import { CurrencyInput } from '../../components/CurrencyInput';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { enterpriseApi } from '../../services/enterprise/enterpriseApi';
+import { useStoreModeConfig } from '../../services/settings/storeMode';
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
+import { KitchenInventoryPanel } from './KitchenInventoryPanel';
 import type {
   Category,
   Product,
@@ -53,7 +56,7 @@ import {
   localDaysAgoIso,
 } from '../../utils/format';
 
-type StockTab = 'items' | 'opname' | 'history';
+type StockTab = 'items' | 'kitchen' | 'opname' | 'history';
 
 const OPNAME_DRAFT_KEY = 'kasmini_stock_opname_draft_v1';
 
@@ -67,7 +70,9 @@ const REASON_OPTIONS: Array<{ code: StockReasonCode; label: string }> = [
 ];
 
 export function StockPage() {
-  const { user, showToast } = usePosStore();
+  const { user, dashboard, showToast } = usePosStore();
+  const [storeMode] = useStoreModeConfig(dashboard?.store.id);
+  const isCafeMode = storeMode.businessMode === 'CAFE_FNB';
   const navigate = useNavigate();
   const canManageProducts = canUser(user?.role, user?.permissions, 'manage_products');
   const canDeleteProducts = canUser(user?.role, user?.permissions, 'delete_products');
@@ -1092,13 +1097,20 @@ export function StockPage() {
           </div>
         }
         bottomSlot={
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#0E3B2F] p-1">
+          <div className={`grid gap-1 rounded-full bg-[#0E3B2F] p-1 ${isCafeMode ? 'grid-cols-4' : 'grid-cols-3'}`}>
             {(
-              [
-                ['items', 'Daftar & Stok', Box],
-                ['opname', 'Opname', ClipboardCheck],
-                ['history', 'Riwayat', History],
-              ] as const
+              isCafeMode
+                ? ([
+                    ['items', 'Menu & Stok', Box],
+                    ['kitchen', 'Dapur (BOM)', ChefHat],
+                    ['opname', 'Opname', ClipboardCheck],
+                    ['history', 'Riwayat', History],
+                  ] as const)
+                : ([
+                    ['items', 'Daftar & Stok', Box],
+                    ['opname', 'Opname', ClipboardCheck],
+                    ['history', 'Riwayat', History],
+                  ] as const)
             ).map(([k, lbl, Icon]) => (
               <button
                 key={k}
@@ -1117,8 +1129,16 @@ export function StockPage() {
       />
 
       <main className="mx-auto w-full max-w-[1440px] space-y-3 p-3.5 sm:p-4">
+        {tab === 'kitchen' && (
+          <KitchenInventoryPanel
+            storeId={dashboard?.store.id}
+            products={products}
+            onNotify={showToast}
+          />
+        )}
+
         {/* Bar Pencarian + Filter Kategori */}
-        {tab !== 'history' && (
+        {tab !== 'history' && tab !== 'kitchen' && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <search className="relative flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />

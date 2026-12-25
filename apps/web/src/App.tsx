@@ -7,6 +7,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { CashierPage } from './features/pos-cashier/CashierPage';
 import { StockPage } from './features/stock/StockPage';
 import { usePosStore } from './stores/usePosStore';
+import { isMandatoryOnboardingDone } from './services/settings/storeMode';
 import { reportAppInstallHeartbeat } from './services/telemetry/installTracker';
 import type { PermissionKey } from './types/pos';
 import { runRegisteredBackHandlers } from './utils/androidBack';
@@ -97,6 +98,16 @@ export function App() {
     void reportAppInstallHeartbeat({ includeStoreData: Boolean(user) });
   }, [user?.id]);
 
+  // Onboarding Mutlak: wajib muncul otomatis bagi OWNER yang belum memilih Mode Kasir
+  useEffect(() => {
+    if (user?.role === 'OWNER') {
+      const storeId = usePosStore.getState().dashboard?.store.id;
+      if (!isMandatoryOnboardingDone(storeId)) {
+        usePosStore.getState().setOnboardingOpen(true);
+      }
+    }
+  }, [user?.id, user?.role]);
+
   // Bridge for Android hardware/gesture Back button in MainActivity.kt:
   // 1) Close open drawer; 2) Close topmost open modal; 3) Run page sub-view back handlers;
   // 4) Navigate back in route history; 5) Fallback to roleHome if not already there;
@@ -111,7 +122,11 @@ export function App() {
       }
       const openDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'));
       if (openDialogs.length > 0) {
-        openDialogs[openDialogs.length - 1].close();
+        const topmost = openDialogs[openDialogs.length - 1];
+        if (topmost.dataset.mandatory === 'true') {
+          return true; // Blokir tombol Back selama Onboarding Mutlak berlangsung
+        }
+        topmost.close();
         return true;
       }
       if (runRegisteredBackHandlers()) {

@@ -366,3 +366,186 @@ export async function shareReceiptText(
   }
   return 'copied';
 }
+
+export interface FnbTicketItem {
+  name: string;
+  qty: number;
+  note?: string;
+}
+
+export interface FnbPrintOrderInput {
+  storeName: string;
+  orderNumber: string;
+  orderType: 'DINE_IN' | 'TAKE_AWAY' | 'DELIVERY';
+  tableOrGuest?: string;
+  items: FnbTicketItem[];
+  createdAt?: Date;
+}
+
+function formatOrderTypeLabel(t: FnbPrintOrderInput['orderType']): string {
+  if (t === 'TAKE_AWAY') return 'TAKE AWAY';
+  if (t === 'DELIVERY') return 'DELIVERY';
+  return 'DINE-IN';
+}
+
+/**
+ * Format Tiket Dapur / Barista (tanpa harga, huruf jelas mudah dibaca di dapur/bar).
+ */
+export function formatKitchenTicketText(input: FnbPrintOrderInput): string {
+  const dt = input.createdAt ?? new Date();
+  const timeStr = dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const lines: string[] = [
+    '================================',
+    '      ORDER DAPUR / BARISTA     ',
+    '================================',
+    `Outlet : ${input.storeName}`,
+    `Order  : ${input.orderNumber}  (${timeStr})`,
+    `Tipe   : ${formatOrderTypeLabel(input.orderType)}`,
+  ];
+  if (input.tableOrGuest?.trim()) {
+    lines.push(`Meja/Nm: ${input.tableOrGuest.trim()}`);
+  }
+  lines.push('--------------------------------');
+  for (const item of input.items) {
+    lines.push(`${item.qty}x ${item.name}`);
+    if (item.note?.trim()) {
+      lines.push(`   * ${item.note.trim()}`);
+    }
+  }
+  lines.push('================================');
+  return lines.join('\n');
+}
+
+export async function printKitchenTicket(
+  input: FnbPrintOrderInput,
+  printerName?: string,
+  paperWidth: 58 | 80 = 58,
+): Promise<{ mode: 'thermal' | 'android-print' | 'browser' }> {
+  const text = formatKitchenTicketText(input);
+  return printThermalText(text, printerName, paperWidth, `Order Dapur ${input.orderNumber}`);
+}
+
+export interface CupStickerLabel {
+  index: number;
+  total: number;
+  outlet: string;
+  orderNumber: string;
+  orderTypeLabel: string;
+  tableOrGuest: string;
+  menuName: string;
+  note: string;
+  timeStr: string;
+}
+
+/**
+ * Memecah setiap item berdasarkan qty menjadi Stiker Order Gelas individual (1/N, 2/N, ..., N/N).
+ */
+export function buildCupStickerLabels(input: FnbPrintOrderInput): CupStickerLabel[] {
+  const dt = input.createdAt ?? new Date();
+  const timeStr = dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  const typeLbl = formatOrderTypeLabel(input.orderType);
+  const expanded: Array<{ menuName: string; note: string }> = [];
+
+  for (const item of input.items) {
+    const count = Math.max(1, Math.round(item.qty));
+    for (let i = 0; i < count; i += 1) {
+      expanded.push({ menuName: item.name, note: item.note?.trim() || '' });
+    }
+  }
+
+  const total = expanded.length;
+  return expanded.map((entry, idx) => ({
+    index: idx + 1,
+    total,
+    outlet: input.storeName,
+    orderNumber: input.orderNumber,
+    orderTypeLabel: typeLbl,
+    tableOrGuest: input.tableOrGuest?.trim() || '',
+    menuName: entry.menuName,
+    note: entry.note,
+    timeStr,
+  }));
+}
+
+export async function printCupStickerLabels(
+  input: FnbPrintOrderInput,
+  stickerSize: '40x30' | '50x30' | '58mm' = '50x30',
+  printerName?: string,
+): Promise<{ mode: 'thermal' | 'android-print' | 'browser'; count: number }> {
+  const labels = buildCupStickerLabels(input);
+  if (labels.length === 0) return { mode: 'browser', count: 0 };
+
+  const textPayload = labels
+    .map((lb) =>
+      [
+        `${lb.outlet}  [${lb.index}/${lb.total}]`,
+        `${lb.orderNumber} • ${lb.orderTypeLabel}`,
+        lb.tableOrGuest ? `Meja/Nm: ${lb.tableOrGuest}` : null,
+        '------------------------',
+        lb.menuName.toUpperCase(),
+        lb.note ? `>> ${lb.note}` : null,
+        `Jam: ${lb.timeStr}`,
+        '========================',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
+    .join('\n\n');
+
+  const pageWidthMm = stickerSize === '40x30' ? 40 : stickerSize === '50x30' ? 50 : 58;
+  const pageHeightCss = stickerSize === '58mm' ? 'auto' : '30mm';
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Stiker Gelas ${esc(input.orderNumber)}</title>
+  <style>
+    @page { size: ${pageWidthMm}mm ${pageHeightCss}; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 0; font-family: Arial, sans-serif; color: #000; background: #fff; }
+    .sticker {
+      width: ${pageWidthMm}mm;
+      min-height: ${stickerSize === '58mm' ? '26mm' : '29mm'};
+      padding: 1.8mm 2.2mm;
+      border-bottom: 1px dashed #999;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .top { display: flex; justify-content: space-between; font-size: 7.5pt; font-weight: 700; }
+    .meta { font-size: 7pt; color: #222; margin-top: 0.5mm; }
+    .menu { font-size: 9.5pt; font-weight: 900; line-height: 1.15; margin: 1mm 0; }
+    .note { font-size: 7.5pt; font-weight: 700; line-height: 1.15; }
+    .foot { display: flex; justify-content: space-between; font-size: 6.8pt; margin-top: 1mm; border-top: 1px solid #000; padding-top: 0.6mm; }
+  </style>
+</head>
+<body>
+${labels
+  .map(
+    (lb) => `<div class="sticker">
+  <div>
+    <div class="top"><span>${esc(lb.outlet)}</span><span>${lb.index}/${lb.total}</span></div>
+    <div class="meta">${esc(lb.orderNumber)} &bull; ${esc(lb.orderTypeLabel)}</div>
+    <div class="menu">${esc(lb.menuName)}</div>
+    ${lb.note ? `<div class="note">* ${esc(lb.note)}</div>` : ''}
+  </div>
+  <div class="foot"><span>${esc(lb.tableOrGuest || '-')}</span><span>${esc(lb.timeStr)}</span></div>
+</div>`,
+  )
+  .join('\n')}
+</body>
+</html>`;
+
+  const res = await printThermalText(
+    textPayload,
+    printerName,
+    58,
+    `Stiker Gelas ${input.orderNumber}`,
+    html,
+  );
+  return { mode: res.mode, count: labels.length };
+}

@@ -30,11 +30,38 @@ pub struct PricedCartItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TaxChargeConfig {
+    /// "NONE" | "PPN" | "PB1"
+    pub tax_type: String,
+    /// Basis points (mis. 1000 = 10% PB1, 1100 = 11% PPN)
+    pub tax_rate_bps: i64,
+    /// True bila harga menu/barang sudah termasuk pajak
+    pub tax_inclusive: bool,
+    /// Basis points service charge F&B (mis. 500 = 5%)
+    pub service_charge_bps: i64,
+    /// True (standar PB1 Indonesia): pajak dihitung atas (Netto + Service Charge)
+    pub tax_on_service_charge: bool,
+}
+
+impl Default for TaxChargeConfig {
+    fn default() -> Self {
+        Self {
+            tax_type: "NONE".into(),
+            tax_rate_bps: 0,
+            tax_inclusive: false,
+            service_charge_bps: 0,
+            tax_on_service_charge: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CartCalculation {
     pub items: Vec<PricedCartItem>,
     pub total_items: i64,
     pub subtotal: i64,
     pub discount_amount: i64,
+    pub service_charge_amount: i64,
     pub tax_amount: i64,
     pub total_amount: i64,
     pub total_cost: i64,
@@ -87,6 +114,28 @@ pub fn calculate_cart(
     tax_rate_bps: i64,
     paid_amount: i64,
 ) -> CartCalculation {
+    calculate_cart_with_charges(
+        inputs,
+        order_discount,
+        &TaxChargeConfig {
+            tax_type: if tax_rate_bps > 0 { "PPN".into() } else { "NONE".into() },
+            tax_rate_bps: tax_rate_bps.max(0),
+            tax_inclusive: false,
+            service_charge_bps: 0,
+            tax_on_service_charge: true,
+        },
+        paid_amount,
+    )
+}
+
+/// Extended deterministic integer Rupiah calculation supporting PPN, PB1 (Cafe/F&B),
+/// Service Charge, and Inclusive/Exclusive tax modes.
+pub fn calculate_cart_with_charges(
+    inputs: &[CartItemInput],
+    order_discount: i64,
+    cfg: &TaxChargeConfig,
+    paid_amount: i64,
+) -> CartCalculation {
     let mut items = Vec::with_capacity(inputs.len());
     let mut subtotal: i64 = 0;
     let mut total_cost: i64 = 0;
@@ -121,15 +170,40 @@ pub fn calculate_cart(
     }
 
     let safe_discount = order_discount.clamp(0, subtotal);
-    let taxable_base = subtotal - safe_discount;
-    let tax_amount = if tax_rate_bps > 0 {
-        ((taxable_base as i128 * tax_rate_bps as i128) + 5_000) / 10_000
+    let netto = subtotal - safe_discount;
+
+    let sc_bps = cfg.service_charge_bps.clamp(0, 5_000);
+    let service_charge_amount = if sc_bps > 0 {
+        ((netto as i128 * sc_bps as i128) + 5_000) / 10_000
     } else {
         0
     } as i64;
 
-    let total_amount = taxable_base + tax_amount;
-    let profit = taxable_base - total_cost;
+    let tax_bps = if cfg.tax_type.eq_ignore_ascii_case("NONE") {
+        0
+    } else {
+        cfg.tax_rate_bps.clamp(0, 5_000)
+    };
+
+    let dpp_base = if cfg.tax_on_service_charge {
+        netto + service_charge_amount
+    } else {
+        netto
+    };
+
+    let (tax_amount, total_amount) = if tax_bps <= 0 {
+        (0i64, netto + service_charge_amount)
+    } else if cfg.tax_inclusive {
+        // Harga sudah termasuk pajak: ekstrak porsi pajak dari dpp_base
+        let denom = 10_000i128 + tax_bps as i128;
+        let extracted = ((dpp_base as i128 * tax_bps as i128) + (denom / 2)) / denom;
+        (extracted as i64, netto + service_charge_amount)
+    } else {
+        let computed = ((dpp_base as i128 * tax_bps as i128) + 5_000) / 10_000;
+        (computed as i64, netto + service_charge_amount + computed as i64)
+    };
+
+    let profit = netto - total_cost;
     let safe_paid = paid_amount.max(0);
 
     let (status, change_amount, remaining_due) = if safe_paid <= 0 && total_amount > 0 {
@@ -145,6 +219,7 @@ pub fn calculate_cart(
         total_items,
         subtotal,
         discount_amount: safe_discount,
+        service_charge_amount,
         tax_amount,
         total_amount,
         total_cost,
@@ -228,5 +303,54 @@ mod tests {
         let unpaid = calculate_cart(&inputs, 0, 0, 0);
         assert_eq!(unpaid.status, TransactionStatus::Unpaid);
         assert_eq!(unpaid.remaining_due, 1_445_000);
+    }
+
+    #[test]
+    fn calculates_fnb_service_charge_and_pb1_and_inclusive_ppn() {
+        let inputs = vec![CartItemInput {
+            product_id: "coffee1".into(),
+            variant_id: None,
+            product_name: "Es Kopi Susu Aren".into(),
+            unit: "cup".into(),
+            qty: 4.0,
+            base_sell_price: 25_000,
+            cost_price: 10_000,
+            line_discount: 0,
+            wholesale_tiers: vec![],
+        }];
+
+        // Cafe/F&B: Netto 100.000, Service Charge 5% (5.000), PB1 10% atas (100.000 + 5.000) = 10.500 -> Total 115.500
+        let cafe_res = calculate_cart_with_charges(
+            &inputs,
+            0,
+            &TaxChargeConfig {
+                tax_type: "PB1".into(),
+                tax_rate_bps: 1_000,
+                tax_inclusive: false,
+                service_charge_bps: 500,
+                tax_on_service_charge: true,
+            },
+            120_000,
+        );
+        assert_eq!(cafe_res.service_charge_amount, 5_000);
+        assert_eq!(cafe_res.tax_amount, 10_500);
+        assert_eq!(cafe_res.total_amount, 115_500);
+        assert_eq!(cafe_res.change_amount, 4_500);
+
+        // Retail PPN 11% Inclusive: total tetap 100.000, porsi PPN = round(100.000 * 11 / 111) = 9.910
+        let ppn_inc = calculate_cart_with_charges(
+            &inputs,
+            0,
+            &TaxChargeConfig {
+                tax_type: "PPN".into(),
+                tax_rate_bps: 1_100,
+                tax_inclusive: true,
+                service_charge_bps: 0,
+                tax_on_service_charge: false,
+            },
+            100_000,
+        );
+        assert_eq!(ppn_inc.total_amount, 100_000);
+        assert_eq!(ppn_inc.tax_amount, 9_910);
     }
 }

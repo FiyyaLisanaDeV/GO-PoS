@@ -35,6 +35,8 @@ import {
   evaluateCachedLicenseAccess,
   loadCachedLicenseBundle,
 } from '../../services/license/licenseClient';
+import { getLowStockKitchenIngredients } from '../../services/fnb/kitchenInventory';
+import { useStoreModeConfig } from '../../services/settings/storeMode';
 import { posApi } from '../../services/transport';
 import { usePosStore } from '../../stores/usePosStore';
 import type { PermissionKey } from '../../types/pos';
@@ -147,8 +149,24 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
     const perms = Array.isArray(m.perm) ? m.perm : [m.perm];
     return perms.some((p) => canUser(user?.role, user?.permissions, p));
   });
-  const dailyMenus = visibleMenus.filter((m) => m.section === 'daily');
-  const manageMenus = visibleMenus.filter((m) => m.section === 'manage');
+  const [storeMode] = useStoreModeConfig(dashboard?.store.id);
+  const isCafeMode = storeMode.businessMode === 'CAFE_FNB';
+  const isSimpleUi = storeMode.uiMode === 'SIMPLE';
+  const simpleAllowedPaths = new Set(['/products', '/stock', '/transactions', '/reports', '/settings']);
+  const cafeLabels: Record<string, string> = {
+    '/products': 'Daftar Menu',
+    '/stock': 'Stok & Dapur',
+    '/transactions': 'Riwayat Order',
+    '/tax': 'Pajak & PB1',
+  };
+  const filteredByMode = visibleMenus.filter((m) => {
+    if (isCafeMode && (m.to === '/wholesale' || m.to === '/shipping')) return false;
+    if (isSimpleUi && !simpleAllowedPaths.has(m.to)) return false;
+    return true;
+  });
+  const dailyMenus = filteredByMode.filter((m) => m.section === 'daily');
+  const manageMenus = filteredByMode.filter((m) => m.section === 'manage');
+  const lowKitchenItems = isCafeMode ? getLowStockKitchenIngredients(dashboard?.store.id) : [];
 
   const isStockRole = user?.role === 'ADMIN_STOK';
   const isFinanceRole = user?.role === 'ADMIN_KEUANGAN';
@@ -167,6 +185,12 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
 
   const renderTile = (item: GridMenu) => {
     const Icon = item.icon;
+    const tileLabel =
+      isFinanceRole && item.financeLabel
+        ? item.financeLabel
+        : isCafeMode && cafeLabels[item.to]
+          ? cafeLabels[item.to]
+          : item.label;
     return (
       <button
         key={item.to}
@@ -180,7 +204,7 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
           <Icon className="h-5 w-5" />
         </div>
         <span className="line-clamp-2 text-[11px] font-bold leading-tight text-gray-800 sm:text-xs">
-          {isFinanceRole && item.financeLabel ? item.financeLabel : item.label}
+          {tileLabel}
         </span>
       </button>
     );
@@ -372,6 +396,27 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
             </div>
           );
         })()}
+
+        {/* Peringatan Bahan Dapur Menipis (Mode Cafe/F&B) */}
+        {lowKitchenItems.length > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+            <div className="min-w-0 text-xs">
+              <p className="font-extrabold">
+                {lowKitchenItems.length} Bahan Dapur Menipis
+              </p>
+              <p className="truncate text-[11px] opacity-85">
+                {lowKitchenItems.map((i) => `${i.name} (${i.stock_qty} ${i.unit})`).join(' • ')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/stock')}
+              className="shrink-0 rounded-full bg-amber-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-amber-700"
+            >
+              Cek Dapur
+            </button>
+          </div>
+        )}
 
         {/* Tombol Utama Transaksi Kasir — Paling Atas untuk Akses Checkout Cepat */}
         {canUser(user?.role, user?.permissions, 'checkout') && (

@@ -17,6 +17,7 @@ interface ModalDialogProps {
   children: ReactNode;
   size?: ModalSize;
   maxWidthClass?: string;
+  dismissible?: boolean;
 }
 
 /**
@@ -32,6 +33,7 @@ export function ModalDialog({
   children,
   size = 'md',
   maxWidthClass,
+  dismissible = true,
 }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -71,16 +73,22 @@ export function ModalDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      data-mandatory={!dismissible ? 'true' : undefined}
+      onCancel={(e) => {
+        if (!dismissible) e.preventDefault();
+      }}
+      onClose={() => {
+        if (dismissible) onClose();
+      }}
       onPointerDown={(e) => {
         pressedOutsideRef.current = isOutside(e);
       }}
       onPointerUp={(e) => {
-        if (pressedOutsideRef.current && isOutside(e)) {
+        if (dismissible && pressedOutsideRef.current && isOutside(e)) {
           onClose();
         }
       }}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      {...({ closedby: dismissible ? 'any' : 'none' } as Record<string, string>)}
       className="adaptive-sheet bg-transparent p-0"
     >
       <div
@@ -93,15 +101,17 @@ export function ModalDialog({
             <h1 id={titleId} className="truncate text-base font-extrabold leading-snug tracking-tight sm:text-[17px]">
               {title}
             </h1>
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={onClose}
-              aria-label="Tutup dialog"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/15 transition"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            {dismissible && (
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={onClose}
+                aria-label="Tutup dialog"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-white/15 transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            )}
           </div>
         </div>
         <div className="overflow-y-auto px-4 py-4 text-sm leading-relaxed text-gray-800 sm:px-6 sm:py-5">

@@ -1,6 +1,8 @@
 import {
   CheckCircle2,
+  ChefHat,
   Clock,
+  Coffee,
   Keyboard,
   Lock,
   Minus,
@@ -15,6 +17,7 @@ import {
   Share2,
   ShieldAlert,
   ShoppingBag,
+  Tag,
   Ticket,
   Trash2,
   User,
@@ -31,17 +34,26 @@ import { PageHeader } from '../../components/PageHeader';
 import { ReceiptPreviewCard } from '../../components/ReceiptPreviewCard';
 import { loadMerchantQrisConfig, type DynamicQrisResult } from '../../services/qris/qrisEngine';
 import { enterpriseApi } from '../../services/enterprise/enterpriseApi';
+import { deductKitchenStockForSale } from '../../services/fnb/kitchenInventory';
 import { playScanBeep, triggerHaptic } from '../../services/hardware/haptics';
 import {
+  printCupStickerLabels,
+  printKitchenTicket,
   printThermalText,
   printTransactionReceipt,
   shareReceiptImageWhatsApp,
+  type FnbPrintOrderInput,
 } from '../../services/hardware/printer';
 import { useHidBarcodeScanner } from '../../services/hardware/scanner';
 import {
   evaluateCachedLicenseAccess,
   loadCachedLicenseBundle,
 } from '../../services/license/licenseClient';
+import {
+  calculateChargesSummary,
+  useStoreModeConfig,
+  type OrderType,
+} from '../../services/settings/storeMode';
 import { posApi } from '../../services/transport';
 import {
   applyStagedWebPatchSafely,
@@ -101,6 +113,14 @@ export function CashierPage() {
   } = usePosStore();
 
   const blockZeroStock = !(dashboard?.store.allow_neg_stock ?? true);
+  const [storeMode] = useStoreModeConfig(dashboard?.store.id);
+  const isCafeMode = storeMode.businessMode === 'CAFE_FNB';
+
+  // F&B Cafe/Resto state: Order Type, Meja/Nama, Catatan per item (Less Sugar, Less Ice, dll.)
+  const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
+  const [tableOrGuest, setTableOrGuest] = useState('');
+  const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+  const [lastFnbOrder, setLastFnbOrder] = useState<FnbPrintOrderInput | null>(null);
 
   const [stagedPatchOnClose, setStagedPatchOnClose] = useState<PatchStatusSnapshot | null>(null);
   const [applyingShiftPatch, setApplyingShiftPatch] = useState(false);
@@ -408,19 +428,39 @@ export function CashierPage() {
   const subtotal = Math.max(0, grossSubtotal - totalLineDiscount);
   const taxRateBps = dashboard?.store.tax_rate_bps ?? 0;
   const taxable = Math.max(0, subtotal - orderDiscount);
-  const taxAmount = taxRateBps > 0 ? Math.round((taxable * taxRateBps) / 10000) : 0;
-  const grandTotal = taxable + taxAmount;
+  const chargesSummary = useMemo(() => {
+    if (isCafeMode || storeMode.taxType !== 'NONE') {
+      return calculateChargesSummary(taxable, storeMode, orderType);
+    }
+    const legacyTax = taxRateBps > 0 ? Math.round((taxable * taxRateBps) / 10000) : 0;
+    return {
+      netto: taxable,
+      serviceChargePctApplied: 0,
+      serviceChargeAmount: 0,
+      taxLabel: taxRateBps > 0 ? 'PPN' : 'Pajak',
+      taxRatePctApplied: taxRateBps / 100,
+      taxInclusive: false,
+      taxAmount: legacyTax,
+      grandTotal: taxable + legacyTax,
+    };
+  }, [isCafeMode, storeMode, taxable, orderType, taxRateBps]);
+  const serviceChargeAmount = chargesSummary.serviceChargeAmount;
+  const taxAmount = chargesSummary.taxAmount;
+  const grandTotal = chargesSummary.grandTotal;
   const totalItems = useMemo(() => cart.reduce((s, c) => s + Math.ceil(c.qty), 0), [cart]);
 
   // Mulai Transaksi Baru secara bersih & fokus langsung ke pencarian barang
   const startNewTransaction = useCallback(() => {
     setCompletedTx(null);
     setReceiptText('');
+    setLastFnbOrder(null);
     setCheckoutOpen(false);
     setPendingCheckoutConfirm(null);
     setSplitEnabled(false);
     setSplitAmount(0);
     setPaymentRef('');
+    setTableOrGuest('');
+    setItemNotes({});
     setSearchQuery('');
     clearCart();
     setPaymentMethodId(resolveDefaultCashMethodId(paymentMethods));
@@ -592,14 +632,50 @@ export function CashierPage() {
         setActiveDiscountPin(null);
         setActiveDiscountApprovalId(null);
 
+        const soldCartSnapshot = cart.map((c) => ({
+          product_id: c.product_id,
+          product_name: c.product_name,
+          qty: c.qty,
+          note: itemNotes[c.key]?.trim() || '',
+        }));
+
         const payload = await posApi.getReceiptPayload(tx.id, paperWidth);
         setReceiptText(payload.text);
         setCompletedTx(tx);
+        if (isCafeMode) {
+          setLastFnbOrder({
+            storeName: dashboard?.store.name ?? 'GO PoS Cafe',
+            orderNumber: `#${tx.queue_number || tx.receipt_no.slice(-4)}`,
+            orderType,
+            tableOrGuest: tableOrGuest.trim() || undefined,
+            items: soldCartSnapshot.map((s) => ({
+              name: s.product_name,
+              qty: s.qty,
+              note: s.note || undefined,
+            })),
+            createdAt: new Date(),
+          });
+          const deduction = deductKitchenStockForSale(
+            dashboard?.store.id,
+            soldCartSnapshot,
+            tx.receipt_no,
+          );
+          if (deduction.lowStockNames.length > 0) {
+            showToast(
+              `Bahan dapur menipis: ${deduction.lowStockNames.slice(0, 3).join(', ')}`,
+              'info',
+            );
+          }
+        } else {
+          setLastFnbOrder(null);
+        }
         setCheckoutOpen(false);
         setPendingCheckoutConfirm(null);
         setSplitEnabled(false);
         setSplitAmount(0);
         setPaymentRef('');
+        setTableOrGuest('');
+        setItemNotes({});
         clearCart();
         setPaymentMethodId(resolveDefaultCashMethodId(paymentMethods));
         await Promise.all([refreshDashboard(), loadMasterData()]);
@@ -616,6 +692,12 @@ export function CashierPage() {
     [
       submitting,
       cart,
+      itemNotes,
+      isCafeMode,
+      orderType,
+      tableOrGuest,
+      dashboard?.store.id,
+      dashboard?.store.name,
       splitEnabled,
       splitAmount,
       splitMethodId,
@@ -1613,34 +1695,141 @@ export function CashierPage() {
             </div>
           </div>
 
+          {/* Mode F&B: Tipe Pesanan (Dine-In / Take Away / Delivery) & No. Meja / Nama Pemesan */}
+          {isCafeMode && (
+            <div className="space-y-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-950">
+                  <Coffee className="h-3.5 w-3.5 text-amber-700" />
+                  Detail Pesanan Cafe / F&amp;B
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'DINE_IN', label: 'Dine-In' },
+                      { id: 'TAKE_AWAY', label: 'Take Away' },
+                      { id: 'DELIVERY', label: 'Delivery' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        const prevTotal = grandTotal;
+                        const nextSummary = calculateChargesSummary(taxable, storeMode, opt.id);
+                        setOrderType(opt.id);
+                        if (paidAmount === prevTotal) {
+                          setPaidAmount(nextSummary.grandTotal);
+                        }
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                        orderType === opt.id
+                          ? 'bg-[#134E3E] text-white shadow-2xs'
+                          : 'border border-amber-200 bg-white text-amber-900 hover:bg-amber-100/60'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  type="text"
+                  value={tableOrGuest}
+                  onChange={(e) => setTableOrGuest(e.target.value)}
+                  placeholder={
+                    orderType === 'DINE_IN'
+                      ? 'No. Meja / Nama (cth: Meja 04 - Rina)'
+                      : 'Nama Pemesan / Driver (cth: Kak Budi)'
+                  }
+                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 placeholder:text-gray-400 focus:border-[#134E3E] focus:outline-none"
+                />
+                {orderType === 'DINE_IN' && (
+                  <div className="flex shrink-0 flex-wrap gap-1">
+                    {['Meja 1', 'Meja 2', 'Meja 3', 'Meja 4', 'Meja 5', 'Meja 6'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setTableOrGuest(m)}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                          tableOrGuest === m
+                            ? 'border-[#134E3E] bg-[#E6F4EF] text-[#134E3E]'
+                            : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Ringkasan Daftar Barang untuk Diperiksa Ulang Kasir */}
           <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50/80">
             <div className="flex items-center justify-between border-b border-gray-200 bg-gray-100/80 px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wide text-gray-600">
-              <span>Daftar Barang Dibeli ({totalItems} item)</span>
+              <span>Daftar {isCafeMode ? 'Menu Dipesan' : 'Barang Dibeli'} ({totalItems} item)</span>
               <span>Subtotal</span>
             </div>
-            <div className="max-h-36 divide-y divide-gray-200/70 overflow-y-auto px-3.5 text-xs">
+            <div className="max-h-44 divide-y divide-gray-200/70 overflow-y-auto px-3.5 text-xs">
               {cart.map((item, idx) => {
                 const lineNet = Math.max(0, Math.round(item.unit_price * item.qty) - item.line_discount);
+                const noteVal = itemNotes[item.key] ?? '';
+                const appendNote = (chip: string) => {
+                  setItemNotes((prev) => {
+                    const cur = (prev[item.key] ?? '').trim();
+                    if (cur.toLowerCase().includes(chip.toLowerCase())) return prev;
+                    return { ...prev, [item.key]: cur ? `${cur}, ${chip}` : chip };
+                  });
+                };
                 return (
-                  <div key={item.key} className="flex items-center justify-between gap-2 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-bold text-gray-900">
-                        {idx + 1}. {item.product_name}
-                      </p>
-                      <p className="text-[11px] text-gray-500">
-                        {item.qty} {item.unit} × {formatRp(item.unit_price)}
-                        {item.line_discount > 0 ? ` (−${formatRp(item.line_discount)})` : ''}
-                      </p>
+                  <div key={item.key} className="space-y-1.5 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-gray-900">
+                          {idx + 1}. {item.product_name}
+                        </p>
+                        <p className="text-[11px] text-gray-500">
+                          {item.qty} {item.unit} × {formatRp(item.unit_price)}
+                          {item.line_discount > 0 ? ` (−${formatRp(item.line_discount)})` : ''}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-extrabold text-gray-900">{formatRp(lineNet)}</span>
                     </div>
-                    <span className="shrink-0 font-extrabold text-gray-900">{formatRp(lineNet)}</span>
+                    {isCafeMode && (
+                      <div className="space-y-1">
+                        <input
+                          type="text"
+                          value={noteVal}
+                          onChange={(e) =>
+                            setItemNotes((prev) => ({ ...prev, [item.key]: e.target.value }))
+                          }
+                          placeholder="Catatan gelas/dapur (cth: Less Sugar, Less Ice)..."
+                          className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] text-gray-700 placeholder:text-gray-400 focus:border-[#134E3E] focus:outline-none"
+                        />
+                        <div className="flex flex-wrap gap-1">
+                          {['Less Sugar', 'Less Ice', 'No Ice', 'Hot', 'Pedas'].map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => appendNote(chip)}
+                              className="rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 hover:border-[#134E3E] hover:text-[#134E3E]"
+                            >
+                              + {chip}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Rincian Subtotal, Potongan Nota & PPN */}
+          {/* Rincian Subtotal, Potongan Nota, Service Charge & PPN/PB1 */}
           <div className="space-y-2 rounded-2xl border border-gray-100 bg-[#F9FAFB] px-4 py-3 text-xs text-gray-600">
             <div className="flex items-center justify-between">
               <span>Subtotal Belanja</span>
@@ -1659,8 +1848,11 @@ export function CashierPage() {
                 onValueChange={(nextDiscount) => {
                   const prevTotal = grandTotal;
                   const nextTaxable = Math.max(0, subtotal - nextDiscount);
-                  const nextTax = taxRateBps > 0 ? Math.round((nextTaxable * taxRateBps) / 10000) : 0;
-                  const nextTotal = nextTaxable + nextTax;
+                  const nextTotal =
+                    isCafeMode || storeMode.taxType !== 'NONE'
+                      ? calculateChargesSummary(nextTaxable, storeMode, orderType).grandTotal
+                      : nextTaxable +
+                        (taxRateBps > 0 ? Math.round((nextTaxable * taxRateBps) / 10000) : 0);
                   setOrderDiscount(nextDiscount);
                   if (paidAmount === prevTotal) {
                     setPaidAmount(nextTotal);
@@ -1669,9 +1861,20 @@ export function CashierPage() {
                 className="w-40 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-right text-xs font-bold text-gray-800"
               />
             </div>
+            {serviceChargeAmount > 0 && (
+              <div className="flex items-center justify-between">
+                <span>Service Charge ({chargesSummary.serviceChargePctApplied}%)</span>
+                <span className="font-bold tabular-nums text-gray-900">
+                  {formatRp(serviceChargeAmount)}
+                </span>
+              </div>
+            )}
             {taxAmount > 0 && (
               <div className="flex items-center justify-between">
-                <span>PPN ({(taxRateBps / 100).toFixed(1)}%)</span>
+                <span>
+                  {chargesSummary.taxLabel} ({chargesSummary.taxRatePctApplied.toFixed(1)}%)
+                  {chargesSummary.taxInclusive ? ' · Termasuk Harga' : ''}
+                </span>
                 <span className="font-bold tabular-nums text-gray-900">{formatRp(taxAmount)}</span>
               </div>
             )}
@@ -2032,7 +2235,7 @@ export function CashierPage() {
                   triggerHaptic('tap');
                   try {
                     const res = await printThermalText(
-                      `${dashboard?.store.name ?? 'TOKO PLASTIK ARISCA'}\n================================\n        NOMOR ANTRIAN\n              #${completedTx.queue_number}\n================================\nNota: ${completedTx.receipt_no}\nTerima kasih telah berbelanja!`,
+                      `${dashboard?.store.name ?? 'GO PoS'}\n================================\n        NOMOR ANTRIAN\n              #${completedTx.queue_number}\n================================\nNota: ${completedTx.receipt_no}\nTerima kasih telah berbelanja!`,
                       printerName,
                       paperWidth,
                       `Antrian #${completedTx.queue_number}`,
@@ -2072,6 +2275,55 @@ export function CashierPage() {
                 <span>BAGIKAN WA</span>
               </button>
             </div>
+
+            {isCafeMode && lastFnbOrder && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    triggerHaptic('tap');
+                    try {
+                      const res = await printCupStickerLabels(
+                        lastFnbOrder,
+                        storeMode.cupStickerSize,
+                        printerName,
+                      );
+                      showToast(
+                        res.mode === 'thermal'
+                          ? `${res.count} Stiker Gelas (${storeMode.cupStickerSize}) dicetak`
+                          : `Membuka cetak ${res.count} Stiker Gelas (${storeMode.cupStickerSize})`,
+                      );
+                    } catch {
+                      showToast('Gagal mencetak stiker gelas', 'error');
+                    }
+                  }}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-extrabold text-amber-900 shadow-2xs transition hover:bg-amber-100 active:scale-95"
+                >
+                  <Tag className="h-4 w-4 shrink-0" />
+                  <span>STIKER GELAS ({storeMode.cupStickerSize})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    triggerHaptic('tap');
+                    try {
+                      const res = await printKitchenTicket(lastFnbOrder, printerName, paperWidth);
+                      showToast(
+                        res.mode === 'thermal'
+                          ? 'Tiket Dapur / Barista dicetak'
+                          : 'Membuka cetak Tiket Dapur / Barista',
+                      );
+                    } catch {
+                      showToast('Gagal mencetak tiket dapur', 'error');
+                    }
+                  }}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-[#134E3E]/30 bg-[#E6F4EF]/70 px-3 py-2.5 text-xs font-extrabold text-[#134E3E] shadow-2xs transition hover:bg-[#E6F4EF] active:scale-95"
+                >
+                  <ChefHat className="h-4 w-4 shrink-0" />
+                  <span>TIKET DAPUR / BAR</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </ModalDialog>
