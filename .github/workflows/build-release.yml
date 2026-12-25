@@ -310,7 +310,11 @@ jobs:
           PYEOF
 
           # Create GitHub Release if not yet created, then upload all assets including latest.json
+          PRERELEASE_FLAG=""
+          case "$TAG" in
+            *-rc*|*-beta*|*-alpha*) PRERELEASE_FLAG="--prerelease" ;;
+          esac
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "GO PoS $TAG" --notes "$NOTES"
+            gh release create "$TAG" --title "GO PoS $TAG" --notes "$NOTES" $PRERELEASE_FLAG
           fi
           gh release upload "$TAG" release-upload/* --clobber

@@ -4,6 +4,28 @@ Seluruh riwayat rilis, hasil build (Windows Desktop, Android APK, Web Hot-Patch)
 
 ---
 
+## `v2.7.0-rc.1` — 2026-12-25 *(Release Candidate — Pre-Release)*
+
+### Fitur Utama Baru
+- **EMVCo Static → Dynamic QRIS + Diskon Validasi Unik (0% Surcharge, Patuh BI)**:
+  - Modul Rust (`crates/pos-core/src/qris.rs`) + mirror Web (`apps/web/src/services/qris/qrisEngine.ts`) dengan parser/serializer TLV ketat, urutan tag menaik, preservasi sub-tag `62` acquirer, batas transaksi BI Rp 1–Rp 10.000.000, CRC-16/CCITT-FALSE, dan render QR SVG Error Correction Level **M**.
+  - Teruji langsung pada transaksi nyata **BCA → GoPay Merchant**.
+  - Pengaturan QRIS Statis di **Pengaturan → Kelola Metode Bayar** (Scan Kamera, Upload Foto, Tempel String) + toggle opt-in **Diskon Validasi Unik (`-Rp 1` s/d `-Rp 99`)** yang tercatat otomatis pada `order_discount`.
+- **Auto-Capture Konfirmasi Notifikasi QRIS Merchant (Android)**:
+  - Native `QrisNotificationListenerService` + `NotificationManagerCompat` + pelacakan koneksi `onListenerConnected()`/`requestRebind()` dengan whitelist anti-spoofing resmi (`com.gojek.gopaymerchant`, GoFood Merchant, Shopee Partner, Livin' Merchant, BRImerchant, DANA, Merchant BCA).
+  - Modal QRIS Dinamis Top-Layer (`ModalDialog`) dengan status 3-tahap anti-ambigu, **Live Mini Ticker**, mode **Auto-Simpan 2 detik** / **Konfirmasi 1-Tap**, dan **Log Capture Diagnostik** (Salin Log).
+- **SaaS License Control Plane (`services/license-server`) & UI Langganan**:
+  - Server Rust Axum + PostgreSQL 16 di VPS `https://exp.fiyya.cloud` (Caddy TLS 1.3): Trial 14 hari, paket Bulanan/Tahunan (`Pro` & `Bisnis`) + paket uji `test_sandbox` Rp 1.500, **Ed25519 Signed Offline Lease (14 hari)**, **Strict Online-Only Grace Period (token 30 menit)**, dan **Read-Only Soft-Lock** (patuh UU PDP).
+  - **Panel Admin Web** (`https://exp.fiyya.cloud/admin`) dengan Login Username/Password + HttpOnly Secure Cookie + anti-brute-force, manajemen QRIS Statis dari browser, dan antrean Approve 1-klik.
+  - Menu **Pengaturan → Langganan & Lisensi GO PoS** untuk pembayaran langganan langsung via QRIS Dinamis.
+
+### Perbaikan
+- **Perbaikan `[object Object]` pada Pembaruan Aplikasi (`appUpdater.ts`)**: `extractTauriErrorMessage()` mengurai objek `DomainError` Tauri dengan pesan ramah Indonesia + dukungan channel `VITE_UPDATE_MANIFEST_URL`.
+- **Perbaikan Navigasi Tombol Back Android**: Menambahkan `onBack` pada sub-halaman *Ganti Password* & *Langganan & Lisensi* (`SettingsPage`), `registerBackHandler` pada sub-laporan (`ReportsPage`), serta promosi Top-Layer `<dialog>` pada `DynamicQrisModal`.
+- **CI Release Guard**: Workflow `build-release.yml` otomatis menandai tag `*-rc*`/`*-beta*`/`*-alpha*` sebagai GitHub **Pre-Release** agar tidak menimpa `/releases/latest` pengguna produksi `v2.6.4`.
+
+---
+
 ## `v2.6.4` — 2026-12-24 *(Full Build — Windows, Android, & Web Hot-Patch)*
 
 ### Perbaikan Kritis (Fatal Bug Fix)

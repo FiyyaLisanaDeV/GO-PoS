@@ -126,13 +126,13 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        version: '2.7.0',
+        version: '9.9.0',
         pub_date: '2026-12-23T08:00:00Z',
-        notes: '## Rilis v2.7.0\n- **In-App Update**: Tidak perlu install ulang lagi.\n- **Struk Thermal**: Perbaikan margin otomatis.',
+        notes: '## Rilis v9.9.0\n- **In-App Update**: Tidak perlu install ulang lagi.\n- **Struk Thermal**: Perbaikan margin otomatis.',
         platforms: {
           'windows-x86_64': {
             signature: '',
-            url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v2.7.0/GO-PoS_2.7.0_x64-setup.exe',
+            url: 'https://github.com/FiyyaLisanaDeV/GO-PoS/releases/download/v9.9.0/GO-PoS_9.9.0_x64-setup.exe',
           },
         },
       }),
@@ -150,7 +150,7 @@ describe('In-App Update Service & Keterangan Pembaruan UI', () => {
       expect(screen.getByText(/Keterangan Pembaruan \(Yang Baru\)/i)).toBeInTheDocument();
       expect(screen.getByText(/Tidak perlu install ulang lagi/i)).toBeInTheDocument();
       expect(screen.getByText(/Perbaikan margin otomatis/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /v2\.7\.0/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /v9\.9\.0/i })).toBeInTheDocument();
     });
   });
 
