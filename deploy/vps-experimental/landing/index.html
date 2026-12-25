@@ -4,24 +4,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>GO PoS — Aplikasi Kasir Pintar UMKM | Promo Rp 30.000/Bulan</title>
-  <meta name="description" content="Aplikasi kasir Android &amp; Windows offline-first untuk UMKM Indonesia. QRIS Dinamis 0% biaya tambahan, harga grosir bertingkat, stok anti-bocor, cetak struk thermal. Promo langganan Rp 30.000/bulan!" />
+  <meta name="description" content="Aplikasi kasir Android &amp; Windows offline-first untuk UMKM Indonesia. QRIS Dinamis otomatis 0% biaya tambahan, harga grosir bertingkat, stok anti-bocor, cetak struk thermal. Promo Rp 30.000/bulan!" />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://fiyya.cloud/" />
   <meta property="og:title" content="GO PoS — Aplikasi Kasir Pintar UMKM | Promo Rp 30.000/Bulan" />
   <meta property="og:description" content="Kelola kasir, QRIS Dinamis otomatis, stok anti-bocor, &amp; laporan laba rugi mulai Rp 30.000/bulan (cuma Rp 1.000/hari)." />
-  <meta property="og:image" content="assets/hero-gopos.jpg" />
-  <meta name="theme-color" content="#134e3e" />
+  <meta property="og:image" content="https://fiyya.cloud/assets/hero-gopos.jpg" />
+  <meta name="theme-color" content="#0e3b2f" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Promo Ribbon -->
-  <div class="promo-ribbon">
-    Promo Launching UMKM: Langganan <strong>GO PoS Pro cuma Rp 30.000/bulan</strong> (hemat 60% dari Rp 75.000).
-    <a href="#harga">Lihat Paket Promo &rarr;</a>
-  </div>
-
   <!-- Header -->
   <header class="site-header" id="site-header">
     <div class="container header-inner">
@@ -31,15 +26,16 @@
       </a>
 
       <nav class="nav-links" aria-label="Navigasi Utama">
-        <a href="#fitur">Fitur Unggulan</a>
-        <a href="#qris">QRIS Dinamis</a>
+        <a href="#keunggulan">Keunggulan</a>
+        <a href="#fitur">Fitur Lengkap</a>
+        <a href="#cara-mulai">Cara Mulai</a>
         <a href="#harga">Harga Promo</a>
         <a href="#faq">FAQ</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="btn btn-secondary" id="copy-promo-btn">Salin Teks Promo</button>
-        <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-primary" id="nav-download-btn">Unduh APK</a>
+        <button type="button" class="btn btn-ghost-light" id="copy-promo-btn">Bagikan Promo</button>
+        <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-light" id="nav-download-btn">Unduh APK</a>
         <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Buka Menu" aria-expanded="false">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <line x1="3" y1="6" x2="21" y2="6" />
@@ -52,199 +48,265 @@
   </header>
 
   <main>
-    <!-- Hero Section -->
+    <!-- Signature Deep Emerald Hero -->
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow-text">Aplikasi Kasir Android &amp; Windows untuk UMKM</p>
+          <p class="eyebrow-light">Aplikasi Kasir Android &amp; Windows &bull; UMKM Indonesia</p>
           <h1>Kasir Cepat, QRIS Otomatis, Stok Anti-Bocor.</h1>
           <p class="hero-lead">
-            GO PoS membantu toko kelontong, grosir, kafe, dan minimarket melayani pelanggan lebih cepat—tetap jalan 100% lancar meski internet mati, tanpa mesin kasir mahal.
+            GO PoS membantu toko kelontong, grosir, kafe, dan minimarket melayani pembeli lebih cepat&mdash;tetap lancar 100% meski internet padam, cukup dari HP Android atau PC Windows Anda.
           </p>
 
-          <div class="hero-price-strip" aria-label="Penawaran Harga Promo">
-            <span class="hero-price-old mono">Rp 75.000</span>
-            <span class="hero-price-now mono">Rp 30.000</span>
-            <span class="hero-price-unit">/bulan</span>
-            <span class="promo-tag">PROMO HEMAT 60%</span>
+          <div class="hero-offer" aria-label="Penawaran Harga Promo">
+            <span class="hero-offer-old mono">Rp 75.000</span>
+            <span class="hero-offer-now mono">Rp 30.000</span>
+            <span class="hero-offer-unit">/bulan</span>
+            <span class="promo-chip">PROMO HEMAT 60%</span>
           </div>
 
           <div class="hero-cta-row">
-            <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-primary btn-lg" id="hero-download-btn">
-              Unduh Aplikasi Android (Gratis Coba)
+            <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-light btn-lg" id="hero-download-btn">
+              Unduh GO PoS Gratis
             </a>
-            <a href="#harga" class="btn btn-secondary btn-lg" id="hero-pricing-btn">
-              Lihat Detail Promo
+            <a href="#harga" class="btn btn-ghost-light btn-lg" id="hero-pricing-btn">
+              Lihat Paket Promo
             </a>
           </div>
 
-          <ul class="hero-proof">
-            <li><span class="check-dot" aria-hidden="true">&#10003;</span> Cuma Rp 1.000/hari</li>
-            <li><span class="check-dot" aria-hidden="true">&#10003;</span> Tanpa biaya per transaksi</li>
-            <li><span class="check-dot" aria-hidden="true">&#10003;</span> Cetak struk Bluetooth 58mm/80mm</li>
+          <ul class="hero-checks">
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Cuma Rp 1.000/hari</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>0% potongan per transaksi</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              <span>Support printer Bluetooth 58mm/80mm</span>
+            </li>
           </ul>
         </div>
 
-        <div class="hero-visual">
-          <div class="hero-image-frame">
+        <div class="hero-media">
+          <div class="hero-photo-card">
             <img
               src="assets/hero-gopos.jpg"
-              alt="Tampilan aplikasi kasir GO PoS di HP Android dengan QRIS Dinamis dan printer struk thermal Bluetooth di meja toko"
+              alt="Aplikasi kasir GO PoS berjalan di smartphone Android bersama printer struk thermal Bluetooth di meja toko"
               width="1200"
               height="900"
             />
-            <div class="hero-caption-bar">
+            <div class="hero-photo-footer">
               <span><strong>GO PoS v2.7</strong> &mdash; Android &amp; Windows</span>
-              <span class="mono">Offline-First &bull; QRIS Dinamis</span>
+              <span class="mono">Offline-First &bull; QRIS</span>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Trust / Metrics Strip -->
-    <section class="trust-strip" aria-label="Ringkasan Keunggulan">
-      <div class="container trust-grid">
-        <div class="trust-item">
-          <span class="trust-value mono">Rp 30rb</span>
-          <span class="trust-label">Harga promo flat per bulan, tanpa potongan omzet</span>
+    <!-- Metrics Strip -->
+    <section class="metrics-bar" aria-label="Angka Utama GO PoS">
+      <div class="container metrics-grid">
+        <div class="metric-item">
+          <span class="metric-value mono">Rp 30rb</span>
+          <span class="metric-label">Harga promo flat per bulan, tanpa potongan omzet</span>
         </div>
-        <div class="trust-item">
-          <span class="trust-value mono">0%</span>
-          <span class="trust-label">Biaya tambahan QRIS ke pelanggan (kode unik diskon)</span>
+        <div class="metric-item">
+          <span class="metric-value mono">0%</span>
+          <span class="metric-label">Biaya tambahan QRIS ke pelanggan</span>
         </div>
-        <div class="trust-item">
-          <span class="trust-value mono">100%</span>
-          <span class="trust-label">Tetap bisa transaksi kasir saat koneksi internet padam</span>
+        <div class="metric-item">
+          <span class="metric-value mono">100%</span>
+          <span class="metric-label">Tetap bisa transaksi kasir saat internet mati</span>
         </div>
-        <div class="trust-item">
-          <span class="trust-value mono">&lt; 3 dtk</span>
-          <span class="trust-label">Proses scan barcode, bayar, hingga cetak struk thermal</span>
+        <div class="metric-item">
+          <span class="metric-value mono">&lt; 3 dtk</span>
+          <span class="metric-label">Proses scan barcode, bayar, hingga cetak struk</span>
         </div>
       </div>
     </section>
 
-    <!-- Features Section -->
+    <!-- Editorial Feature Spotlights -->
+    <section class="section section-white" id="keunggulan">
+      <div class="container">
+        <div class="section-header centered reveal">
+          <p class="eyebrow">Kenapa Pemilik Toko Pindah ke GO PoS</p>
+          <h2>Dirancang untuk transaksi cepat dan kontrol usaha yang tenang.</h2>
+          <p>Fokus pada hal yang paling menentukan keuntungan toko: pembayaran tanpa drama, stok presisi, dan laporan keuangan yang langsung terbaca.</p>
+        </div>
+
+        <div class="spotlight-stack">
+          <!-- Spotlight 1: QRIS Dinamis -->
+          <div class="spotlight-row reveal">
+            <div class="spotlight-media">
+              <img
+                src="assets/qris-checkout.jpg"
+                alt="Pelanggan memindai QRIS Dinamis langsung dari layar kasir GO PoS di meja toko"
+                width="1200"
+                height="900"
+                loading="lazy"
+              />
+            </div>
+            <div class="spotlight-copy">
+              <p class="eyebrow">Pembayaran QRIS Modern</p>
+              <h3>Terima QRIS Dinamis otomatis, cukup pakai QRIS Statis toko Anda.</h3>
+              <p>
+                Pembeli tidak perlu lagi mengetik nominal manual yang rawan salah transfer atau bukti bayar palsu. GO PoS otomatis mengunci nominal pas sesuai total belanja dan memverifikasi dana masuk secara instan.
+              </p>
+              <ul class="benefit-list">
+                <li>
+                  <span class="check-circle" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span><strong>0% biaya tambahan ke pelanggan:</strong> Menggunakan sistem diskon unik kecil sehingga patuh aturan dan bikin pembeli nyaman.</span>
+                </li>
+                <li>
+                  <span class="check-circle" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span><strong>Verifikasi notifikasi otomatis:</strong> Terhubung dengan notifikasi GoPay Merchant dan e-wallet agar kasir langsung tahu saat pembayaran LUNAS.</span>
+                </li>
+                <li>
+                  <span class="check-circle" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span><strong>Tanpa daftar gateway baru:</strong> Unggah gambar QRIS Statis Anda sekali di menu Pengaturan, langsung aktif.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Spotlight 2: Stok & Laporan -->
+          <div class="spotlight-row reversed reveal">
+            <div class="spotlight-media">
+              <img
+                src="assets/owner-reports.jpg"
+                alt="Pemilik toko memantau laporan penjualan dan stok barang GO PoS dari laptop dan smartphone"
+                width="1200"
+                height="900"
+                loading="lazy"
+              />
+            </div>
+            <div class="spotlight-copy">
+              <p class="eyebrow">Stok &amp; Keuangan Terkendali</p>
+              <h3>Pantau omzet, HPP, dan stok grosir tanpa takut selisih.</h3>
+              <p>
+                Setiap transaksi otomatis memotong stok sesuai satuan varian—dari eceran hingga dus/bal—dan langsung tercatat rapi ke laporan laba rugi, kas masuk-keluar, hingga audit aktivitas kasir.
+              </p>
+              <ul class="benefit-list">
+                <li>
+                  <span class="check-circle" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span><strong>Multi-varian &amp; harga grosir bertingkat:</strong> Harga otomatis menyesuaikan jumlah beli tanpa risiko salah harga di struk.</span>
+                </li>
+                <li>
+                  <span class="check-circle" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span><strong>Pengaman stok kosong &amp; audit fraud:</strong> Blokir penjualan barang stok nol dan catat setiap pembatalan atau hapus item keranjang.</span>
+                </li>
+                <li>
+                  <span class="check-circle" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span><strong>Pisahkan hak akses karyawan (RBAC):</strong> Harga modal (HPP) dan laba bersih tersembunyi otomatis dari akun kasir.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Core Capabilities -->
     <section class="section" id="fitur">
       <div class="container">
         <div class="section-header reveal">
-          <p class="eyebrow-text">Fitur Lengkap Tanpa Ribet</p>
-          <h2>Dirancang khusus untuk ritme jualan UMKM Indonesia.</h2>
-          <p>Semua yang dibutuhkan pemilik toko untuk menjaga arus kas, stok, dan pelayanan kasir dalam satu aplikasi ringan.</p>
+          <p class="eyebrow">Fitur Lengkap Siap Pakai</p>
+          <h2>Satu aplikasi ringan untuk seluruh operasional toko.</h2>
+          <p>Semua kebutuhan harian kasir hingga pemilik usaha tersedia tanpa perlu beli modul tambahan.</p>
         </div>
 
-        <div class="features-grid">
-          <article class="feature-card reveal">
-            <span class="feature-num">01</span>
+        <div class="capabilities-grid">
+          <article class="cap-card reveal">
+            <div class="cap-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+            </div>
             <h3>Offline-First Anti Macet</h3>
-            <p>Antrean tetap jalan meski Wi-Fi mati atau sinyal lemah. Seluruh transaksi tersimpan aman di perangkat dan otomatis siap dicadangkan saat online.</p>
+            <p>Kasir tetap melesat cepat meski Wi-Fi mati atau sinyal lemah. Seluruh data aman tersimpan lokal dan siap dicadangkan kapan saja.</p>
           </article>
 
-          <article class="feature-card reveal">
-            <span class="feature-num">02</span>
-            <h3>QRIS Dinamis &amp; Verifikasi Otomatis</h3>
-            <p>Cukup pakai QRIS Statis toko Anda yang sudah ada. GO PoS otomatis mengunci nominal pas per transaksi dan mendeteksi notifikasi dana masuk secara instan.</p>
+          <article class="cap-card reveal">
+            <div class="cap-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>
+            </div>
+            <h3>Cetak Struk Thermal Bluetooth</h3>
+            <p>Mendukung printer thermal 58mm dan 80mm dengan tata letak rapi, logo/nama toko kustom, serta barcode scanner USB maupun kamera HP.</p>
           </article>
 
-          <article class="feature-card reveal">
-            <span class="feature-num">03</span>
-            <h3>Multi-Varian &amp; Harga Grosir</h3>
-            <p>Jual eceran (Pcs), lusinan, hingga dus/bal dengan harga bertingkat otomatis. Stok otomatis terpotong presisi tanpa salah hitung harga di struk.</p>
+          <article class="cap-card reveal">
+            <div class="cap-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+            </div>
+            <h3>Multi-Satuan &amp; Grosir</h3>
+            <p>Kelola produk Pcs, Lusin, Pack, hingga Dus dengan tingkatan harga grosir otomatis serta konversi stok yang selalu sinkron.</p>
           </article>
 
-          <article class="feature-card reveal">
-            <span class="feature-num">04</span>
-            <h3>Stok Anti-Bocor &amp; Audit Fraud</h3>
-            <p>Cegah transaksi stok kosong dengan pengaman stok otomatis, pantau riwayat hapus item keranjang, serta catat stok opname dan mutasi barang.</p>
+          <article class="cap-card reveal">
+            <div class="cap-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /><path d="m9 12 2 2 4-4" /></svg>
+            </div>
+            <h3>Kontrol Shift &amp; Audit Fraud</h3>
+            <p>Kelola buka-tutup shift kasir, catat kas awal hingga selisih laci, dan deteksi anomali pembatalan transaksi secara transparan.</p>
           </article>
 
-          <article class="feature-card reveal">
-            <span class="feature-num">05</span>
-            <h3>Hak Akses Karyawan (RBAC)</h3>
-            <p>Pisahkan akun Owner, Admin Stok, dan Kasir. Harga modal (HPP) dan margin laba bersih tersembunyi otomatis dari layar kasir.</p>
+          <article class="cap-card reveal">
+            <div class="cap-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" /></svg>
+            </div>
+            <h3>Laporan Laba Rugi &amp; Pajak</h3>
+            <p>Lihat omzet harian, margin laba bersih, piutang pelanggan, pengeluaran toko, serta rekap asisten pajak UMKM siap ekspor Excel.</p>
           </article>
 
-          <article class="feature-card reveal">
-            <span class="feature-num">06</span>
-            <h3>Struk Thermal &amp; Laporan Laba Rugi</h3>
-            <p>Cetak struk rapi lewat printer Bluetooth 58mm/80mm, kelola piutang pelanggan, pengeluaran toko, hingga rekap laporan pajak UMKM siap ekspor Excel.</p>
+          <article class="cap-card reveal">
+            <div class="cap-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></svg>
+            </div>
+            <h3>Update Otomatis Tanpa Reinstall</h3>
+            <p>Pembaruan fitur dan perbaikan bug dikirim langsung ke dalam aplikasi tanpa mengganggu jam operasional toko maupun menghapus data.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Interactive QRIS Simulator -->
-    <section class="section section-subtle" id="qris">
-      <div class="container qris-split">
-        <div class="reveal">
-          <p class="eyebrow-text">Inovasi Pembayaran GO PoS</p>
-          <h2 style="font-size: clamp(24px, 3vw, 35px); line-height: 1.18; letter-spacing: -0.03em; margin: 0 0 14px; font-weight: 800;">
-            QRIS Dinamis tanpa membebani pelanggan.
-          </h2>
-          <p style="color: var(--text-secondary); margin: 0;">
-            Pembeli tidak perlu lagi mengetik nominal manual yang rawan salah ketik atau bukti transfer palsu. GO PoS mengubah QRIS Statis Anda menjadi QRIS Dinamis bernominal pas menggunakan <strong>Diskon Unik (Rp 11–97)</strong>.
-          </p>
-
-          <ul class="qris-bullets">
-            <li>
-              <span class="check-dot" aria-hidden="true">&#10003;</span>
-              <span><strong>Patuh aturan Bank Indonesia:</strong> 0% surcharge, nominal justru lebih murah puluhan rupiah sehingga pelanggan senang.</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true">&#10003;</span>
-              <span><strong>Cocok dengan GoPay Merchant &amp; semua e-wallet:</strong> Nominal unik memudahkan pencocokan otomatis saat notifikasi pembayaran masuk.</span>
-            </li>
-            <li>
-              <span class="check-dot" aria-hidden="true">&#10003;</span>
-              <span><strong>Tanpa daftar payment gateway baru:</strong> Cukup unggah gambar QRIS Statis toko Anda sekali di menu Pengaturan.</span>
-            </li>
-          </ul>
+    <!-- 3-Step Onboarding -->
+    <section class="section section-white" id="cara-mulai">
+      <div class="container">
+        <div class="section-header centered reveal">
+          <p class="eyebrow">Cepat &amp; Tanpa Ribet</p>
+          <h2>Siap jualan di meja kasir dalam 5 menit.</h2>
+          <p>Tidak perlu teknisi, tidak perlu perangkat mahal. Cukup pakai HP Android atau laptop Windows yang sudah ada di toko.</p>
         </div>
 
-        <div class="sim-card reveal">
-          <div class="sim-header">
-            <h3>Simulasi QRIS Dinamis</h3>
-            <span class="sim-badge">0% Surcharge</span>
+        <div class="steps-grid">
+          <div class="step-card reveal">
+            <span class="step-num">01</span>
+            <h3>Unduh &amp; Install Aplikasi</h3>
+            <p>Unduh installer GO PoS untuk Android (.APK) atau Windows langsung dari halaman ini dan pasang dalam hitungan detik.</p>
           </div>
-
-          <label for="qris-sim-input" class="sim-label">Coba masukkan total belanja pelanggan (Rp)</label>
-          <div class="sim-input-row">
-            <input
-              id="qris-sim-input"
-              class="sim-input"
-              type="number"
-              min="1000"
-              max="10000000"
-              step="500"
-              value="52000"
-              aria-label="Total belanja simulasi dalam Rupiah"
-            />
+          <div class="step-card reveal">
+            <span class="step-num">02</span>
+            <h3>Masukkan Produk &amp; QRIS</h3>
+            <p>Input produk atau scan barcode langsung pakai kamera HP, lalu unggah QRIS Statis toko Anda di menu Pengaturan.</p>
           </div>
-
-          <div class="sim-presets" aria-label="Contoh nominal belanja">
-            <button type="button" class="preset-btn mono" data-amount="25000">Rp 25.000</button>
-            <button type="button" class="preset-btn mono" data-amount="52000">Rp 52.000</button>
-            <button type="button" class="preset-btn mono" data-amount="135000">Rp 135.000</button>
-            <button type="button" class="preset-btn mono" data-amount="280000">Rp 280.000</button>
-          </div>
-
-          <div class="sim-receipt">
-            <div class="sim-row">
-              <span>Subtotal Belanja</span>
-              <span class="mono" id="qris-sim-base">Rp 52.000</span>
-            </div>
-            <div class="sim-row discount">
-              <span>Diskon Unik Validasi</span>
-              <span class="mono" id="qris-sim-discount">-Rp 46</span>
-            </div>
-            <div class="sim-row total">
-              <span>Nominal QRIS Terkunci</span>
-              <span class="mono" id="qris-sim-final">Rp 51.954</span>
-            </div>
-          </div>
-
-          <div class="sim-status" id="qris-sim-status">
-            QRIS Dinamis terkunci otomatis. Saat notifikasi dana masuk diterima, transaksi otomatis LUNAS.
+          <div class="step-card reveal">
+            <span class="step-num">03</span>
+            <h3>Mulai Transaksi &amp; Cetak Struk</h3>
+            <p>Layani pembeli dengan tunai maupun QRIS Dinamis, cetak struk thermal Bluetooth, dan pantau omzet secara real-time.</p>
           </div>
         </div>
       </div>
@@ -254,9 +316,9 @@
     <section class="section" id="harga">
       <div class="container">
         <div class="section-header centered reveal">
-          <p class="eyebrow-text">Harga Transparan &amp; Terjangkau</p>
-          <h2>Mulai Rp 30.000/bulan, semua fitur Pro terbuka penuh.</h2>
-          <p>Tidak ada biaya tersembunyi, tidak ada komisi per transaksi, dan bisa diaktifkan langsung dari dalam aplikasi via QRIS.</p>
+          <p class="eyebrow">Harga Promo Launching</p>
+          <h2>Cuma Rp 30.000/bulan, semua fitur Pro terbuka penuh.</h2>
+          <p>Investasi setara Rp 1.000 per hari untuk kasir yang rapi, stok terjaga, dan laporan keuangan akurat.</p>
         </div>
 
         <div class="billing-switch-wrap reveal">
@@ -275,13 +337,13 @@
           <div class="price-card featured reveal">
             <div class="price-card-top">
               <h3>GO PoS Pro UMKM</h3>
-              <span class="promo-tag">PROMO LAUNCHING</span>
+              <span class="promo-chip">PROMO LAUNCHING</span>
             </div>
-            <p class="price-desc">Paket lengkap untuk 1 outlet aktif dengan seluruh fitur kasir, stok, QRIS Dinamis, dan laporan keuangan.</p>
+            <p class="price-desc">Paket lengkap untuk 1 outlet aktif dengan seluruh fitur kasir, QRIS Dinamis, stok, dan laporan keuangan.</p>
 
             <div class="price-amount-block">
               <span class="price-strike mono" id="pro-price-strike">Harga normal Rp 75.000/bulan</span>
-              <div>
+              <div class="price-line">
                 <span class="price-main mono" id="pro-price-main">Rp 30.000</span>
                 <span class="price-period" id="pro-price-period">/bulan</span>
               </div>
@@ -289,13 +351,30 @@
             </div>
 
             <ul class="price-list">
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Transaksi kasir &amp; produk tanpa batas</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Mode Offline-First penuh hingga 14 hari tanpa internet</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> QRIS Dinamis 0% biaya tambahan &amp; auto-verifikasi notifikasi</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Multi-varian, harga grosir bertingkat, &amp; stok anti-bocor</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Cetak struk thermal Bluetooth 58mm/80mm</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Laporan laba rugi, arus kas, RBAC karyawan, &amp; ekspor Excel</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Update aplikasi &amp; hot-patch otomatis tanpa install ulang</li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Transaksi kasir &amp; jumlah produk tanpa batas</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Mode Offline-First penuh hingga 14 hari tanpa internet</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>QRIS Dinamis 0% biaya tambahan &amp; auto-verifikasi notifikasi</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Multi-varian, harga grosir bertingkat, &amp; stok anti-bocor</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Cetak struk thermal Bluetooth 58mm/80mm &amp; RBAC karyawan</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Laporan laba rugi, piutang, pajak UMKM, &amp; ekspor Excel</span>
+              </li>
             </ul>
 
             <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-light btn-lg btn-full" id="pricing-pro-cta">
@@ -303,28 +382,39 @@
             </a>
           </div>
 
-          <!-- Trial / Starter Card -->
+          <!-- Free Trial Companion Card -->
           <div class="price-card reveal">
             <div class="price-card-top">
-              <h3>Uji Coba Gratis</h3>
+              <h3>Coba Gratis Dulu</h3>
             </div>
-            <p class="price-desc">Coba langsung di HP Android atau PC Windows toko Anda sebelum memutuskan berlangganan.</p>
+            <p class="price-desc">Install dan uji coba langsung di HP Android toko Anda sebelum berlangganan.</p>
 
             <div class="price-amount-block">
               <span class="price-strike" style="visibility: hidden;">Rp 0</span>
-              <div>
+              <div class="price-line">
                 <span class="price-main mono">Rp 0</span>
                 <span class="price-period">/uji coba</span>
               </div>
-              <div class="price-note">Langsung install, tanpa kartu kredit</div>
+              <div class="price-note">Tanpa kartu kredit &bull; Langsung pakai</div>
             </div>
 
             <ul class="price-list">
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Coba alur kasir, keranjang, &amp; cetak struk langsung</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Simulasi katalog produk, varian, &amp; harga grosir</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Aktivasi langganan Pro cukup scan QRIS dari menu Pengaturan</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Data produk &amp; transaksi tetap tersimpan saat upgrade ke Pro</li>
-              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Tersedia untuk Android &amp; Windows Desktop</li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Uji langsung alur kasir, keranjang, &amp; cetak struk Bluetooth</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Coba katalog produk, varian satuan, &amp; harga grosir</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Upgrade ke Pro cukup scan QRIS langsung di dalam aplikasi</span>
+              </li>
+              <li>
+                <span class="check-circle" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg></span>
+                <span>Seluruh data produk &amp; transaksi tetap utuh saat aktivasi</span>
+              </li>
             </ul>
 
             <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-secondary btn-lg btn-full" id="pricing-trial-cta">
@@ -333,7 +423,7 @@
           </div>
         </div>
 
-        <div class="umkm-tags reveal" aria-label="Cocok untuk berbagai jenis usaha">
+        <div class="umkm-tags reveal" aria-label="Cocok untuk berbagai usaha UMKM">
           <span class="umkm-tag">Toko Kelontong &amp; Sembako</span>
           <span class="umkm-tag">Toko Plastik &amp; Bahan Kue</span>
           <span class="umkm-tag">Grosir &amp; Agen</span>
@@ -344,22 +434,22 @@
       </div>
     </section>
 
-    <!-- FAQ Section -->
-    <section class="section section-subtle" id="faq">
+    <!-- FAQ -->
+    <section class="section section-white" id="faq">
       <div class="container">
         <div class="section-header centered reveal">
-          <p class="eyebrow-text">Pertanyaan Umum</p>
-          <h2>Masih ragu? Ini jawaban paling sering ditanyakan.</h2>
+          <p class="eyebrow">Pertanyaan Umum</p>
+          <h2>Jawaban cepat sebelum Anda mulai.</h2>
         </div>
 
         <div class="faq-list reveal">
           <div class="faq-item open">
             <button type="button" class="faq-trigger" aria-expanded="true">
-              <span>Apakah benar harga langganan cuma Rp 30.000 per bulan?</span>
+              <span>Apakah benar harga langganan hanya Rp 30.000 per bulan?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
             <div class="faq-panel">
-              Benar. Selama masa Promo Launching UMKM, biaya langganan GO PoS Pro hanya <strong>Rp 30.000/bulan</strong> (setara Rp 1.000 per hari) atau <strong>Rp 300.000/tahun</strong> (gratis 2 bulan). Tidak ada biaya tambahan per transaksi atau potongan omzet.
+              Benar. Selama masa Promo Launching UMKM, biaya langganan GO PoS Pro hanya <strong>Rp 30.000/bulan</strong> (setara Rp 1.000 per hari) atau <strong>Rp 300.000/tahun</strong> (gratis 2 bulan). Tidak ada potongan omzet atau biaya tambahan per transaksi.
             </div>
           </div>
 
@@ -369,17 +459,17 @@
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
             <div class="faq-panel">
-              Ya! GO PoS dibangun dengan arsitektur <strong>Offline-First</strong>. Database transaksi dan stok tersimpan langsung di perangkat Anda sehingga proses scan barang, hitung kembalian, dan cetak struk tetap berjalan secepat kilat tanpa internet.
+              Ya. GO PoS dibangun dengan arsitektur <strong>Offline-First</strong>. Database transaksi dan stok tersimpan langsung di perangkat Anda sehingga scan barang, hitung kembalian, dan cetak struk tetap berjalan cepat tanpa internet.
             </div>
           </div>
 
           <div class="faq-item">
             <button type="button" class="faq-trigger" aria-expanded="false">
-              <span>Bagaimana cara menggunakan fitur QRIS Dinamis?</span>
+              <span>Bagaimana cara mengaktifkan fitur QRIS Dinamis?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
             <div class="faq-panel">
-              Anda cukup menggunakan QRIS Statis toko yang sudah Anda miliki (misalnya dari GoPay Merchant, BCA, BRI, Mandiri, Dana Bisnis, dll.). Unggah sekali di menu Pengaturan QRIS, dan GO PoS akan otomatis menghasilkan QRIS Dinamis dengan nominal pas untuk setiap transaksi.
+              Anda cukup menggunakan QRIS Statis toko yang sudah dimiliki (misalnya dari GoPay Merchant, BCA, BRI, Mandiri, Dana Bisnis, dll.). Unggah sekali di menu Pengaturan QRIS, dan GO PoS otomatis menghasilkan QRIS Dinamis bernominal pas untuk setiap transaksi.
             </div>
           </div>
 
@@ -389,7 +479,7 @@
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
             <div class="faq-panel">
-              GO PoS berjalan lancar di smartphone/tablet <strong>Android</strong> maupun PC/laptop <strong>Windows</strong>, dan mendukung printer struk thermal Bluetooth ukuran 58mm maupun 80mm serta barcode scanner USB/Bluetooth.
+              GO PoS mendukung smartphone/tablet <strong>Android</strong> dan PC/laptop <strong>Windows</strong>, serta kompatibel dengan printer struk thermal Bluetooth 58mm/80mm dan barcode scanner USB maupun Bluetooth.
             </div>
           </div>
         </div>
@@ -402,7 +492,7 @@
         <div class="cta-banner reveal">
           <div>
             <h2>Siap rapikan kasir &amp; stok toko Anda hari ini?</h2>
-            <p>Manfaatkan harga Promo Launching <strong>Rp 30.000/bulan</strong> sekarang. Unduh aplikasinya dan rasakan bedanya di meja kasir Anda.</p>
+            <p>Manfaatkan harga Promo Launching <strong>Rp 30.000/bulan</strong> sekarang. Unduh aplikasinya dan rasakan bedanya langsung di meja kasir.</p>
           </div>
           <div class="cta-actions">
             <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-light btn-lg" id="footer-download-btn">
@@ -418,8 +508,8 @@
     <div class="container footer-inner">
       <div>&copy; 2026 GO PoS &mdash; Kasir Pintar UMKM Indonesia.</div>
       <div class="footer-links">
+        <a href="#keunggulan">Keunggulan</a>
         <a href="#fitur">Fitur</a>
-        <a href="#qris">QRIS Dinamis</a>
         <a href="#harga">Promo Rp 30rb</a>
         <a href="/releases/exp/">Unduhan Aplikasi</a>
       </div>

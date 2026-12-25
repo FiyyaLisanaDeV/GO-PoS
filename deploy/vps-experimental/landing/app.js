@@ -1,11 +1,6 @@
-/* GO PoS Promotional Landing Page — Interactive Behaviors */
+/* GO PoS Promotional Landing Page — Clean Interactive Behaviors */
 (function () {
   'use strict';
-
-  const formatRupiah = (amount) => {
-    const safe = Math.max(0, Math.round(Number(amount) || 0));
-    return 'Rp ' + safe.toLocaleString('id-ID');
-  };
 
   /* 1. Mobile Navigation Drawer */
   const header = document.getElementById('site-header');
@@ -23,57 +18,7 @@
     });
   }
 
-  /* 2. Interactive QRIS Dinamis (0% Surcharge) Simulator */
-  const simInput = document.getElementById('qris-sim-input');
-  const simBaseEl = document.getElementById('qris-sim-base');
-  const simDiscountEl = document.getElementById('qris-sim-discount');
-  const simFinalEl = document.getElementById('qris-sim-final');
-  const simStatusEl = document.getElementById('qris-sim-status');
-  const presetBtns = document.querySelectorAll('.preset-btn');
-
-  const computeUniqueDiscount = (base) => {
-    if (base < 1000) return 0;
-    // Deterministic unique 2-digit discount (Rp 11 – Rp 97) simulating GO PoS anti-collision pool
-    const hash = ((base * 37) % 87) + 11;
-    return Math.min(hash, Math.floor(base * 0.05));
-  };
-
-  const updateSimulator = (rawValue) => {
-    const digits = String(rawValue || '').replace(/[^\d]/g, '');
-    const base = Math.min(Math.max(parseInt(digits, 10) || 0, 0), 10000000);
-    const discount = computeUniqueDiscount(base);
-    const finalAmount = Math.max(0, base - discount);
-
-    if (simBaseEl) simBaseEl.textContent = formatRupiah(base);
-    if (simDiscountEl) simDiscountEl.textContent = discount > 0 ? '-' + formatRupiah(discount) : 'Rp 0';
-    if (simFinalEl) simFinalEl.textContent = formatRupiah(finalAmount);
-    if (simStatusEl) {
-      if (base < 1000) {
-        simStatusEl.textContent = 'Masukkan minimal Rp 1.000 untuk melihat simulasi QRIS Dinamis otomatis.';
-      } else {
-        simStatusEl.textContent =
-          'QRIS Dinamis terkunci di ' +
-          formatRupiah(finalAmount) +
-          ' (0% biaya tambahan). Saat notifikasi dana masuk ' +
-          formatRupiah(finalAmount) +
-          ' diterima, kasir otomatis menandai LUNAS.';
-      }
-    }
-  };
-
-  if (simInput) {
-    simInput.addEventListener('input', (e) => updateSimulator(e.target.value));
-    presetBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const val = btn.getAttribute('data-amount') || '52000';
-        simInput.value = val;
-        updateSimulator(val);
-      });
-    });
-    updateSimulator(simInput.value);
-  }
-
-  /* 3. Pricing Billing Cycle Switch (Bulanan Rp 30rb vs Tahunan Rp 300rb) */
+  /* 2. Pricing Billing Cycle Switch (Bulanan Rp 30rb vs Tahunan Rp 300rb) */
   const billingBtns = document.querySelectorAll('[data-billing]');
   const proStrikeEl = document.getElementById('pro-price-strike');
   const proMainEl = document.getElementById('pro-price-main');
@@ -104,7 +49,7 @@
     });
   });
 
-  /* 4. FAQ Accordion */
+  /* 3. FAQ Accordion */
   document.querySelectorAll('.faq-trigger').forEach((trigger) => {
     trigger.addEventListener('click', () => {
       const item = trigger.closest('.faq-item');
@@ -122,7 +67,7 @@
     });
   });
 
-  /* 5. Copy Promo Text / Share Helper */
+  /* 4. Copy Promo Text / Share Helper */
   const toastEl = document.getElementById('toast-notify');
   let toastTimer = null;
   const showToast = (msg) => {
@@ -137,22 +82,21 @@
   if (copyPromoBtn) {
     copyPromoBtn.addEventListener('click', async () => {
       const promoCopy =
-        '🔥 PROMO LAUNCHING GO PoS — Aplikasi Kasir Pintar UMKM cuma Rp 30.000/bulan (Rp 1.000/hari)!\n' +
-        '✅ Tetap lancar saat offline\n' +
-        '✅ QRIS Dinamis 0% biaya tambahan + verifikasi otomatis\n' +
-        '✅ Harga grosir bertingkat, stok anti-bocor, & cetak struk thermal Bluetooth\n' +
-        '📲 Info & Unduh Aplikasi: ' +
-        window.location.href;
+        'PROMO LAUNCHING GO PoS — Aplikasi Kasir Pintar UMKM cuma Rp 30.000/bulan (Rp 1.000/hari)!\n' +
+        '- Tetap lancar 100% saat offline\n' +
+        '- QRIS Dinamis 0% biaya tambahan + verifikasi notifikasi otomatis\n' +
+        '- Harga grosir bertingkat, stok anti-bocor, & cetak struk thermal Bluetooth\n' +
+        'Info & Unduh Aplikasi: https://fiyya.cloud';
       try {
         await navigator.clipboard.writeText(promoCopy);
-        showToast('Teks & link promosi berhasil disalin! Siap ditempel ke WhatsApp/IG.');
+        showToast('Teks & link promosi berhasil disalin! Siap dibagikan ke WhatsApp/IG.');
       } catch (_err) {
-        showToast('Salin link halaman ini dari address bar untuk dibagikan.');
+        showToast('Salin link https://fiyya.cloud dari address bar untuk dibagikan.');
       }
     });
   }
 
-  /* 6. Subtle Scroll Reveal */
+  /* 5. Smooth Scroll Reveal */
   const reveals = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window && reveals.length > 0) {
     const observer = new IntersectionObserver(
@@ -164,7 +108,7 @@
           }
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
     reveals.forEach((el) => observer.observe(el));
   } else {
