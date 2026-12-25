@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GO PoS — Aplikasi Kasir Pintar UMKM | Promo Rp 30.000/Bulan</title>
+  <meta name="description" content="Aplikasi kasir Android &amp; Windows offline-first untuk UMKM Indonesia. QRIS Dinamis 0% biaya tambahan, harga grosir bertingkat, stok anti-bocor, cetak struk thermal. Promo langganan Rp 30.000/bulan!" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="GO PoS — Aplikasi Kasir Pintar UMKM | Promo Rp 30.000/Bulan" />
+  <meta property="og:description" content="Kelola kasir, QRIS Dinamis otomatis, stok anti-bocor, &amp; laporan laba rugi mulai Rp 30.000/bulan (cuma Rp 1.000/hari)." />
+  <meta property="og:image" content="assets/hero-gopos.jpg" />
+  <meta name="theme-color" content="#064e3b" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Promo Ribbon -->
+  <div class="promo-ribbon">
+    Promo Launching UMKM: Langganan <strong>GO PoS Pro cuma Rp 30.000/bulan</strong> (hemat 60% dari Rp 75.000).
+    <a href="#harga">Lihat Paket Promo &rarr;</a>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="#" class="brand" aria-label="GO PoS Beranda">
+        <span class="brand-mark">GO</span>
+        <span>GO PoS</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi Utama">
+        <a href="#fitur">Fitur Unggulan</a>
+        <a href="#qris">QRIS Dinamis</a>
+        <a href="#harga">Harga Promo</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" id="copy-promo-btn">Salin Teks Promo</button>
+        <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-primary" id="nav-download-btn">Unduh APK</a>
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Buka Menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow-text">Aplikasi Kasir Android &amp; Windows untuk UMKM</p>
+          <h1>Kasir Cepat, QRIS Otomatis, Stok Anti-Bocor.</h1>
+          <p class="hero-lead">
+            GO PoS membantu toko kelontong, grosir, kafe, dan minimarket melayani pelanggan lebih cepat—tetap jalan 100% lancar meski internet mati, tanpa mesin kasir mahal.
+          </p>
+
+          <div class="hero-price-strip" aria-label="Penawaran Harga Promo">
+            <span class="hero-price-old mono">Rp 75.000</span>
+            <span class="hero-price-now mono">Rp 30.000</span>
+            <span class="hero-price-unit">/bulan</span>
+            <span class="promo-tag">PROMO HEMAT 60%</span>
+          </div>
+
+          <div class="hero-cta-row">
+            <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-primary btn-lg" id="hero-download-btn">
+              Unduh Aplikasi Android (Gratis Coba)
+            </a>
+            <a href="#harga" class="btn btn-secondary btn-lg" id="hero-pricing-btn">
+              Lihat Detail Promo
+            </a>
+          </div>
+
+          <ul class="hero-proof">
+            <li><span class="check-dot" aria-hidden="true">&#10003;</span> Cuma Rp 1.000/hari</li>
+            <li><span class="check-dot" aria-hidden="true">&#10003;</span> Tanpa biaya per transaksi</li>
+            <li><span class="check-dot" aria-hidden="true">&#10003;</span> Cetak struk Bluetooth 58mm/80mm</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-image-frame">
+            <img
+              src="assets/hero-gopos.jpg"
+              alt="Tampilan aplikasi kasir GO PoS di HP Android dengan QRIS Dinamis dan printer struk thermal Bluetooth di meja toko"
+              width="1200"
+              height="900"
+            />
+            <div class="hero-caption-bar">
+              <span><strong>GO PoS v2.7</strong> &mdash; Android &amp; Windows</span>
+              <span class="mono">Offline-First &bull; QRIS Dinamis</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust / Metrics Strip -->
+    <section class="trust-strip" aria-label="Ringkasan Keunggulan">
+      <div class="container trust-grid">
+        <div class="trust-item">
+          <span class="trust-value mono">Rp 30rb</span>
+          <span class="trust-label">Harga promo flat per bulan, tanpa potongan omzet</span>
+        </div>
+        <div class="trust-item">
+          <span class="trust-value mono">0%</span>
+          <span class="trust-label">Biaya tambahan QRIS ke pelanggan (kode unik diskon)</span>
+        </div>
+        <div class="trust-item">
+          <span class="trust-value mono">100%</span>
+          <span class="trust-label">Tetap bisa transaksi kasir saat koneksi internet padam</span>
+        </div>
+        <div class="trust-item">
+          <span class="trust-value mono">&lt; 3 dtk</span>
+          <span class="trust-label">Proses scan barcode, bayar, hingga cetak struk thermal</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section" id="fitur">
+      <div class="container">
+        <div class="section-header reveal">
+          <p class="eyebrow-text">Fitur Lengkap Tanpa Ribet</p>
+          <h2>Dirancang khusus untuk ritme jualan UMKM Indonesia.</h2>
+          <p>Semua yang dibutuhkan pemilik toko untuk menjaga arus kas, stok, dan pelayanan kasir dalam satu aplikasi ringan.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <span class="feature-num">01</span>
+            <h3>Offline-First Anti Macet</h3>
+            <p>Antrean tetap jalan meski Wi-Fi mati atau sinyal lemah. Seluruh transaksi tersimpan aman di perangkat dan otomatis siap dicadangkan saat online.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">02</span>
+            <h3>QRIS Dinamis &amp; Verifikasi Otomatis</h3>
+            <p>Cukup pakai QRIS Statis toko Anda yang sudah ada. GO PoS otomatis mengunci nominal pas per transaksi dan mendeteksi notifikasi dana masuk secara instan.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">03</span>
+            <h3>Multi-Varian &amp; Harga Grosir</h3>
+            <p>Jual eceran (Pcs), lusinan, hingga dus/bal dengan harga bertingkat otomatis. Stok otomatis terpotong presisi tanpa salah hitung harga di struk.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">04</span>
+            <h3>Stok Anti-Bocor &amp; Audit Fraud</h3>
+            <p>Cegah transaksi stok kosong dengan pengaman stok otomatis, pantau riwayat hapus item keranjang, serta catat stok opname dan mutasi barang.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">05</span>
+            <h3>Hak Akses Karyawan (RBAC)</h3>
+            <p>Pisahkan akun Owner, Admin Stok, dan Kasir. Harga modal (HPP) dan margin laba bersih tersembunyi otomatis dari layar kasir.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-num">06</span>
+            <h3>Struk Thermal &amp; Laporan Laba Rugi</h3>
+            <p>Cetak struk rapi lewat printer Bluetooth 58mm/80mm, kelola piutang pelanggan, pengeluaran toko, hingga rekap laporan pajak UMKM siap ekspor Excel.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive QRIS Simulator -->
+    <section class="section section-subtle" id="qris">
+      <div class="container qris-split">
+        <div class="reveal">
+          <p class="eyebrow-text">Inovasi Pembayaran GO PoS</p>
+          <h2 style="font-family: var(--font-display); font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -0.03em; margin: 0 0 16px;">
+            QRIS Dinamis tanpa membebani pelanggan.
+          </h2>
+          <p style="color: var(--text-secondary); margin: 0;">
+            Pembeli tidak perlu lagi mengetik nominal manual yang rawan salah ketik atau bukti transfer palsu. GO PoS mengubah QRIS Statis Anda menjadi QRIS Dinamis bernominal pas menggunakan <strong>Diskon Unik (Rp 11–97)</strong>.
+          </p>
+
+          <ul class="qris-bullets">
+            <li>
+              <span class="check-dot" aria-hidden="true">&#10003;</span>
+              <span><strong>Patuh aturan Bank Indonesia:</strong> 0% surcharge, nominal justru lebih murah puluhan rupiah sehingga pelanggan senang.</span>
+            </li>
+            <li>
+              <span class="check-dot" aria-hidden="true">&#10003;</span>
+              <span><strong>Cocok dengan GoPay Merchant &amp; semua e-wallet:</strong> Nominal unik memudahkan pencocokan otomatis saat notifikasi pembayaran masuk.</span>
+            </li>
+            <li>
+              <span class="check-dot" aria-hidden="true">&#10003;</span>
+              <span><strong>Tanpa daftar payment gateway baru:</strong> Cukup unggah gambar QRIS Statis toko Anda sekali di menu Pengaturan.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="sim-card reveal">
+          <div class="sim-header">
+            <h3>Simulasi QRIS Dinamis</h3>
+            <span class="sim-badge">0% Surcharge</span>
+          </div>
+
+          <label for="qris-sim-input" class="sim-label">Coba masukkan total belanja pelanggan (Rp)</label>
+          <div class="sim-input-row">
+            <input
+              id="qris-sim-input"
+              class="sim-input"
+              type="number"
+              min="1000"
+              max="10000000"
+              step="500"
+              value="52000"
+              aria-label="Total belanja simulasi dalam Rupiah"
+            />
+          </div>
+
+          <div class="sim-presets" aria-label="Contoh nominal belanja">
+            <button type="button" class="preset-btn mono" data-amount="25000">Rp 25.000</button>
+            <button type="button" class="preset-btn mono" data-amount="52000">Rp 52.000</button>
+            <button type="button" class="preset-btn mono" data-amount="135000">Rp 135.000</button>
+            <button type="button" class="preset-btn mono" data-amount="280000">Rp 280.000</button>
+          </div>
+
+          <div class="sim-receipt">
+            <div class="sim-row">
+              <span>Subtotal Belanja</span>
+              <span class="mono" id="qris-sim-base">Rp 52.000</span>
+            </div>
+            <div class="sim-row discount">
+              <span>Diskon Unik Validasi</span>
+              <span class="mono" id="qris-sim-discount">-Rp 46</span>
+            </div>
+            <div class="sim-row total">
+              <span>Nominal QRIS Terkunci</span>
+              <span class="mono" id="qris-sim-final">Rp 51.954</span>
+            </div>
+          </div>
+
+          <div class="sim-status" id="qris-sim-status">
+            QRIS Dinamis terkunci otomatis. Saat notifikasi dana masuk diterima, transaksi otomatis LUNAS.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section class="section" id="harga">
+      <div class="container">
+        <div class="section-header centered reveal">
+          <p class="eyebrow-text">Harga Transparan &amp; Terjangkau</p>
+          <h2>Mulai Rp 30.000/bulan, semua fitur Pro terbuka penuh.</h2>
+          <p>Tidak ada biaya tersembunyi, tidak ada komisi per transaksi, dan bisa diaktifkan langsung dari dalam aplikasi via QRIS.</p>
+        </div>
+
+        <div class="billing-switch-wrap reveal">
+          <div class="billing-switch" role="group" aria-label="Pilih periode langganan">
+            <button type="button" class="switch-btn active" data-billing="monthly" aria-pressed="true" id="btn-billing-monthly">
+              Bulanan (Promo Rp 30rb)
+            </button>
+            <button type="button" class="switch-btn" data-billing="yearly" aria-pressed="false" id="btn-billing-yearly">
+              Tahunan (Gratis 2 Bulan)
+            </button>
+          </div>
+        </div>
+
+        <div class="pricing-grid">
+          <!-- Featured Promo Plan -->
+          <div class="price-card featured reveal">
+            <div class="price-card-top">
+              <h3>GO PoS Pro UMKM</h3>
+              <span class="promo-tag">PROMO LAUNCHING</span>
+            </div>
+            <p class="price-desc">Paket lengkap untuk 1 outlet aktif dengan seluruh fitur kasir, stok, QRIS Dinamis, dan laporan keuangan.</p>
+
+            <div class="price-amount-block">
+              <span class="price-strike mono" id="pro-price-strike">Harga normal Rp 75.000/bulan</span>
+              <div>
+                <span class="price-main mono" id="pro-price-main">Rp 30.000</span>
+                <span class="price-period" id="pro-price-period">/bulan</span>
+              </div>
+              <div class="price-note" id="pro-price-note">Promo Launching Hemat 60% &mdash; cuma Rp 1.000/hari!</div>
+            </div>
+
+            <ul class="price-list">
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Transaksi kasir &amp; produk tanpa batas</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Mode Offline-First penuh hingga 14 hari tanpa internet</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> QRIS Dinamis 0% biaya tambahan &amp; auto-verifikasi notifikasi</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Multi-varian, harga grosir bertingkat, &amp; stok anti-bocor</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Cetak struk thermal Bluetooth 58mm/80mm</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Laporan laba rugi, arus kas, RBAC karyawan, &amp; ekspor Excel</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Update aplikasi &amp; hot-patch otomatis tanpa install ulang</li>
+            </ul>
+
+            <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-light btn-lg btn-full" id="pricing-pro-cta">
+              Unduh &amp; Aktifkan Promo Rp 30rb
+            </a>
+          </div>
+
+          <!-- Trial / Starter Card -->
+          <div class="price-card reveal">
+            <div class="price-card-top">
+              <h3>Uji Coba Gratis</h3>
+            </div>
+            <p class="price-desc">Coba langsung di HP Android atau PC Windows toko Anda sebelum memutuskan berlangganan.</p>
+
+            <div class="price-amount-block">
+              <span class="price-strike" style="visibility: hidden;">Rp 0</span>
+              <div>
+                <span class="price-main mono">Rp 0</span>
+                <span class="price-period">/uji coba</span>
+              </div>
+              <div class="price-note">Langsung install, tanpa kartu kredit</div>
+            </div>
+
+            <ul class="price-list">
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Coba alur kasir, keranjang, &amp; cetak struk langsung</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Simulasi katalog produk, varian, &amp; harga grosir</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Aktivasi langganan Pro cukup scan QRIS dari menu Pengaturan</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Data produk &amp; transaksi tetap tersimpan saat upgrade ke Pro</li>
+              <li><span class="check-dot" aria-hidden="true">&#10003;</span> Tersedia untuk Android &amp; Windows Desktop</li>
+            </ul>
+
+            <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-secondary btn-lg btn-full" id="pricing-trial-cta">
+              Unduh Installer Android (.APK)
+            </a>
+          </div>
+        </div>
+
+        <div class="umkm-tags reveal" aria-label="Cocok untuk berbagai jenis usaha">
+          <span class="umkm-tag">Toko Kelontong &amp; Sembako</span>
+          <span class="umkm-tag">Toko Plastik &amp; Bahan Kue</span>
+          <span class="umkm-tag">Grosir &amp; Agen</span>
+          <span class="umkm-tag">Kafe &amp; Kedai Kopi</span>
+          <span class="umkm-tag">Minimarket</span>
+          <span class="umkm-tag">Toko ATK &amp; Aksesoris</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section class="section section-subtle" id="faq">
+      <div class="container">
+        <div class="section-header centered reveal">
+          <p class="eyebrow-text">Pertanyaan Umum</p>
+          <h2>Masih ragu? Ini jawaban paling sering ditanyakan.</h2>
+        </div>
+
+        <div class="faq-list reveal">
+          <div class="faq-item open">
+            <button type="button" class="faq-trigger" aria-expanded="true">
+              <span>Apakah benar harga langganan cuma Rp 30.000 per bulan?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              Benar. Selama masa Promo Launching UMKM, biaya langganan GO PoS Pro hanya <strong>Rp 30.000/bulan</strong> (setara Rp 1.000 per hari) atau <strong>Rp 300.000/tahun</strong> (gratis 2 bulan). Tidak ada biaya tambahan per transaksi atau potongan omzet.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Apakah kasir tetap bisa dipakai kalau internet di toko mati?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              Ya! GO PoS dibangun dengan arsitektur <strong>Offline-First</strong>. Database transaksi dan stok tersimpan langsung di perangkat Anda sehingga proses scan barang, hitung kembalian, dan cetak struk tetap berjalan secepat kilat tanpa internet.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Bagaimana cara menggunakan fitur QRIS Dinamis?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              Anda cukup menggunakan QRIS Statis toko yang sudah Anda miliki (misalnya dari GoPay Merchant, BCA, BRI, Mandiri, Dana Bisnis, dll.). Unggah sekali di menu Pengaturan QRIS, dan GO PoS akan otomatis menghasilkan QRIS Dinamis dengan nominal pas untuk setiap transaksi.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Perangkat apa saja yang didukung GO PoS?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel">
+              GO PoS berjalan lancar di smartphone/tablet <strong>Android</strong> maupun PC/laptop <strong>Windows</strong>, dan mendukung printer struk thermal Bluetooth ukuran 58mm maupun 80mm serta barcode scanner USB/Bluetooth.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA Banner -->
+    <section class="section">
+      <div class="container">
+        <div class="cta-banner reveal">
+          <div>
+            <h2>Siap rapikan kasir &amp; stok toko Anda hari ini?</h2>
+            <p>Manfaatkan harga Promo Launching <strong>Rp 30.000/bulan</strong> sekarang. Unduh aplikasinya dan rasakan bedanya di meja kasir Anda.</p>
+          </div>
+          <div class="cta-actions">
+            <a href="/releases/exp/app-universal-experimental.apk" class="btn btn-light btn-lg" id="footer-download-btn">
+              Unduh GO PoS Android
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2026 GO PoS &mdash; Kasir Pintar UMKM Indonesia.</div>
+      <div class="footer-links">
+        <a href="#fitur">Fitur</a>
+        <a href="#qris">QRIS Dinamis</a>
+        <a href="#harga">Promo Rp 30rb</a>
+        <a href="/releases/exp/">Unduhan Aplikasi</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast-notify" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

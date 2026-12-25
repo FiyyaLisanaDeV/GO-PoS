@@ -39,8 +39,14 @@ exp.fiyya.cloud {
         reverse_proxy license-server:8090
     }
 
+    # Promotional Landing Page for GO PoS (synced automatically to /srv/gopos-releases/landing)
     handle {
-        header Content-Type "text/plain; charset=utf-8"
-        respond "GO PoS Experimental Release & License Server (exp.fiyya.cloud) — Active" 200
+        root * /srv/gopos-releases/landing
+
+        @landing_assets path *.css *.js *.jpg *.jpeg *.png *.webp *.svg *.ico
+        header @landing_assets Cache-Control "public, max-age=86400"
+
+        try_files {path} /index.html
+        file_server
     }
 }

@@ -1,0 +1,41 @@
+name: Deploy Promo Landing Page to VPS
+
+on:
+  push:
+    branches:
+      - experimental
+      - main
+    paths:
+      - "deploy/vps-experimental/landing/**"
+      - ".github/workflows/deploy-vps-landing.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy-landing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync Landing Page to VPS (/srv/gopos-releases/landing)
+        env:
+          VPS_EXP_HOST: ${{ secrets.VPS_EXP_HOST }}
+          VPS_EXP_USER: ${{ secrets.VPS_EXP_USER }}
+          VPS_EXP_SSH_KEY: ${{ secrets.VPS_EXP_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_EXP_HOST" ] || [ -z "$VPS_EXP_USER" ] || [ -z "$VPS_EXP_SSH_KEY" ]; then
+            echo "::error::VPS_EXP_HOST / VPS_EXP_USER / VPS_EXP_SSH_KEY belum diset di GitHub Secrets."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_EXP_SSH_KEY" > ~/.ssh/vps_exp_key
+          chmod 600 ~/.ssh/vps_exp_key
+          ssh-keyscan -H "$VPS_EXP_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new \
+            "${VPS_EXP_USER}@${VPS_EXP_HOST}" "mkdir -p /srv/gopos-releases/landing"
+
+          rsync -avz --delete -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
+            deploy/vps-experimental/landing/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:/srv/gopos-releases/landing/"
+
+          echo "Landing page berhasil di-sync ke https://${VPS_EXP_HOST}/releases/landing/ (dan root https://${VPS_EXP_HOST}/ setelah Caddyfile reload)."
