@@ -62,6 +62,23 @@ describe('Layer 3.3 — UI Products, Stock, Wholesale & Costing Pages', () => {
 
   it('StockPage: shows Qty labels, switches to Opname with visible labels, and opens ConfirmModal on delete', async () => {
     await loginAsRole('OWNER');
+    await posApi.upsertProduct({
+      id: null,
+      category_id: null,
+      sku_code: 'STK-001',
+      name: 'Produk Uji Stok',
+      barcode: '2000000010099',
+      photo_path: null,
+      unit: 'pcs',
+      has_variants: false,
+      track_stock: true,
+      stock_qty: 20,
+      min_stock_alert: 5,
+      cost_price: 10000,
+      sell_price: 15000,
+      is_favorite: false,
+      variants: [],
+    });
     renderAtRoute(<StockPage />, { route: '/stock' });
 
     // At least one product shows delete button opening ConfirmModal
@@ -78,9 +95,26 @@ describe('Layer 3.3 — UI Products, Stock, Wholesale & Costing Pages', () => {
 
   it('WholesalePage: validates duplicate min_qty and saves valid wholesale tiers', async () => {
     await loginAsRole('OWNER');
+    await posApi.upsertProduct({
+      id: null,
+      category_id: null,
+      sku_code: 'GRS-001',
+      name: 'Produk Grosir Uji',
+      barcode: '2000000010098',
+      photo_path: null,
+      unit: 'pcs',
+      has_variants: false,
+      track_stock: true,
+      stock_qty: 50,
+      min_stock_alert: 5,
+      cost_price: 20000,
+      sell_price: 28000,
+      is_favorite: false,
+      variants: [],
+    });
     renderAtRoute(<WholesalePage />, { route: '/wholesale' });
 
-    const firstProd = await screen.findByText(/Asera Bening/i);
+    const firstProd = await screen.findByText(/Produk Grosir Uji/i);
     fireEvent.click(firstProd);
 
     // Add a second tier and save
@@ -90,7 +124,7 @@ describe('Layer 3.3 — UI Products, Stock, Wholesale & Costing Pages', () => {
     fireEvent.click(saveBtn);
 
     await waitFor(async () => {
-      const prods = await posApi.listProducts({ search: 'Asera' });
+      const prods = await posApi.listProducts({ search: 'Produk Grosir' });
       expect(prods[0].wholesale_tiers.length).toBeGreaterThan(0);
     });
   });

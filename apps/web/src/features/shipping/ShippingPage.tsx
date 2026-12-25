@@ -37,7 +37,7 @@ export function ShippingPage() {
   const buildLabelText = (label: Pick<ShippingLabel, 'courier_name' | 'awb_number' | 'recipient_name' | 'notes'>) =>
     [
       '================================',
-      `PENGIRIM : ${dashboard?.store.name ?? 'ARISCA PLASTIK'}`,
+      `PENGIRIM : ${dashboard?.store.name ?? 'GO PoS'}`,
       `TELP     : ${dashboard?.store.phone ?? '-'}`,
       `EKSPEDISI: ${label.courier_name}`,
       `NO RESI  : ${label.awb_number}`,

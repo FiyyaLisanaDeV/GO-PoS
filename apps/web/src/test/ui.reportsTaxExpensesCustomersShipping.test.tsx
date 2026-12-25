@@ -5,6 +5,7 @@ import { ExpensesPage } from '../features/expenses/ExpensesPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { ShippingPage } from '../features/shipping/ShippingPage';
 import { TaxAssistantPage } from '../features/tax/TaxAssistantPage';
+import { posApi } from '../services/transport';
 import { loginAsRole, renderAtRoute, resetAppState } from './testUtils';
 
 describe('Layer 3.4 — UI Reports, TaxAssistant, Expenses, Customers & Shipping Pages', () => {
@@ -58,6 +59,12 @@ describe('Layer 3.4 — UI Reports, TaxAssistant, Expenses, Customers & Shipping
 
   it('ExpensesPage: shows Dari/Sampai date labels, adds expense, and opens ConfirmModal on delete', async () => {
     await loginAsRole('OWNER');
+    await posApi.upsertExpense({
+      name: 'Listrik & Air Toko',
+      amount: 250000,
+      expense_date: new Date().toISOString().slice(0, 10),
+      note: 'Operasional bulanan',
+    });
     renderAtRoute(<ExpensesPage />, { route: '/expenses' });
 
     expect(await screen.findByLabelText(/Dari/i)).toBeInTheDocument();
@@ -73,6 +80,11 @@ describe('Layer 3.4 — UI Reports, TaxAssistant, Expenses, Customers & Shipping
 
   it('CustomersPage: adds new customer and uses ConfirmModal for deletion', async () => {
     await loginAsRole('OWNER');
+    await posApi.upsertCustomer({
+      name: 'Pelanggan Uji',
+      phone: '081200001111',
+      address: 'Jakarta',
+    });
     renderAtRoute(<CustomersPage />, { route: '/customers' });
 
     const delBtns = await screen.findAllByRole('button', { name: /^Hapus /i });

@@ -88,7 +88,7 @@ impl Database {
                 params![ctx.store_id],
                 |r| r.get(0),
             )
-            .unwrap_or_else(|_| "TOKO PLASTIK ARISCA".into());
+            .unwrap_or_else(|_| "GO PoS".into());
 
         let profile = conn
             .query_row(

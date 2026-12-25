@@ -51,12 +51,26 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
   });
 
   it('executes offline Kasir checkout with wholesale tier, strips profit, and restores stock on void with Owner PIN', async () => {
+    await webOfflineTransport.loginPassword('owner', 'owner123');
+    const created = await webOfflineTransport.upsertProduct({
+      name: 'Produk Grosir Uji',
+      unit: 'pcs',
+      has_variants: false,
+      track_stock: true,
+      stock_qty: 100,
+      cost_price: 7500,
+      sell_price: 9500,
+    });
+    await webOfflineTransport.setWholesaleTiers(created.id, null, [
+      { min_qty: 20, wholesale_price: 8800 },
+    ]);
+
     await webOfflineTransport.loginPassword('kasir', 'kasir123');
     const dash = await webOfflineTransport.getDashboardSummary();
     expect(dash.today_profit).toBeNull();
 
     const tx = await webOfflineTransport.createTransaction({
-      items: [{ product_id: 'prod-8', qty: 20 }],
+      items: [{ product_id: created.id, qty: 20 }],
       payment_method_id: 'pm-cash',
       paid_amount: 200000,
     });
@@ -239,14 +253,26 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
     expect(canUser('ADMIN_STOK', undefined, 'manage_pricing')).toBe(false);
     expect(canUser('ADMIN_STOK', undefined, 'manage_costing')).toBe(false);
 
-    // 2. Anti Price-Wiping: ADMIN_STOK editing existing prod-1 keeps Owner's Rp 23,000 / Rp 28,000 intact!
+    // 2. Anti Price-Wiping: ADMIN_STOK editing existing product keeps Owner's Rp 23,000 / Rp 28,000 intact!
+    await webOfflineTransport.loginPassword('owner', 'owner123');
+    const createdProd = await webOfflineTransport.upsertProduct({
+      category_id: 'cat-umum',
+      name: 'Produk Gudang Uji',
+      barcode: '2000000010011',
+      unit: 'pcs',
+      has_variants: false,
+      track_stock: false,
+      stock_qty: 0,
+      cost_price: 23000,
+      sell_price: 28000,
+    });
     const stok = await webOfflineTransport.loginPassword('stok', 'stok123');
     await webOfflineTransport.upsertProduct({
-      id: 'prod-1',
-      category_id: 'cat-kantong',
-      name: 'Asera Bening 14 Updated',
+      id: createdProd.id,
+      category_id: 'cat-umum',
+      name: 'Produk Gudang Uji Updated',
       barcode: '2000000010011',
-      unit: 'bks',
+      unit: 'pcs',
       has_variants: false,
       track_stock: false,
       stock_qty: 0,
@@ -255,8 +281,8 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
     });
     const owner = await webOfflineTransport.loginPassword('owner', 'owner123');
     const prods = await webOfflineTransport.listProducts({});
-    const p1 = prods.find((p) => p.id === 'prod-1')!;
-    expect(p1.name).toBe('Asera Bening 14 Updated');
+    const p1 = prods.find((p) => p.id === createdProd.id)!;
+    expect(p1.name).toBe('Produk Gudang Uji Updated');
     expect(p1.cost_price).toBe(23000);
     expect(p1.sell_price).toBe(28000);
 
@@ -302,15 +328,15 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
       stok,
       [
         {
-          key: 'prod-8',
-          product_id: 'prod-8',
+          key: createdProd.id,
+          product_id: createdProd.id,
           variant_id: null,
-          product_name: 'Gelas 18 Slim Atlas (8gram)',
-          category_name: 'gelas plastik',
-          unit: 'Bks',
+          product_name: 'Produk Gudang Uji Updated',
+          category_name: 'Umum',
+          unit: 'pcs',
           system_qty: 640,
           physical_qty: 635,
-          note: '5 bks sobek',
+          note: '5 pcs rusak',
         },
       ],
       'Opname Uji',

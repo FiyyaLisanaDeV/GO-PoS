@@ -789,7 +789,7 @@ export function ReportsPage() {
             <div className="kasmini-card overflow-hidden">
               <div className="border-b border-gray-100 bg-[#134E3E] px-5 py-4 text-white">
                 <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
-                  {dashboard?.store.name ?? 'ARISCA PLASTIK'}
+                  {dashboard?.store.name ?? 'GO PoS'}
                 </p>
                 <h2 className="text-lg font-black">Laporan Laba Rugi (Profit &amp; Loss Statement)</h2>
                 <p className="text-xs text-white/80">

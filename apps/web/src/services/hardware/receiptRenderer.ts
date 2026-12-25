@@ -13,13 +13,17 @@ export interface RenderedReceiptImage {
   filename: string;
 }
 
-const DEFAULT_STORE_GREETING = 'Terima kasih telah berbelanja di Toko Plastik Arisca';
+const DEFAULT_STORE_GREETING = 'Terima kasih telah berbelanja!';
 
 export function buildWhatsAppReceiptCaption(store: Store | undefined, tx: Transaction): string {
   const dateStr = `${formatDateId(tx.transacted_at)}, ${formatTimeId(tx.transacted_at)}`;
   const statusStr = formatTxStatusLabel(tx.status).toUpperCase();
+  const storeName = store?.name?.trim();
+  const greeting = storeName
+    ? `Terima kasih telah berbelanja di ${storeName} 🙏`
+    : `${DEFAULT_STORE_GREETING} 🙏`;
   const lines = [
-    `${DEFAULT_STORE_GREETING} 🙏`,
+    greeting,
     '',
     `No. Nota : ${tx.receipt_no}`,
     `Tanggal  : ${dateStr}`,
@@ -29,7 +33,7 @@ export function buildWhatsAppReceiptCaption(store: Store | undefined, tx: Transa
     lines.splice(2, 0, `Pelanggan: ${tx.customer_name}`);
   }
   const footer = store?.receipt_footer?.trim();
-  if (footer && !footer.toLowerCase().includes('terima kasih telah berbelanja di toko plastik arisca')) {
+  if (footer && !footer.toLowerCase().includes(DEFAULT_STORE_GREETING.toLowerCase())) {
     lines.push('', footer);
   }
   return lines.join('\n');
@@ -115,7 +119,7 @@ export async function renderReceiptToPng(
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
-  const storeName = (store?.name?.trim() || 'TOKO PLASTIK ARISCA').toUpperCase();
+  const storeName = (store?.name?.trim() || 'GO PoS').toUpperCase();
   const storeAddress = store?.address?.trim() || '';
   const storePhone = isValidPhoneDisplay(store?.phone) ? store!.phone.trim() : '';
   const storeHeader = store?.receipt_header?.trim() || '';
@@ -443,7 +447,7 @@ export async function renderReceiptToPng(
   y += 22;
   ctx.fillStyle = '#94A3B8';
   ctx.font = `700 14px ${MONO}`;
-  ctx.fillText('ARISCA POS • TOKO PLASTIK ARISCA', W / 2, y);
+  ctx.fillText('GO PoS • KASIR DIGITAL', W / 2, y);
 
   ctx.restore();
 
@@ -477,7 +481,7 @@ export function buildReceiptPrintHtml(
   const totalFontPx = is80 ? '14.5px' : '12.5px';
   const metaFontPx = is80 ? '10.5px' : '9px';
 
-  const storeName = (store?.name?.trim() || 'TOKO PLASTIK ARISCA').toUpperCase();
+  const storeName = (store?.name?.trim() || 'GO PoS').toUpperCase();
   const storePhone = isValidPhoneDisplay(store?.phone) ? store!.phone.trim() : '';
   const remainingDue = Math.max(0, tx.total_amount - tx.paid_amount);
   const esc = (s: string) =>

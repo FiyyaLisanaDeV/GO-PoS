@@ -56,7 +56,9 @@ export function OnboardingModal() {
     setModeCfg(loadStoreModeConfig(storeId));
     if (dashboard?.store) {
       const existingName = dashboard.store.name?.trim() || '';
-      setStoreName(existingName === 'ARISCA PLASTIK' ? '' : existingName);
+      setStoreName(
+        existingName === 'ARISCA PLASTIK' || existingName === 'GO PoS' ? '' : existingName,
+      );
       setStoreAddress(dashboard.store.address || '');
       setStorePhone(dashboard.store.phone || '');
     }

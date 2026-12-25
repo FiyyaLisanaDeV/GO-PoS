@@ -807,7 +807,7 @@ export function CostingEnginePage() {
               id="cr-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Untung Standar Kantong Plastik"
+              placeholder="Contoh: Margin Standar Produk Utama"
               className="kasmini-input"
             />
           </div>

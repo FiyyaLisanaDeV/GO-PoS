@@ -121,7 +121,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   const [search, setSearch] = useState('');
 
   // Store Form
-  const [storeName, setStoreName] = useState(dashboard?.store.name ?? 'ARISCA PLASTIK');
+  const [storeName, setStoreName] = useState(dashboard?.store.name ?? 'GO PoS');
   const [storeAddr, setStoreAddr] = useState(dashboard?.store.address ?? '');
   const [storePhone, setStorePhone] = useState(dashboard?.store.phone ?? '');
   const [receiptHeader, setReceiptHeader] = useState(dashboard?.store.receipt_header ?? '');
@@ -392,11 +392,11 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     const nowIso = new Date().toISOString();
     const sampleStore = {
       id: 'preview',
-      name: storeName || 'TOKO PLASTIK ARISCA',
+      name: storeName || 'GO PoS',
       address: storeAddr,
       phone: storePhone,
       receipt_header: receiptHeader,
-      receipt_footer: receiptFooter || 'Terima kasih telah berbelanja di Toko Plastik Arisca',
+      receipt_footer: receiptFooter || 'Terima kasih telah berbelanja!',
       tax_rate_bps: 0,
       currency: 'IDR',
       logo_path: null,
@@ -416,7 +416,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       cashier_id: 'owner',
       cashier_name: 'Pemilik Toko',
       customer_id: null,
-      customer_name: 'Ibu Sari',
+      customer_name: 'Pelanggan Umum',
       subtotal: 56000,
       discount_amount: 0,
       tax_amount: 0,
@@ -436,8 +436,8 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           transaction_id: 'preview-tx',
           product_id: 'p1',
           variant_id: null,
-          product_name: 'Asera Bening 14 (Gelas Plastik)',
-          unit: 'bks',
+          product_name: 'Produk Contoh Utama',
+          unit: 'pcs',
           qty: 2,
           unit_price: 28000,
           cost_price: null,
@@ -476,7 +476,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   id="st-header"
                   value={receiptHeader}
                   onChange={(e) => setReceiptHeader(e.target.value)}
-                  placeholder="Contoh: Grosir & Eceran Kemasan Plastik"
+                  placeholder="Contoh: Kopi & Eatery / Toko Serba Ada"
                   className="kasmini-input"
                 />
               </div>
@@ -489,7 +489,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   rows={3}
                   value={receiptFooter}
                   onChange={(e) => setReceiptFooter(e.target.value)}
-                  placeholder="Terima kasih telah berbelanja di Toko Plastik Arisca"
+                  placeholder="Terima kasih telah berbelanja!"
                   className="kasmini-input"
                 />
               </div>

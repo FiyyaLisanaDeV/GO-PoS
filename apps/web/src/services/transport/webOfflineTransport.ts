@@ -81,7 +81,6 @@ function nowIso(): string {
 
 function createInitialSeed(): LocalDbSnapshot {
   const now = nowIso();
-  const today = now.slice(0, 10);
   const storeId = '01JPOSSTOREARISCAPLASTIK01';
   const hlc = `${Date.now()}-0000-WEB1`;
 
@@ -91,12 +90,12 @@ function createInitialSeed(): LocalDbSnapshot {
     last_pull_seq: 0,
     store: {
       id: storeId,
-      name: 'ARISCA PLASTIK',
-      address: 'Jl. Bunggasi, Anduonohu Kendari',
-      phone: '0812-4567-8900',
+      name: 'GO PoS',
+      address: '',
+      phone: '',
       logo_path: null,
-      receipt_header: 'Grosir & Eceran Kemasan Plastik',
-      receipt_footer: 'Terima kasih telah berbelanja di ARISCA PLASTIK!',
+      receipt_header: '',
+      receipt_footer: 'Terima kasih telah berbelanja!',
       tax_rate_bps: 0,
       allow_neg_stock: true,
       updated_hlc: hlc,
@@ -120,7 +119,7 @@ function createInitialSeed(): LocalDbSnapshot {
         id: '01JPOSUSERKASIR00000000002',
         store_id: storeId,
         username: 'kasir',
-        full_name: 'Kasir 1 (Anduonohu)',
+        full_name: 'Kasir 1',
         role: 'KASIR',
         permissions: {},
         is_active: true,
@@ -167,172 +166,19 @@ function createInitialSeed(): LocalDbSnapshot {
     ],
     shifts: [],
     categories: [
-      { id: 'cat-benang', store_id: storeId, name: 'benang', initial_code: 'BE', product_count: 1, updated_hlc: hlc },
-      { id: 'cat-dos', store_id: storeId, name: 'Dos Snack', initial_code: 'DO', product_count: 1, updated_hlc: hlc },
-      { id: 'cat-gabus', store_id: storeId, name: 'Gabus nasi', initial_code: 'GA', product_count: 0, updated_hlc: hlc },
-      { id: 'cat-gelas', store_id: storeId, name: 'gelas plastik', initial_code: 'GE', product_count: 3, updated_hlc: hlc },
-      { id: 'cat-kantong', store_id: storeId, name: 'kantong plastik', initial_code: 'KA', product_count: 6, updated_hlc: hlc },
-      { id: 'cat-kertas', store_id: storeId, name: 'kertas', initial_code: 'KE', product_count: 0, updated_hlc: hlc },
-      { id: 'cat-tissu', store_id: storeId, name: 'Tissu & Kemasan', initial_code: 'TI', product_count: 1, updated_hlc: hlc },
+      { id: 'cat-umum', store_id: storeId, name: 'Umum', initial_code: 'UM', product_count: 0, updated_hlc: hlc },
     ],
-    products: [
-      {
-        id: 'prod-1', store_id: storeId, category_id: 'cat-kantong', category_name: 'kantong plastik',
-        name: 'Asera Bening 14', barcode: '2000000010011', barcode_type: 'EAN13', photo_path: null,
-        unit: 'bks', has_variants: false, track_stock: false, stock_qty: 0, min_stock_alert: 5,
-        cost_price: 23000, sell_price: 28000, is_favorite: true, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-2', store_id: storeId, category_id: 'cat-kantong', category_name: 'kantong plastik',
-        name: 'Atlas 55 ungu B ikat', barcode: '2000000010028', barcode_type: 'EAN13', photo_path: null,
-        unit: 'ikat', has_variants: false, track_stock: false, stock_qty: 0, min_stock_alert: 5,
-        cost_price: 165000, sell_price: 185000, is_favorite: true, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-3', store_id: storeId, category_id: 'cat-benang', category_name: 'benang',
-        name: 'Benang karung Warna', barcode: '2000000010035', barcode_type: 'EAN13', photo_path: null,
-        unit: 'roll', has_variants: false, track_stock: false, stock_qty: 0, min_stock_alert: 5,
-        cost_price: 12000, sell_price: 15000, is_favorite: false, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-4', store_id: storeId, category_id: 'cat-kantong', category_name: 'kantong plastik',
-        name: 'Bika Bulat 18', barcode: '2000000010042', barcode_type: 'EAN13', photo_path: null,
-        unit: 'ikat', has_variants: false, track_stock: false, stock_qty: 0, min_stock_alert: 5,
-        cost_price: 74000, sell_price: 85000, is_favorite: false, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-5', store_id: storeId, category_id: 'cat-kantong', category_name: 'kantong plastik',
-        name: 'Bola Dunia No 7', barcode: '2000000010059', barcode_type: 'EAN13', photo_path: null,
-        unit: 'bks', has_variants: false, track_stock: false, stock_qty: 0, min_stock_alert: 5,
-        cost_price: 11500, sell_price: 14000, is_favorite: false, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-6', store_id: storeId, category_id: 'cat-kantong', category_name: 'kantong plastik',
-        name: 'Bola Dunia Roll No 10', barcode: '2000000010066', barcode_type: 'EAN13', photo_path: null,
-        unit: 'roll', has_variants: false, track_stock: false, stock_qty: 0, min_stock_alert: 5,
-        cost_price: 12500, sell_price: 15000, is_favorite: false, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-7', store_id: storeId, category_id: 'cat-dos', category_name: 'Dos Snack',
-        name: 'Dos R8 Putih Ivory Depaper (10 bks)', barcode: '2000000010073', barcode_type: 'EAN13', photo_path: null,
-        unit: 'Krg', has_variants: false, track_stock: true, stock_qty: 1, min_stock_alert: 5,
-        cost_price: 640000, sell_price: 700000, is_favorite: true, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-8', store_id: storeId, category_id: 'cat-gelas', category_name: 'gelas plastik',
-        name: 'Gelas 18 Slim Atlas (8gram)', barcode: '2000000010080', barcode_type: 'EAN13', photo_path: null,
-        unit: 'Bks', has_variants: false, track_stock: true, stock_qty: 640, min_stock_alert: 50,
-        cost_price: 7500, sell_price: 9500, is_favorite: true, variants: [],
-        wholesale_tiers: [
-          { id: 'wt-1', product_id: 'prod-8', variant_id: null, min_qty: 20, wholesale_price: 8800 },
-          { id: 'wt-2', product_id: 'prod-8', variant_id: null, min_qty: 50, wholesale_price: 8200 },
-        ],
-        updated_hlc: hlc,
-      },
-      {
-        id: 'prod-9', store_id: storeId, category_id: 'cat-gelas', category_name: 'gelas plastik',
-        name: 'Gelas 55 Lima Lima Uk 12', barcode: '2000000010097', barcode_type: 'EAN13', photo_path: null,
-        unit: 'Dos', has_variants: false, track_stock: true, stock_qty: 23, min_stock_alert: 5,
-        cost_price: 295000, sell_price: 325000, is_favorite: false, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-10', store_id: storeId, category_id: 'cat-gelas', category_name: 'gelas plastik',
-        name: 'Gelas 57 Maju 12, 14, 16 OZ (40bks)', barcode: '2000000010103', barcode_type: 'EAN13', photo_path: null,
-        unit: 'Dos', has_variants: true, track_stock: true, stock_qty: 51, min_stock_alert: 5,
-        cost_price: 310000, sell_price: 350000, is_favorite: false,
-        variants: [
-          { id: 'var-10a', product_id: 'prod-10', variant_name: '12 OZ', barcode: '2000000010104', unit: 'Dos', stock_qty: 20, cost_price: 300000, sell_price: 340000 },
-          { id: 'var-10b', product_id: 'prod-10', variant_name: '14 OZ', barcode: '2000000010105', unit: 'Dos', stock_qty: 16, cost_price: 310000, sell_price: 350000 },
-          { id: 'var-10c', product_id: 'prod-10', variant_name: '16 OZ', barcode: '2000000010106', unit: 'Dos', stock_qty: 15, cost_price: 325000, sell_price: 365000 },
-        ],
-        wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-11', store_id: storeId, category_id: 'cat-kantong', category_name: 'kantong plastik',
-        name: 'kantong atom 15 bening (krg)', barcode: '2000000010110', barcode_type: 'EAN13', photo_path: null,
-        unit: 'krg', has_variants: false, track_stock: true, stock_qty: 12, min_stock_alert: 3,
-        cost_price: 1010000, sell_price: 1100000, is_favorite: true, variants: [], wholesale_tiers: [], updated_hlc: hlc,
-      },
-      {
-        id: 'prod-12', store_id: storeId, category_id: 'cat-tissu', category_name: 'Tissu & Kemasan',
-        name: 'tissu see u roll (dos)', barcode: '2000000010127', barcode_type: 'EAN13', photo_path: null,
-        unit: 'dos', has_variants: false, track_stock: true, stock_qty: 30, min_stock_alert: 5,
-        cost_price: 95000, sell_price: 115000, is_favorite: true, variants: [],
-        wholesale_tiers: [
-          { id: 'wt-3', product_id: 'prod-12', variant_id: null, min_qty: 5, wholesale_price: 108000 },
-        ],
-        updated_hlc: hlc,
-      },
-    ],
+    products: [],
     stock_movements: [],
-    customers: [
-      { id: 'cust-1', store_id: storeId, customer_code: '01', name: 'Kios Lutfi', phone: '0895413141683', address: 'Kendari', photo_path: null, total_transactions: 1, total_spent: 400000 },
-      { id: 'cust-2', store_id: storeId, customer_code: '02', name: 'DahLan', phone: '+6285240211152', address: 'Kendari', photo_path: null, total_transactions: 0, total_spent: 0 },
-      { id: 'cust-4', store_id: storeId, customer_code: '04', name: 'Arwin Toko 2 Putra', phone: '085340933359', address: 'Kendari', photo_path: null, total_transactions: 0, total_spent: 0 },
-      { id: 'cust-5', store_id: storeId, customer_code: '05', name: 'Bapak Edhas', phone: '082156039898', address: 'Kendari', photo_path: null, total_transactions: 0, total_spent: 0 },
-      { id: 'cust-6', store_id: storeId, customer_code: '06', name: 'Dapur YR', phone: '081288844101', address: 'Anduonohu', photo_path: null, total_transactions: 1, total_spent: 1450000 },
-      { id: 'cust-7', store_id: storeId, customer_code: '07', name: 'Catering Maharani', phone: '081242071183', address: 'Kendari', photo_path: null, total_transactions: 0, total_spent: 0 },
-    ],
+    customers: [],
     payment_methods: [
       { id: 'pm-cash', store_id: storeId, name: 'Cash', kind: 'CASH', is_active: true, sort_order: 1 },
       { id: 'pm-qris', store_id: storeId, name: 'QRIS', kind: 'QRIS', is_active: true, sort_order: 2 },
       { id: 'pm-transfer', store_id: storeId, name: 'Transfer Bank', kind: 'TRANSFER', is_active: true, sort_order: 3 },
       { id: 'pm-ewallet', store_id: storeId, name: 'E-Wallet', kind: 'EWALLET', is_active: true, sort_order: 4 },
     ],
-    transactions: [
-      {
-        id: 'tx-2187', store_id: storeId, receipt_no: '#2187', queue_number: 4, device_id: 'WEB-DEV-01',
-        shift_id: null, cashier_id: '01JPOSUSEROWNER00000000001', cashier_name: 'Owner',
-        customer_id: null, customer_name: null, status: 'COMPLETED', total_items: 4,
-        subtotal: 1445000, discount_amount: 0, tax_amount: 0, total_amount: 1445000,
-        total_cost: 1295000, profit: 150000, paid_amount: 1445000, change_amount: 0,
-        primary_payment: 'Cash', cancel_reason: null, transacted_at: now,
-        items: [
-          {
-            id: 'txi-1', transaction_id: 'tx-2187', product_id: 'prod-11', variant_id: null,
-            product_name: 'kantong atom 15 bening (krg)', unit: 'krg', qty: 1,
-            cost_price: 1010000, unit_price: 1100000, is_wholesale: false, discount_amount: 0, subtotal: 1100000,
-          },
-          {
-            id: 'txi-2', transaction_id: 'tx-2187', product_id: 'prod-12', variant_id: null,
-            product_name: 'tissu see u roll (dos)', unit: 'dos', qty: 3,
-            cost_price: 95000, unit_price: 115000, is_wholesale: false, discount_amount: 0, subtotal: 345000,
-          },
-        ],
-        payments: [
-          { id: 'txp-1', transaction_id: 'tx-2187', payment_method_id: 'pm-cash', payment_method_name: 'Cash', amount: 1445000, reference_no: '', paid_at: now },
-        ],
-      },
-      {
-        id: 'tx-2186', store_id: storeId, receipt_no: '#2186', queue_number: 3, device_id: 'WEB-DEV-01',
-        shift_id: null, cashier_id: '01JPOSUSEROWNER00000000001', cashier_name: 'Owner',
-        customer_id: 'cust-6', customer_name: 'Dapur YR', status: 'COMPLETED', total_items: 2,
-        subtotal: 1450000, discount_amount: 0, tax_amount: 0, total_amount: 1450000,
-        total_cost: 1390000, profit: 60000, paid_amount: 1450000, change_amount: 0,
-        primary_payment: 'Cash', cancel_reason: null, transacted_at: now,
-        items: [
-          {
-            id: 'txi-3', transaction_id: 'tx-2186', product_id: 'prod-7', variant_id: null,
-            product_name: 'Dos R8 Putih Ivory Depaper (10 bks)', unit: 'Krg', qty: 2,
-            cost_price: 640000, unit_price: 700000, is_wholesale: false, discount_amount: 0, subtotal: 1400000,
-          },
-          {
-            id: 'txi-4', transaction_id: 'tx-2186', product_id: 'prod-1', variant_id: null,
-            product_name: 'Asera Bening 14', unit: 'bks', qty: 2,
-            cost_price: 23000, unit_price: 25000, is_wholesale: false, discount_amount: 0, subtotal: 50000,
-          },
-        ],
-        payments: [
-          { id: 'txp-2', transaction_id: 'tx-2186', payment_method_id: 'pm-cash', payment_method_name: 'Cash', amount: 1450000, reference_no: '', paid_at: now },
-        ],
-      },
-    ],
-    expenses: [
-      {
-        id: 'exp-1', store_id: storeId, user_id: '01JPOSUSEROWNER00000000001', user_name: 'Owner',
-        name: 'ekspedisi lintas abadi', amount: 2304000, expense_date: today, note: 'barang', created_at: now,
-      },
-    ],
+    transactions: [],
+    expenses: [],
     shipping_labels: [],
     outbox: [],
     dead_letters: [],

@@ -14,13 +14,30 @@ describe('Layer 3.2 — UI CashierPage & TransactionsPage (Buttons, Inputs & Che
 
   it('CashierPage: searches product, adds to cart, opens checkout with split payment labels, confirms, and completes transaction', async () => {
     await loginAsRole('OWNER');
+    await posApi.upsertProduct({
+      id: null,
+      category_id: null,
+      sku_code: 'UJI-001',
+      name: 'Kopi Susu Uji',
+      barcode: '2000000010011',
+      photo_path: null,
+      unit: 'cup',
+      has_variants: false,
+      track_stock: false,
+      stock_qty: 0,
+      min_stock_alert: 5,
+      cost_price: 15000,
+      sell_price: 28000,
+      is_favorite: true,
+      variants: [],
+    });
     renderAtRoute(<CashierPage />, { route: '/cashier' });
 
     // Search product by name / code and add to cart
     const searchInput = await screen.findByPlaceholderText(/Cari nama \/ kode/i);
-    fireEvent.change(searchInput, { target: { value: 'Asera' } });
+    fireEvent.change(searchInput, { target: { value: 'Kopi Susu' } });
 
-    const prodBtn = await screen.findByText(/Asera Bening/i);
+    const prodBtn = await screen.findByText(/Kopi Susu Uji/i);
     fireEvent.click(prodBtn);
 
     await waitFor(() => {
@@ -64,7 +81,7 @@ describe('Layer 3.2 — UI CashierPage & TransactionsPage (Buttons, Inputs & Che
       id: null,
       category_id: null,
       sku_code: 'ZERO-001',
-      name: 'Plastik Uji Kosong',
+      name: 'Produk Uji Kosong',
       barcode: '8990000099991',
       photo_path: null,
       unit: 'pak',
@@ -128,17 +145,34 @@ describe('Layer 3.2 — UI CashierPage & TransactionsPage (Buttons, Inputs & Che
 
   it('CashierPage: requires confirmation modal before removing an item from the cart', async () => {
     await loginAsRole('OWNER');
+    await posApi.upsertProduct({
+      id: null,
+      category_id: null,
+      sku_code: 'UJI-002',
+      name: 'Teh Tarik Uji',
+      barcode: '2000000010012',
+      photo_path: null,
+      unit: 'cup',
+      has_variants: false,
+      track_stock: false,
+      stock_qty: 0,
+      min_stock_alert: 5,
+      cost_price: 15000,
+      sell_price: 28000,
+      is_favorite: true,
+      variants: [],
+    });
     renderAtRoute(<CashierPage />, { route: '/cashier' });
 
     const searchInput = await screen.findByPlaceholderText(/Cari nama \/ kode/i);
-    fireEvent.change(searchInput, { target: { value: 'Asera' } });
-    fireEvent.click(await screen.findByText(/Asera Bening/i));
+    fireEvent.change(searchInput, { target: { value: 'Teh Tarik' } });
+    fireEvent.click(await screen.findByText(/Teh Tarik Uji/i));
 
     await waitFor(() => {
       expect(usePosStore.getState().cart).toHaveLength(1);
     });
 
-    const removeBtn = screen.getByRole('button', { name: /Hapus Asera Bening/i });
+    const removeBtn = screen.getByRole('button', { name: /Hapus Teh Tarik Uji/i });
     fireEvent.click(removeBtn);
 
     // Confirmation modal appears; item is still in cart until confirmed

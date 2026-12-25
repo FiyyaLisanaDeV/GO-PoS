@@ -14,7 +14,7 @@ interface ReceiptPreviewCardProps {
 }
 
 export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPreviewCardProps) {
-  const storeName = (store?.name?.trim() || 'TOKO PLASTIK ARISCA').toUpperCase();
+  const storeName = (store?.name?.trim() || 'GO PoS').toUpperCase();
   const remainingDue = Math.max(0, tx.total_amount - tx.paid_amount);
   const statusLabel = formatTxStatusLabel(tx.status).toUpperCase();
   const statusBadgeClass =
@@ -174,7 +174,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
       {/* Footer */}
       <div className="border-t border-dashed border-gray-200 px-4 py-3 text-center">
         <p className="text-xs font-extrabold text-[#134E3E]">
-          {store?.receipt_footer?.trim() || 'Terima kasih telah berbelanja di Toko Plastik Arisca'}
+          {store?.receipt_footer?.trim() || 'Terima kasih telah berbelanja!'}
         </p>
         <p className="mt-0.5 text-[10px] text-gray-500">
           Mohon periksa kembali barang belanjaan Anda • GO PoS

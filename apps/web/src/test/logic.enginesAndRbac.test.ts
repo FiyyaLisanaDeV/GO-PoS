@@ -242,8 +242,15 @@ describe('Layer 2 — Business Logic, Engines, Accounting & RBAC Matrix', () => 
 
   it('computes net payment_methods in getReportsBundle excluding UNPAID Bon and subtracting cash change', async () => {
     await webOfflineTransport.loginPassword('owner', 'owner123');
-    const prods = await webOfflineTransport.listProducts({});
-    const p = prods[0];
+    const p = await webOfflineTransport.upsertProduct({
+      name: 'Produk Laporan Uji',
+      unit: 'pcs',
+      has_variants: false,
+      track_stock: false,
+      stock_qty: 0,
+      cost_price: 20000,
+      sell_price: 28000,
+    });
     const methods = await webOfflineTransport.listPaymentMethods();
     const cash = methods.find((m) => m.name.toLowerCase().includes('cash') || m.name.toLowerCase().includes('tunai')) ?? methods[0];
     const qris = methods.find((m) => m.id !== cash.id) ?? methods[0];

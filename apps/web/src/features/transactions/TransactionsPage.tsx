@@ -121,7 +121,7 @@ export function TransactionsPage() {
 
   const handlePrintQueue = async (tx: Transaction) => {
     const res = await printThermalText(
-      `${dashboard?.store.name ?? 'TOKO PLASTIK ARISCA'}\n================================\n        NOMOR ANTRIAN\n              #${tx.queue_number}\n================================\nNota: ${tx.receipt_no}\nTerima kasih telah berbelanja!`,
+      `${dashboard?.store.name ?? 'GO PoS'}\n================================\n        NOMOR ANTRIAN\n              #${tx.queue_number}\n================================\nNota: ${tx.receipt_no}\nTerima kasih telah berbelanja!`,
       printerName,
       paperWidth,
       `Antrian #${tx.queue_number}`,

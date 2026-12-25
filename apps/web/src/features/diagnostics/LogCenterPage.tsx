@@ -182,7 +182,7 @@ export function LogCenterPage() {
     };
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     downloadTextFile(
-      `arisca-diagnostics-${stamp}.json`,
+      `gopos-diagnostics-${stamp}.json`,
       JSON.stringify(bundle, null, 2),
       'application/json;charset=utf-8;',
     );

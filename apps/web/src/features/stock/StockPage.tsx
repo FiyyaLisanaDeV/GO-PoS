@@ -1050,7 +1050,7 @@ export function StockPage() {
                 minLength={3}
                 value={adjustNote}
                 onChange={(e) => setAdjustNote(e.target.value)}
-                placeholder="Contoh: Nota belanja PT Plastik Jaya / 2 bungkus sobek"
+                placeholder="Contoh: Nota belanja supplier / barang rusak"
                 className="kasmini-input"
               />
             </div>
@@ -1741,7 +1741,7 @@ export function StockPage() {
                 required
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
-                placeholder="Contoh: Plastik Kresek Hitam Uk 28"
+                placeholder="Contoh: Kopi Susu Gula Aren / Beras 5kg"
                 className="kasmini-input font-semibold"
                 autoFocus
               />

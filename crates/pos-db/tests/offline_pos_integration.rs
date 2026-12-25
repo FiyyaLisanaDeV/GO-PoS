@@ -1,7 +1,75 @@
 use pos_core::models::{StockMovementType, TransactionStatus};
-use pos_db::catalog::{ProductQuery, StockAdjustInput};
+use pos_db::catalog::{ProductQuery, StockAdjustInput, UpsertProductInput, WholesaleTierInput};
 use pos_db::transactions::{CheckoutItemRequest, CheckoutRequest};
-use pos_db::Database;
+use pos_db::{AuthContext, Database};
+
+fn seed_test_fixtures(db: &Database, owner_ctx: &AuthContext) -> (String, String) {
+    let prod_wholesale = db
+        .upsert_product(
+            owner_ctx,
+            UpsertProductInput {
+                id: None,
+                category_id: Some("01JPOSCATUMUM0000000000001".into()),
+                sku_code: Some("UJI-008".into()),
+                name: "Produk Grosir Uji".into(),
+                barcode: Some("2000000090008".into()),
+                barcode_type: Some("EAN13".into()),
+                photo_path: None,
+                unit: "pcs".into(),
+                has_variants: false,
+                track_stock: true,
+                stock_qty: 640.0,
+                min_stock_alert: Some(5.0),
+                cost_price: 7_500,
+                sell_price: 9_500,
+                is_favorite: Some(true),
+                variants: None,
+            },
+        )
+        .unwrap();
+    db.set_wholesale_tiers(
+        owner_ctx,
+        &prod_wholesale.id,
+        None,
+        &[
+            WholesaleTierInput {
+                min_qty: 20.0,
+                wholesale_price: 8_800,
+            },
+            WholesaleTierInput {
+                min_qty: 50.0,
+                wholesale_price: 8_200,
+            },
+        ],
+    )
+    .unwrap();
+
+    let prod_stock = db
+        .upsert_product(
+            owner_ctx,
+            UpsertProductInput {
+                id: None,
+                category_id: Some("01JPOSCATUMUM0000000000001".into()),
+                sku_code: Some("UJI-007".into()),
+                name: "Produk Stok Uji".into(),
+                barcode: Some("2000000090007".into()),
+                barcode_type: Some("EAN13".into()),
+                photo_path: None,
+                unit: "box".into(),
+                has_variants: false,
+                track_stock: true,
+                stock_qty: 1.0,
+                min_stock_alert: Some(5.0),
+                cost_price: 640_000,
+                sell_price: 700_000,
+                is_favorite: Some(false),
+                variants: None,
+            },
+        )
+        .unwrap();
+
+    (prod_wholesale.id, prod_stock.id)
+}
 
 #[test]
 fn rbac_strips_cost_and_profit_for_kasir_at_db_boundary() {
@@ -9,9 +77,11 @@ fn rbac_strips_cost_and_profit_for_kasir_at_db_boundary() {
 
     let (_owner_user, owner_ctx) = db.login_with_password("owner", "owner123").expect("owner login");
     let (_kasir_user, kasir_ctx) = db.login_with_password("kasir", "kasir123").expect("kasir login");
+    let (prod_wholesale_id, _) = seed_test_fixtures(&db, &owner_ctx);
 
-    // Owner sees profit & cost_price
+    // Verify default store is clean GO PoS (no Toko Plastik Arisca)
     let owner_dash = db.get_dashboard_summary(&owner_ctx).unwrap();
+    assert_eq!(owner_dash.store.name, "GO PoS");
     assert!(owner_dash.today_profit.is_some());
 
     let owner_prods = db.list_products(&owner_ctx, &ProductQuery::default()).unwrap();
@@ -26,7 +96,29 @@ fn rbac_strips_cost_and_profit_for_kasir_at_db_boundary() {
     assert!(kasir_prods.iter().all(|p| p.cost_price.is_none()));
 
     // Kasir is blocked from Owner-only deletion & reports
-    assert!(db.delete_transaction(&kasir_ctx, "01JPOSTX000000000000002187").is_err());
+    let tx = db
+        .create_transaction(
+            &kasir_ctx,
+            CheckoutRequest {
+                customer_id: None,
+                shift_id: None,
+                items: vec![CheckoutItemRequest {
+                    product_id: prod_wholesale_id,
+                    variant_id: None,
+                    qty: 1.0,
+                    line_discount: None,
+                }],
+                order_discount: None,
+                payment_method_id: "01JPOSPMETHODCASH000000001".into(),
+                paid_amount: 10_000,
+                payment_reference: None,
+                payments: None,
+                discount_override_pin: None,
+                discount_approval_id: None,
+            },
+        )
+        .unwrap();
+    assert!(db.delete_transaction(&kasir_ctx, &tx.id).is_err());
     assert!(db.get_reports_bundle(&kasir_ctx, "2020-01-01", "2030-12-31").is_err());
 }
 
@@ -35,8 +127,9 @@ fn atomic_offline_checkout_applies_wholesale_deducts_stock_and_enqueues_outbox()
     let db = Database::open_in_memory().unwrap();
     let (_, kasir_ctx) = db.login_with_password("kasir", "kasir123").unwrap();
     let (_, owner_ctx) = db.login_with_password("owner", "owner123").unwrap();
+    let (prod_wholesale_id, _) = seed_test_fixtures(&db, &owner_ctx);
 
-    // Product 0008 (Gelas 18 Slim Atlas): stock=640, sell=9500, wholesale >= 20 -> 8800
+    // Produk Grosir Uji: stock=640, sell=9500, wholesale >= 20 -> 8800
     let tx = db
         .create_transaction(
             &kasir_ctx,
@@ -44,7 +137,7 @@ fn atomic_offline_checkout_applies_wholesale_deducts_stock_and_enqueues_outbox()
                 customer_id: None,
                 shift_id: None,
                 items: vec![CheckoutItemRequest {
-                    product_id: "01JPOSPROD0000000000000008".into(),
+                    product_id: prod_wholesale_id,
                     variant_id: None,
                     qty: 25.0,
                     line_discount: None,
@@ -68,15 +161,14 @@ fn atomic_offline_checkout_applies_wholesale_deducts_stock_and_enqueues_outbox()
 
     // Stock deducted atomically (640 - 25 = 615)
     let prods = db.list_products(&owner_ctx, &ProductQuery {
-        search: Some("Gelas 18 Slim Atlas".into()),
+        search: Some("Produk Grosir Uji".into()),
         ..Default::default()
     }).unwrap();
     assert_eq!(prods[0].stock_qty, 615.0);
 
     // Outbox event enqueued in same commit
     let outbox = db.fetch_pending_outbox(10).unwrap();
-    assert_eq!(outbox.len(), 1);
-    assert_eq!(outbox[0].event_type, "TX_CREATED");
+    assert!(outbox.iter().any(|ev| ev.event_type == "TX_CREATED"));
 
     // Cancel with Owner PIN override restores stock back to 640
     let cancelled = db
@@ -85,7 +177,7 @@ fn atomic_offline_checkout_applies_wholesale_deducts_stock_and_enqueues_outbox()
     assert_eq!(cancelled.status, TransactionStatus::Cancelled);
 
     let prods_after = db.list_products(&owner_ctx, &ProductQuery {
-        search: Some("Gelas 18 Slim Atlas".into()),
+        search: Some("Produk Grosir Uji".into()),
         ..Default::default()
     }).unwrap();
     assert_eq!(prods_after[0].stock_qty, 640.0);
@@ -95,12 +187,13 @@ fn atomic_offline_checkout_applies_wholesale_deducts_stock_and_enqueues_outbox()
 fn stock_adjustments_excel_export_and_online_backup_work() {
     let db = Database::open_in_memory().unwrap();
     let (_, owner_ctx) = db.login_with_password("owner", "owner123").unwrap();
+    let (prod_wholesale_id, prod_stock_id) = seed_test_fixtures(&db, &owner_ctx);
 
     let mov = db
         .adjust_stock(
             &owner_ctx,
             StockAdjustInput {
-                product_id: "01JPOSPROD0000000000000007".into(),
+                product_id: prod_stock_id,
                 variant_id: None,
                 movement_type: StockMovementType::Restock,
                 quantity: 10.0,
@@ -110,10 +203,32 @@ fn stock_adjustments_excel_export_and_online_backup_work() {
         .unwrap();
     assert_eq!(mov.stock_after, 11.0);
 
+    db.create_transaction(
+        &owner_ctx,
+        CheckoutRequest {
+            customer_id: None,
+            shift_id: None,
+            items: vec![CheckoutItemRequest {
+                product_id: prod_wholesale_id,
+                variant_id: None,
+                qty: 2.0,
+                line_discount: None,
+            }],
+            order_discount: None,
+            payment_method_id: "01JPOSPMETHODCASH000000001".into(),
+            paid_amount: 20_000,
+            payment_reference: None,
+            payments: None,
+            discount_override_pin: None,
+            discount_approval_id: None,
+        },
+    )
+    .unwrap();
+
     let dir = tempfile::tempdir().unwrap();
     let xlsx_path = dir.path().join("transaksi.xlsx");
     let count = db.export_transactions_xlsx(&owner_ctx, &xlsx_path).unwrap();
-    assert!(count >= 2);
+    assert!(count >= 1);
     assert!(xlsx_path.exists());
 
     let bak_path = dir.path().join("backup.db");
@@ -129,6 +244,7 @@ fn production_hardening_shift_split_pay_discount_cap_tax_and_reset() {
     let db = Database::open_in_memory().unwrap();
     let (_, kasir_ctx) = db.login_with_password("kasir", "kasir123").unwrap();
     let (_, owner_ctx) = db.login_with_password("owner", "owner123").unwrap();
+    let (prod_wholesale_id, _) = seed_test_fixtures(&db, &owner_ctx);
 
     // 1. Open shift & verify mirrored shift_id never causes FK constraint error on checkout
     let shift = db.open_shift(&kasir_ctx, 200_000, "Shift pagi").unwrap();
@@ -140,7 +256,7 @@ fn production_hardening_shift_split_pay_discount_cap_tax_and_reset() {
             customer_id: None,
             shift_id: Some(shift.id.clone()),
             items: vec![CheckoutItemRequest {
-                product_id: "01JPOSPROD0000000000000008".into(),
+                product_id: prod_wholesale_id.clone(),
                 variant_id: None,
                 qty: 2.0,
                 line_discount: None,
@@ -165,13 +281,13 @@ fn production_hardening_shift_split_pay_discount_cap_tax_and_reset() {
                 shift_id: Some(shift.id.clone()),
                 items: vec![
                     CheckoutItemRequest {
-                        product_id: "01JPOSPROD0000000000000008".into(),
+                        product_id: prod_wholesale_id.clone(),
                         variant_id: None,
                         qty: 3.0,
                         line_discount: None,
                     },
                     CheckoutItemRequest {
-                        product_id: "01JPOSPROD0000000000000008".into(),
+                        product_id: prod_wholesale_id.clone(),
                         variant_id: None,
                         qty: 2.0,
                         line_discount: None,
@@ -205,7 +321,7 @@ fn production_hardening_shift_split_pay_discount_cap_tax_and_reset() {
         .list_products(
             &owner_ctx,
             &ProductQuery {
-                search: Some("Gelas 18 Slim Atlas".into()),
+                search: Some("Produk Grosir Uji".into()),
                 ..Default::default()
             },
         )
@@ -232,7 +348,7 @@ fn production_hardening_shift_split_pay_discount_cap_tax_and_reset() {
             tax_scheme: "UMKM_OP".into(),
             npwp: "1234567890123456".into(),
             nitku: "0001".into(),
-            taxpayer_name: "Toko Plastik Arisca".into(),
+            taxpayer_name: "GO PoS Uji".into(),
             is_pkp: false,
             umkm_start_year: 2024,
             use_pmk131_dpp: true,
@@ -437,6 +553,7 @@ fn negative_stock_guard_delete_guard_and_log_center_json_contract() {
     let db = Database::open_in_memory().expect("open in-memory db");
     let (_, owner_ctx) = db.login_with_password("owner", "owner123").expect("owner login");
     let (_, dev_ctx) = db.login_with_password("dev", "dev12345").expect("dev login");
+    let (prod_wholesale_id, _) = seed_test_fixtures(&db, &owner_ctx);
 
     // 1. Disallow negative stock on store
     let store = db.get_dashboard_summary(&owner_ctx).unwrap().store;
@@ -454,14 +571,14 @@ fn negative_stock_guard_delete_guard_and_log_center_json_contract() {
     )
     .unwrap();
 
-    // 2. Buying 9999 of product 0008 (stock=640) must fail when allow_neg_stock = false
+    // 2. Buying 9999 of fixture product (stock=640) must fail when allow_neg_stock = false
     let oversell = db.create_transaction(
         &owner_ctx,
         CheckoutRequest {
             customer_id: None,
             shift_id: None,
             items: vec![CheckoutItemRequest {
-                product_id: "01JPOSPROD0000000000000008".into(),
+                product_id: prod_wholesale_id.clone(),
                 variant_id: None,
                 qty: 9999.0,
                 line_discount: None,
@@ -485,7 +602,7 @@ fn negative_stock_guard_delete_guard_and_log_center_json_contract() {
                 customer_id: None,
                 shift_id: None,
                 items: vec![CheckoutItemRequest {
-                    product_id: "01JPOSPROD0000000000000008".into(),
+                    product_id: prod_wholesale_id,
                     variant_id: None,
                     qty: 1.0,
                     line_discount: None,

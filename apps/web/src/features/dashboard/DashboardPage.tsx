@@ -228,7 +228,7 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
               </button>
 
               <div className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/12 px-2.5 text-[11px] font-extrabold tracking-wide">
-                <span>ARISCA</span>
+                <span>GO PoS</span>
                 <span className="rounded-full bg-white px-1.5 py-0.5 text-[9px] leading-none text-[#134E3E]">
                   POS
                 </span>
@@ -459,7 +459,7 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
                 <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-gray-500">
                   <MapPin className="h-3 w-3 shrink-0 text-gray-400" />
                   <span className="truncate">
-                    {dashboard?.store.address ?? 'Jl. Bunggasi, Anduonohu Kendari'}
+                    {dashboard?.store.address || 'Alamat toko belum diatur'}
                   </span>
                 </p>
               </div>
