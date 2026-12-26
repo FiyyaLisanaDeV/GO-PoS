@@ -55,7 +55,10 @@ android {
     }
     sourceSets {
         if (requestedEdition != "all" && file("src/$requestedEdition/res").exists()) {
-            getByName("main") {
+            getByName("release") {
+                res.srcDir("src/$requestedEdition/res")
+            }
+            getByName("debug") {
                 res.srcDir("src/$requestedEdition/res")
             }
         }
