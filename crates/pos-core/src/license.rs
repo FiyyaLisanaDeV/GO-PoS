@@ -77,6 +77,17 @@ impl SubscriptionTier {
             SubscriptionTier::BisnisMonthly | SubscriptionTier::BisnisAnnual => 10,
         }
     }
+
+    /// Hanya paket berbayar Pro/Bisnis aktif yang berhak melakukan Login Offline tanpa internet.
+    pub fn is_pro_offline_eligible(self) -> bool {
+        matches!(
+            self,
+            SubscriptionTier::ProMonthly
+                | SubscriptionTier::ProAnnual
+                | SubscriptionTier::BisnisMonthly
+                | SubscriptionTier::BisnisAnnual
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -328,6 +339,102 @@ pub fn evaluate_effective_access(
     }
 }
 
+/// Payload ter-tanda tangan Ed25519 yang hanya diterbitkan oleh server bagi pengguna
+/// Pro / Bisnis (`ACTIVE`) agar dapat melakukan **Login Offline** tanpa internet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProOfflineAuthPayload {
+    pub account_id: String,
+    pub email: String,
+    pub full_name: String,
+    pub tenant_id: String,
+    pub store_name: String,
+    pub device_id: String,
+    pub tier: SubscriptionTier,
+    pub state: LicenseState,
+    pub issued_at_unix: i64,
+    pub lease_expires_at_unix: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignedProOfflineAuth {
+    pub payload_b64: String,
+    pub signature_b64: String,
+}
+
+pub fn sign_pro_offline_auth(
+    signing_key: &SigningKey,
+    payload: &ProOfflineAuthPayload,
+) -> DomainResult<SignedProOfflineAuth> {
+    let json = serde_json::to_vec(payload)
+        .map_err(|e| DomainError::Internal(format!("Gagal serialize pro offline auth: {e}")))?;
+    let payload_b64 = B64.encode(&json);
+    let sig = signing_key.sign(payload_b64.as_bytes());
+    let signature_b64 = B64.encode(sig.to_bytes());
+    Ok(SignedProOfflineAuth {
+        payload_b64,
+        signature_b64,
+    })
+}
+
+pub fn verify_pro_offline_auth(
+    verifying_key: &VerifyingKey,
+    signed: &SignedProOfflineAuth,
+) -> DomainResult<ProOfflineAuthPayload> {
+    let sig_bytes = B64
+        .decode(signed.signature_b64.as_bytes())
+        .map_err(|_| DomainError::Unauthorized("Format tanda tangan Ed25519 Pro Offline tidak valid".into()))?;
+    let sig_arr: [u8; 64] = sig_bytes
+        .try_into()
+        .map_err(|_| DomainError::Unauthorized("Panjang tanda tangan Ed25519 Pro Offline harus 64 byte".into()))?;
+    let sig = Signature::from_bytes(&sig_arr);
+    verifying_key
+        .verify(signed.payload_b64.as_bytes(), &sig)
+        .map_err(|_| DomainError::Unauthorized("Tanda tangan Ed25519 Pro Offline tidak cocok".into()))?;
+
+    let raw_json = B64
+        .decode(signed.payload_b64.as_bytes())
+        .map_err(|_| DomainError::Validation("Payload Pro Offline base64 rusak".into()))?;
+    serde_json::from_slice(&raw_json)
+        .map_err(|e| DomainError::Validation(format!("Payload Pro Offline JSON tidak valid: {e}")))
+}
+
+/// Evaluasi ketat apakah sebuah perangkat berhak melakukan **Login Offline**:
+/// - Hanya paket Pro/Bisnis (`is_pro_offline_eligible`) dengan `state == Active`
+/// - `device_id` harus cocok persis
+/// - `now_unix <= lease_expires_at_unix`
+/// - Anti clock rollback: `now_unix + 300 >= last_seen_unix` & `now_unix + 300 >= issued_at_unix`
+pub fn evaluate_pro_offline_login(
+    payload: &ProOfflineAuthPayload,
+    expected_device_id: &str,
+    now_unix: i64,
+    last_seen_unix: i64,
+) -> DomainResult<()> {
+    if !payload.tier.is_pro_offline_eligible() || payload.state != LicenseState::Active {
+        return Err(DomainError::Forbidden(
+            "Login offline hanya tersedia untuk pelanggan Pro/Bisnis aktif. Hubungkan ke internet untuk masuk."
+                .into(),
+        ));
+    }
+    if payload.device_id != expected_device_id {
+        return Err(DomainError::Unauthorized(
+            "Bundle Login Offline tidak terikat pada perangkat ini.".into(),
+        ));
+    }
+    if now_unix + 300 < last_seen_unix || now_unix + 300 < payload.issued_at_unix {
+        return Err(DomainError::Forbidden(
+            "Jam perangkat terdeteksi mundur. Sinkronkan waktu & koneksi internet untuk masuk."
+                .into(),
+        ));
+    }
+    if now_unix > payload.lease_expires_at_unix {
+        return Err(DomainError::Forbidden(
+            "Masa berlaku Login Offline Pro (14 hari) habis. Hubungkan internet sebentar untuk menyegarkan sesi."
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -424,5 +531,46 @@ mod tests {
         assert_eq!(readonly.mode, EffectiveAccessMode::ReadOnlySoftLock);
         assert!(!readonly.can_transact);
         assert!(readonly.can_view_reports_and_export);
+    }
+
+    #[test]
+    fn pro_offline_auth_bundle_allows_active_pro_and_blocks_trial_or_rollback() {
+        let sk = test_signing_key();
+        let vk = sk.verifying_key();
+        let now = 1_766_600_000i64;
+
+        let pro_payload = ProOfflineAuthPayload {
+            account_id: "acc_01".into(),
+            email: "owner@kopimaju.id".into(),
+            full_name: "Budi Owner".into(),
+            tenant_id: "ten_01".into(),
+            store_name: "Kopi Maju".into(),
+            device_id: "dev_pro_1".into(),
+            tier: SubscriptionTier::ProMonthly,
+            state: LicenseState::Active,
+            issued_at_unix: now,
+            lease_expires_at_unix: now + OFFLINE_LEASE_DURATION_SECS,
+        };
+        let signed = sign_pro_offline_auth(&sk, &pro_payload).unwrap();
+        let verified = verify_pro_offline_auth(&vk, &signed).unwrap();
+        assert!(evaluate_pro_offline_login(&verified, "dev_pro_1", now + 600, now).is_ok());
+        // Wrong device -> rejected
+        assert!(evaluate_pro_offline_login(&verified, "dev_other", now + 600, now).is_err());
+        // Clock rollback -> rejected
+        assert!(evaluate_pro_offline_login(&verified, "dev_pro_1", now - 3600, now).is_err());
+        // Expired lease -> rejected
+        assert!(evaluate_pro_offline_login(
+            &verified,
+            "dev_pro_1",
+            now + OFFLINE_LEASE_DURATION_SECS + 10,
+            now
+        )
+        .is_err());
+
+        // Trial user -> ALWAYS rejected for offline login
+        let mut trial_payload = pro_payload.clone();
+        trial_payload.tier = SubscriptionTier::Trial;
+        trial_payload.state = LicenseState::Trial;
+        assert!(evaluate_pro_offline_login(&trial_payload, "dev_pro_1", now + 60, now).is_err());
     }
 }

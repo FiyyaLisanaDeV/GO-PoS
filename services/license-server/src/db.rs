@@ -287,6 +287,7 @@ impl LicenseDb {
                     .map_err(|e| DomainError::Database(e.to_string()))?;
             }
         }
+        self.migrate_auth_tables().await?;
         Ok(())
     }
 

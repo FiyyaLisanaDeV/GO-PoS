@@ -1,4 +1,6 @@
 mod admin_ui;
+mod auth;
+mod auth_db;
 mod db;
 
 use axum::{
@@ -6,7 +8,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, patch, post},
     Json, Router,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64URL, engine::general_purpose::STANDARD as B64, Engine as _};
@@ -56,6 +58,11 @@ pub struct AppState {
     pub env_billing_static_qris: Option<String>,
     pub enable_test_sandbox_tier: bool,
     pub rate_buckets: Arc<Mutex<HashMap<String, Vec<i64>>>>,
+    pub public_base_url: String,
+    pub google_oauth_client_id: Option<String>,
+    pub google_oauth_client_secret: Option<String>,
+    pub resend_api_key: Option<String>,
+    pub resend_from_email: Option<String>,
 }
 
 #[derive(Debug)]
@@ -1072,6 +1079,28 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/v1/admin/invoices", get(admin_list_invoices))
         .route("/v1/admin/invoices/{id}/approve", post(admin_approve_invoice))
+        .route("/v1/admin/cloud-accounts", get(auth::admin_list_cloud_accounts))
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}/toggle-disable",
+            post(auth::admin_toggle_account_disabled),
+        )
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}/revoke-sessions",
+            post(auth::admin_revoke_account_sessions),
+        )
+        .route("/v1/auth/signup", post(auth::signup))
+        .route("/v1/auth/login", post(auth::login))
+        .route("/v1/auth/google/start", get(auth::google_start))
+        .route("/v1/auth/google/callback", get(auth::google_callback))
+        .route("/v1/auth/google/exchange", post(auth::google_exchange))
+        .route("/v1/auth/forgot-password", post(auth::forgot_password))
+        .route("/v1/auth/reset-password", post(auth::reset_password))
+        .route("/v1/auth/me", get(auth::me))
+        .route("/v1/auth/profile", patch(auth::update_profile))
+        .route("/v1/auth/change-password", post(auth::change_password))
+        .route("/v1/auth/devices", get(auth::list_devices))
+        .route("/v1/auth/devices/{session_id}/revoke", post(auth::revoke_device_session))
+        .route("/v1/auth/logout", post(auth::logout))
         .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(cors)
         .with_state(state)
@@ -1123,6 +1152,27 @@ async fn main() {
     let enable_test_sandbox_tier = std::env::var("ENABLE_TEST_SANDBOX_TIER")
         .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
         .unwrap_or(false);
+    let public_base_url = std::env::var("PUBLIC_BASE_URL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "https://exp.fiyya.cloud".into());
+    let google_oauth_client_id = std::env::var("GOOGLE_OAUTH_CLIENT_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let google_oauth_client_secret = std::env::var("GOOGLE_OAUTH_CLIENT_SECRET")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let resend_api_key = std::env::var("RESEND_API_KEY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let resend_from_email = std::env::var("RESEND_FROM_EMAIL")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
 
     let db = LicenseDb::connect(&database_url)
         .await
@@ -1133,7 +1183,9 @@ async fn main() {
         public_key_b64 = %B64.encode(signing_key.verifying_key().to_bytes()),
         admin_user = %admin_username,
         test_sandbox = enable_test_sandbox_tier,
-        "GO PoS License Control Plane siap"
+        google_oauth = google_oauth_client_id.is_some(),
+        resend_email = resend_api_key.is_some(),
+        "GO PoS License & Cloud Auth Control Plane siap"
     );
 
     let state = AppState {
@@ -1145,6 +1197,11 @@ async fn main() {
         env_billing_static_qris,
         enable_test_sandbox_tier,
         rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+        public_base_url,
+        google_oauth_client_id,
+        google_oauth_client_secret,
+        resend_api_key,
+        resend_from_email,
     };
 
     let port: u16 = std::env::var("PORT")
@@ -1182,6 +1239,11 @@ mod tests {
             env_billing_static_qris: None,
             enable_test_sandbox_tier: true,
             rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+            public_base_url: "https://exp.fiyya.cloud".into(),
+            google_oauth_client_id: None,
+            google_oauth_client_secret: None,
+            resend_api_key: None,
+            resend_from_email: None,
         };
 
         // 0. Verifikasi Login Cookie Ed25519-signed
@@ -1313,6 +1375,11 @@ mod tests {
             env_billing_static_qris: None,
             enable_test_sandbox_tier: true,
             rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+            public_base_url: "https://exp.fiyya.cloud".into(),
+            google_oauth_client_id: None,
+            google_oauth_client_secret: None,
+            resend_api_key: None,
+            resend_from_email: None,
         };
 
         // 1. First install ping (pre-login, belum ada profil toko)
@@ -1349,7 +1416,7 @@ mod tests {
                 channel: "production".into(),
                 app_version: "2.7.0".into(),
                 os_info: "".into(),
-                store_name: "Toko Berkah Plastik".into(),
+                store_name: "Toko Berkah".into(),
                 store_phone: "081234567890".into(),
                 store_address: "Jl. Merdeka No. 12, Bekasi".into(),
                 license_tier: "trial".into(),
@@ -1422,5 +1489,139 @@ mod tests {
             .await
             .expect("csv export");
         assert_eq!(csv_res.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn end_to_end_cloud_auth_signup_pro_offline_and_forgot_password_otp() {
+        use pos_core::license::{evaluate_pro_offline_login, verify_pro_offline_auth};
+
+        let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
+        let sk = Arc::new(SigningKey::from_bytes(&[11u8; 32]));
+        let state = AppState {
+            db,
+            signing_key: sk.clone(),
+            admin_token: "tok-auth-test".into(),
+            admin_username: "admin".into(),
+            admin_password: "pass".into(),
+            env_billing_static_qris: Some(SAMPLE_STATIC_QRIS.into()),
+            enable_test_sandbox_tier: true,
+            rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+            public_base_url: "https://exp.fiyya.cloud".into(),
+            google_oauth_client_id: None,
+            google_oauth_client_secret: None,
+            resend_api_key: None,
+            resend_from_email: None,
+        };
+
+        // 1. Sign Up -> Trial 14 hari -> MUST NOT receive Pro Offline Auth Bundle!
+        let Json(signup_res) = auth::signup(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::SignUpRequest {
+                email: "owner@kopisenja.id".into(),
+                password: "PasswordKuat123".into(),
+                full_name: "Rina Pemilik".into(),
+                store_name: "Kopi Senja".into(),
+                business_mode: Some("CAFE_FNB".into()),
+                device_id: "dev_kopi_01".into(),
+                device_name: "Samsung Tab A9".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("signup");
+        assert!(!signup_res.pro_offline_eligible);
+        assert!(signup_res.signed_pro_offline_auth.is_none());
+        let token = signup_res.session_token.clone().expect("session token");
+
+        // 2. Upgrade device to ProMonthly via Billing Invoice + Admin Approve
+        let Json(inv) = create_billing_invoice(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(CreateInvoiceRequest {
+                device_id: "dev_kopi_01".into(),
+                tier: SubscriptionTier::ProMonthly,
+            }),
+        )
+        .await
+        .expect("create invoice");
+        let mut admin_headers = HeaderMap::new();
+        admin_headers.insert("x-admin-token", "tok-auth-test".parse().unwrap());
+        let _ = admin_approve_invoice(
+            State(state.clone()),
+            admin_headers.clone(),
+            Path(inv.invoice_id.clone()),
+            Json(ApproveInvoiceRequest {
+                admin_name: "admin".into(),
+            }),
+        )
+        .await
+        .expect("approve pro invoice");
+
+        // 3. Call /v1/auth/me -> Now Pro ACTIVE -> MUST receive valid Ed25519 Pro Offline Auth Bundle!
+        let mut bearer_headers = HeaderMap::new();
+        bearer_headers.insert(header::AUTHORIZATION, format!("Bearer {token}").parse().unwrap());
+        let Json(me_res) = auth::me(State(state.clone()), bearer_headers.clone())
+            .await
+            .expect("me after upgrade");
+        assert!(me_res.pro_offline_eligible);
+        let signed_offline = me_res
+            .signed_pro_offline_auth
+            .expect("Pro ACTIVE must receive signed_pro_offline_auth");
+        let verified_offline = verify_pro_offline_auth(&sk.verifying_key(), &signed_offline)
+            .expect("valid Ed25519 signature");
+        let now = now_unix();
+        assert!(evaluate_pro_offline_login(&verified_offline, "dev_kopi_01", now + 60, now).is_ok());
+
+        // 4. Forgot Password -> generates 6-digit OTP visible in admin sandbox -> Reset Password
+        let Json(fp) = auth::forgot_password(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::ForgotPasswordRequest {
+                email: "owner@kopisenja.id".into(),
+            }),
+        )
+        .await
+        .expect("forgot password");
+        assert!(fp.ok);
+
+        let Json(admin_accs) = auth::admin_list_cloud_accounts(State(state.clone()), admin_headers)
+            .await
+            .expect("admin cloud accounts");
+        let otp_plain = admin_accs.active_debug_otps[0]
+            .otp_debug_plain
+            .clone()
+            .expect("sandbox otp");
+
+        let _ = auth::reset_password(
+            State(state.clone()),
+            Json(auth::ResetPasswordRequest {
+                email: "owner@kopisenja.id".into(),
+                otp: otp_plain,
+                new_password: "PasswordBaru999".into(),
+            }),
+        )
+        .await
+        .expect("reset password");
+
+        // Old session revoked after password reset!
+        assert!(auth::me(State(state.clone()), bearer_headers).await.is_err());
+
+        // Login with new password succeeds & still carries Pro Offline bundle!
+        let Json(relogin) = auth::login(
+            State(state),
+            HeaderMap::new(),
+            Json(auth::LoginRequest {
+                email: "owner@kopisenja.id".into(),
+                password: "PasswordBaru999".into(),
+                device_id: "dev_kopi_01".into(),
+                device_name: "Samsung Tab A9".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("relogin with new password");
+        assert!(relogin.pro_offline_eligible);
+        assert!(relogin.signed_pro_offline_auth.is_some());
     }
 }

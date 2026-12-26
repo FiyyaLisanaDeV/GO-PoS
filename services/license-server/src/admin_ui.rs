@@ -209,6 +209,28 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
         </table>
       </div>
     </div>
+
+    <div class="card">
+      <h2>5. Akun Cloud GO PoS &amp; Reset Password OTP</h2>
+      <p class="muted">Daftar akun pemilik (Sign Up Email / Google OAuth), status aktif, kontrol blokir/cabut sesi, serta OTP sandbox (jika Resend API belum diaktifkan).</p>
+      <div id="otpSandboxBox" style="margin-bottom:12px"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Email &amp; Nama</th>
+              <th>Toko &amp; Mode</th>
+              <th>Login Terakhir</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="cloudAccTbody">
+            <tr><td colspan="5" class="muted">Memuat daftar akun cloud...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -302,7 +324,55 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
 
     async function loadAll() {
       document.getElementById('err').textContent = '';
-      await Promise.all([loadTelemetry(), loadQrisSetting(), loadInvoices(), loadSecurityEvents()]);
+      await Promise.all([loadTelemetry(), loadQrisSetting(), loadInvoices(), loadSecurityEvents(), loadCloudAccounts()]);
+    }
+
+    async function loadCloudAccounts() {
+      try {
+        const res = await fetch('/v1/admin/cloud-accounts', { credentials: 'same-origin' });
+        if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
+        if (!res.ok) return;
+        const data = await res.json();
+        const otpBox = document.getElementById('otpSandboxBox');
+        if (data.active_debug_otps && data.active_debug_otps.length) {
+          otpBox.innerHTML = '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;font-size:12px"><strong>OTP Sandbox Aktif (Resend belum diset):</strong> ' +
+            data.active_debug_otps.map((o) => '<code>' + esc(o.email) + ' → ' + esc(o.otp_debug_plain) + '</code>').join(' · ') + '</div>';
+        } else {
+          otpBox.innerHTML = '';
+        }
+        const tb = document.getElementById('cloudAccTbody');
+        if (!data.accounts || !data.accounts.length) {
+          tb.innerHTML = '<tr><td colspan="5" class="muted">Belum ada akun cloud terdaftar.</td></tr>';
+          return;
+        }
+        tb.innerHTML = data.accounts.map((a) => {
+          const stCls = a.is_disabled ? 'EXPIRED' : 'PAID';
+          const stLbl = a.is_disabled ? 'DISABLED' : 'AKTIF';
+          const prov = a.google_sub ? 'Google' : 'Email';
+          return '<tr>' +
+            '<td><strong>' + esc(a.email) + '</strong> <span class="badge PENDING">' + prov + '</span><br/><span class="muted">' + esc(a.full_name) + '</span></td>' +
+            '<td>' + esc(a.store_name || '-') + '<br/><span class="muted">' + esc(a.business_mode) + '</span></td>' +
+            '<td>' + fmtTimeAgo(a.last_login_at_unix) + '</td>' +
+            '<td><span class="badge ' + stCls + '">' + stLbl + '</span></td>' +
+            '<td>' +
+              '<button class="approve" style="background:' + (a.is_disabled ? '#134E3E' : '#b91c1c') + ';margin-right:6px" onclick="toggleCloudAccount(\'' + esc(a.account_id) + '\')">' + (a.is_disabled ? 'Aktifkan' : 'Blokir') + '</button>' +
+              '<button class="approve" style="background:#475569" onclick="revokeCloudSessions(\'' + esc(a.account_id) + '\')">Logout Semua</button>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+      } catch (_e) {}
+    }
+
+    async function toggleCloudAccount(id) {
+      if (!confirm('Ubah status aktif/blokir akun ' + id + '?')) return;
+      await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(id) + '/toggle-disable', { method: 'POST', credentials: 'same-origin' });
+      await loadCloudAccounts();
+    }
+
+    async function revokeCloudSessions(id) {
+      if (!confirm('Cabut semua sesi aktif akun ' + id + '?')) return;
+      await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(id) + '/revoke-sessions', { method: 'POST', credentials: 'same-origin' });
+      await loadCloudAccounts();
     }
 
     async function loadSecurityEvents() {

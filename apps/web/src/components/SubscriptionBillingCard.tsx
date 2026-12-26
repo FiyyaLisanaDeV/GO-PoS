@@ -164,8 +164,11 @@ export function SubscriptionBillingCard({
           if (latest.status === 'PAID') {
             const refreshed = await refreshDeviceLicenseLease(deviceId);
             setBundle(refreshed);
+            void import('../services/auth/cloudAuth')
+              .then((m) => m.refreshCloudSessionOnline())
+              .catch(() => {});
             triggerHaptic('success');
-            onNotify('Pembayaran disetujui! Lisensi Ed25519 aktif.');
+            onNotify('Pembayaran disetujui! Lisensi Ed25519 & Login Offline Pro aktif.');
           }
         } catch {
           // Abaikan error jaringan sementara saat polling
@@ -239,7 +242,10 @@ export function SubscriptionBillingCard({
       if (latest.status === 'PAID') {
         const refreshed = await refreshDeviceLicenseLease(deviceId);
         setBundle(refreshed);
-        onNotify('Pembayaran terkonfirmasi! Lisensi Anda kini ACTIVE.');
+        void import('../services/auth/cloudAuth')
+          .then((m) => m.refreshCloudSessionOnline())
+          .catch(() => {});
+        onNotify('Pembayaran terkonfirmasi! Lisensi & Login Offline Pro Anda kini ACTIVE.');
       } else {
         onNotify(`Status tagihan masih ${latest.status}. Pastikan sudah di-Approve di Panel Admin Web.`);
       }

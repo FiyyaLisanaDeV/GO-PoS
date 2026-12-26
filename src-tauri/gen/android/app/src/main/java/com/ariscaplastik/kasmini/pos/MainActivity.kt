@@ -54,6 +54,7 @@ import java.security.MessageDigest
 class MainActivity : TauriActivity() {
   private var appWebView: WebView? = null
   private var exitDialog: AlertDialog? = null
+  private var pendingOAuthTicket: String? = null
   // Hold strong references to offscreen print WebViews until Android PrintManager finishes rendering
   private val activePrintWebViews = mutableSetOf<WebView>()
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -62,10 +63,47 @@ class MainActivity : TauriActivity() {
   // Override Tauri's default immediate-exit back navigation with smart modal/route + exit confirmation
   override val handleBackNavigation: Boolean = false
 
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    handleOAuthDeepLink(intent)
+  }
+
+  private fun handleOAuthDeepLink(intent: Intent?) {
+    val data = intent?.data ?: return
+    if (data.scheme == "gopos" && data.host == "auth") {
+      val ticket = data.getQueryParameter("ticket")?.trim()
+      if (!ticket.isNullOrEmpty()) {
+        pendingOAuthTicket = ticket
+        flushPendingOAuthTicket()
+      }
+    }
+  }
+
+  private fun flushPendingOAuthTicket() {
+    val ticket = pendingOAuthTicket ?: return
+    val wv = appWebView ?: return
+    if (isFinishing || isDestroyed) return
+    pendingOAuthTicket = null
+    val escaped = JSONObject.quote(ticket)
+    mainHandler.post {
+      try {
+        wv.evaluateJavascript(
+          "window.dispatchEvent(new CustomEvent('gopos:oauth-ticket', { detail: { ticket: $escaped } }));",
+          null
+        )
+      } catch (_: Exception) {
+        // Ignore if WebView is detaching
+      }
+    }
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     appWebView = webView
     webView.addJavascriptInterface(AriscaNativeBridge(), "AriscaNative")
+    handleOAuthDeepLink(intent)
+    mainHandler.postDelayed({ flushPendingOAuthTicket() }, 600L)
     QrisNotificationBus.setListener { captured ->
       val jsonPayload = captured.toJson().toString()
       mainHandler.post {
@@ -101,6 +139,23 @@ class MainActivity : TauriActivity() {
   }
 
   private inner class AriscaNativeBridge {
+    @JavascriptInterface
+    fun openExternalUrl(url: String) {
+      mainHandler.post {
+        try {
+          val target = Uri.parse(url.trim())
+          if (target.scheme == "https" || target.scheme == "http") {
+            val viewIntent = Intent(Intent.ACTION_VIEW, target).apply {
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(viewIntent)
+          }
+        } catch (_: Exception) {
+          // Ignore invalid URL
+        }
+      }
+    }
+
     @JavascriptInterface
     fun isNotificationListenerEnabled(): Boolean {
       return try {

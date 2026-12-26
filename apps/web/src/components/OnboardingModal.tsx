@@ -113,6 +113,14 @@ export function OnboardingModal() {
           device_id: getOrCreateLocalDeviceId(),
         }).catch(() => {});
       }
+      void import('../services/auth/cloudAuth')
+        .then((m) =>
+          m.syncCloudProfile({
+            store_name: cleanName,
+            business_mode: savedCfg.businessMode,
+          }),
+        )
+        .catch(() => {});
 
       showToast(
         savedCfg.businessMode === 'CAFE_FNB'

@@ -62,6 +62,13 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Google OAuth Deep Link Callback (gopos://auth/callback?ticket=...) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gopos" android:host="auth" android:pathPrefix="/callback" />
+            </intent-filter>
         </activity>
 
         <provider
