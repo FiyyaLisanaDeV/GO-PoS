@@ -208,7 +208,7 @@ jobs:
             if [ -d "$LIB_DIR" ]; then
               for so in "$LIB_DIR"/*.so; do
                 [ -e "$so" ] || continue
-                ALIGNS="$(readelf -l "$so" | awk '/LOAD/{print $NF}')"
+                ALIGNS="$(readelf -lW "$so" | awk '/^\s*LOAD\s/{print $NF}')"
                 echo "Checking 16KB alignment ($arch): $(basename "$so") -> $ALIGNS"
                 for a in $ALIGNS; do
                   VAL=$((a))
