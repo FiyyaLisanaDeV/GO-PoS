@@ -635,3 +635,21 @@ export async function cloudSignOut(): Promise<void> {
   }
   saveCloudSession(null);
 }
+
+export async function cloudDeleteAccount(input: {
+  password?: string;
+  confirm_text?: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const current = loadCloudSession();
+  if (!current?.session_token || current.session_token === 'offline-pro-session') {
+    throw new Error('Penghapusan akun membutuhkan koneksi internet dan sesi aktif.');
+  }
+  const res = await apiJson<{ ok: boolean; message: string }>('/auth/account', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${current.session_token}` },
+    body: JSON.stringify(input),
+  });
+  saveCloudSession(null);
+  saveProOfflineVault(null);
+  return res;
+}

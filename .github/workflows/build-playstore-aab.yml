@@ -1,0 +1,168 @@
+name: Build Play Store Release (Signed AAB — cloud.fiyya.gopos)
+
+on:
+  push:
+    tags: ['play-*']
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version Name Play Store (contoh: 2.7.0, kosong = dari package.json)'
+        required: false
+        default: ''
+        type: string
+      version_code:
+        description: 'Version Code integer monoton naik (contoh: 2070001)'
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  build-playstore-aab:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VITE_APP_CHANNEL: production
+      VITE_DISTRIBUTION_CHANNEL: playstore
+      PLAYSTORE_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Enforce Permanent Play Store Upload Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, dan ANDROID_KEY_ALIAS wajib diset di GitHub Secrets untuk rilis Google Play Store. Ephemeral keystore dilarang."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/gopos-play-upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-play-upload.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018'
+
+      - name: Configure Android NDK & Version Overrides
+        env:
+          INPUT_VER_NAME: ${{ github.event.inputs.version_name }}
+          INPUT_VER_CODE: ${{ github.event.inputs.version_code }}
+        run: |
+          set -euo pipefail
+          NDK_DIR=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          if [ -n "$INPUT_VER_NAME" ]; then
+            echo "ANDROID_VERSION_NAME=$INPUT_VER_NAME" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$INPUT_VER_CODE" ]; then
+            echo "ANDROID_VERSION_CODE=$INPUT_VER_CODE" >> "$GITHUB_ENV"
+          fi
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Linux deps for Tauri & ELF verification
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf zip unzip binutils
+
+      - run: pnpm install
+      - run: pnpm test:web
+      - run: pnpm build:web
+      - run: cargo test -p pos-core -p pos-db -p license-server
+
+      - name: Build Signed Play Store AAB (cloud.fiyya.gopos)
+        run: pnpm tauri android build --aab
+
+      - name: Verify AAB Signature, Stripped Permissions & 16 KB ELF Page Alignment
+        run: |
+          set -euo pipefail
+          mkdir -p playstore-out "$RUNNER_TEMP/aab-inspect"
+
+          AAB_SRC="$(find src-tauri/gen/android/app/build/outputs/bundle -name '*.aab' | head -n 1)"
+          if [ -z "$AAB_SRC" ]; then
+            echo "::error::Play Store AAB tidak ditemukan!"
+            exit 1
+          fi
+          echo "Found AAB: $AAB_SRC"
+          cp "$AAB_SRC" playstore-out/GO-PoS-playStore-release.aab
+          sha256sum playstore-out/GO-PoS-playStore-release.aab | awk '{print $1}' > playstore-out/GO-PoS-playStore-release.aab.sha256
+
+          # 1. Verify JAR/AAB signature
+          jarsigner -verify -strict playstore-out/GO-PoS-playStore-release.aab
+
+          # 2. Unpack AAB & verify forbidden permissions / deferred services are absent
+          unzip -q playstore-out/GO-PoS-playStore-release.aab -d "$RUNNER_TEMP/aab-inspect"
+          MANIFEST_PROTO="$RUNNER_TEMP/aab-inspect/base/manifest/AndroidManifest.xml"
+          if strings "$MANIFEST_PROTO" | grep -q "REQUEST_INSTALL_PACKAGES"; then
+            echo "::error::REQUEST_INSTALL_PACKAGES masih ada di AndroidManifest Play Store AAB!"
+            exit 1
+          fi
+          if strings "$MANIFEST_PROTO" | grep -q "QrisNotificationListenerService"; then
+            echo "::error::QrisNotificationListenerService masih ada di AndroidManifest Play Store AAB!"
+            exit 1
+          fi
+          if ! strings "$MANIFEST_PROTO" | grep -q "cloud.fiyya.gopos"; then
+            echo "::error::applicationId cloud.fiyya.gopos tidak ditemukan di AndroidManifest AAB!"
+            exit 1
+          fi
+          echo "Manifest compliance check PASSED (cloud.fiyya.gopos, no REQUEST_INSTALL_PACKAGES, no QrisNotificationListenerService)."
+
+          # 3. Verify 16 KB ELF LOAD segment alignment on 64-bit .so libraries
+          for arch in arm64-v8a x86_64; do
+            LIB_DIR="$RUNNER_TEMP/aab-inspect/base/lib/$arch"
+            if [ -d "$LIB_DIR" ]; then
+              for so in "$LIB_DIR"/*.so; do
+                [ -e "$so" ] || continue
+                ALIGNS="$(readelf -l "$so" | awk '/LOAD/{print $NF}')"
+                echo "Checking 16KB alignment ($arch): $(basename "$so") -> $ALIGNS"
+                for a in $ALIGNS; do
+                  VAL=$((a))
+                  if [ "$VAL" -lt 16384 ]; then
+                    echo "::error::Library $so memiliki LOAD alignment $a (< 16384 / 16 KB)!"
+                    exit 1
+                  fi
+                done
+              done
+            fi
+          done
+          echo "16 KB ELF page alignment check PASSED."
+
+          # 4. Collect native debug symbols ZIP for Google Play Console crash symbolication
+          SYMBOLS_ZIP="$(find src-tauri/gen/android/app/build/outputs/native-debug-symbols -name '*.zip' 2>/dev/null | head -n 1 || true)"
+          if [ -n "$SYMBOLS_ZIP" ]; then
+            cp "$SYMBOLS_ZIP" playstore-out/native-debug-symbols.zip
+            echo "Copied native debug symbols: $SYMBOLS_ZIP"
+          else
+            echo "::warning::native-debug-symbols.zip tidak ditemukan."
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gopos-playstore-aab
+          path: playstore-out/*

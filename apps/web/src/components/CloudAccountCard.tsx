@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  cloudDeleteAccount,
   cloudSignOut,
   getProOfflineStatus,
   listCloudDevices,
@@ -31,6 +32,8 @@ export function CloudAccountCard() {
   const [devices, setDevices] = useState<CloudSessionDevice[]>([]);
   const [showDevices, setShowDevices] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteSecret, setDeleteSecret] = useState('');
   const [busy, setBusy] = useState(false);
   const { resetSession, showToast } = usePosStore();
   const navigate = useNavigate();
@@ -106,6 +109,28 @@ export function CloudAccountCard() {
       resetSession();
       showToast('Anda telah keluar dari Akun Cloud GO PoS.');
       navigate('/login', { replace: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+    setBusy(true);
+    try {
+      const res = await cloudDeleteAccount(
+        session.account.has_password
+          ? { password: deleteSecret }
+          : { confirm_text: deleteSecret },
+      );
+      setDeleteOpen(false);
+      setDeleteSecret('');
+      resetSession();
+      showToast(res.message);
+      navigate('/login', { replace: true });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus akun', 'error');
     } finally {
       setBusy(false);
     }
@@ -227,6 +252,18 @@ export function CloudAccountCard() {
             <LogOut className="h-3.5 w-3.5" />
             Keluar Akun Cloud
           </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setDeleteOpen((v) => !v);
+              setDeleteSecret('');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Hapus Akun Permanen
+          </button>
         </div>
       ) : (
         <button
@@ -236,6 +273,46 @@ export function CloudAccountCard() {
         >
           Masuk / Daftar Akun Cloud GO PoS
         </button>
+      )}
+
+      {deleteOpen && session && (
+        <form
+          onSubmit={handleDeleteAccount}
+          className="space-y-2.5 rounded-xl border border-red-300 bg-red-50/80 p-3.5 text-xs text-red-900"
+        >
+          <p className="font-extrabold">Konfirmasi Penghapusan Akun Cloud Permanen</p>
+          <p className="text-[11px] leading-relaxed">
+            Seluruh data akun cloud ({session.account.email}) dan sesi perangkat akan dihapus permanen dari server GO PoS. Data transaksi lokal di perangkat ini tetap aman sampai Anda menghapus aplikasi.
+          </p>
+          <input
+            type={session.account.has_password ? 'password' : 'text'}
+            required
+            value={deleteSecret}
+            onChange={(e) => setDeleteSecret(e.target.value)}
+            placeholder={
+              session.account.has_password
+                ? 'Masukkan kata sandi akun Anda'
+                : 'Ketik HAPUS untuk konfirmasi'
+            }
+            className="kasmini-input bg-white"
+          />
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={busy || !deleteSecret.trim()}
+              className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {busy ? 'Menghapus...' : 'Ya, Hapus Akun Permanen'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(false)}
+              className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700"
+            >
+              Batal
+            </button>
+          </div>
+        </form>
       )}
 
       {showDevices && devices.length > 0 && (
@@ -267,6 +344,35 @@ export function CloudAccountCard() {
           ))}
         </div>
       )}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 pt-2.5 text-[11px] text-gray-500">
+        <a
+          href="https://fiyya.cloud/privacy-policy.html"
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-[#134E3E] hover:underline"
+        >
+          Kebijakan Privasi
+        </a>
+        <span aria-hidden="true">•</span>
+        <a
+          href="https://fiyya.cloud/terms.html"
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-[#134E3E] hover:underline"
+        >
+          Syarat Layanan
+        </a>
+        <span aria-hidden="true">•</span>
+        <a
+          href="https://fiyya.cloud/delete-account.html"
+          target="_blank"
+          rel="noreferrer"
+          className="font-semibold text-red-700 hover:underline"
+        >
+          Hapus Akun via Web
+        </a>
+      </div>
     </div>
   );
 }

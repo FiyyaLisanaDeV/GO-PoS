@@ -7,6 +7,10 @@ const viteEnv = (import.meta as unknown as { env?: Record<string, string | undef
 export const APP_CHANNEL: 'production' | 'experimental' =
   viteEnv.VITE_APP_CHANNEL === 'experimental' ? 'experimental' : 'production';
 export const IS_EXPERIMENTAL_BUILD = APP_CHANNEL === 'experimental';
+export const DISTRIBUTION_CHANNEL: 'sideload' | 'playstore' =
+  viteEnv.VITE_DISTRIBUTION_CHANNEL === 'playstore' ? 'playstore' : 'sideload';
+export const IS_PLAYSTORE_BUILD = DISTRIBUTION_CHANNEL === 'playstore';
+export const PLAYSTORE_LISTING_URL = 'https://play.google.com/store/apps/details?id=cloud.fiyya.gopos';
 export const LATEST_MANIFEST_URL =
   viteEnv.VITE_UPDATE_MANIFEST_URL?.trim() ||
   (IS_EXPERIMENTAL_BUILD
@@ -14,9 +18,11 @@ export const LATEST_MANIFEST_URL =
     : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`);
 export const RELEASES_PAGE_URL =
   viteEnv.VITE_RELEASES_PAGE_URL?.trim() ||
-  (IS_EXPERIMENTAL_BUILD
-    ? 'https://exp.fiyya.cloud/releases/exp/'
-    : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`);
+  (IS_PLAYSTORE_BUILD
+    ? PLAYSTORE_LISTING_URL
+    : IS_EXPERIMENTAL_BUILD
+      ? 'https://exp.fiyya.cloud/releases/exp/'
+      : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`);
 
 const AUTO_CHECK_PREF_KEY = 'gopos_auto_update_check_v1';
 const AUTO_STAGE_PATCH_PREF_KEY = 'gopos_auto_stage_patch_v1';
@@ -496,6 +502,26 @@ export async function checkForAppUpdate(
       ? patchSnap.active_version
       : nativeVersion;
 
+  if (IS_PLAYSTORE_BUILD) {
+    return {
+      status: 'up_to_date',
+      updateKind: 'native',
+      platform,
+      currentVersion: nativeVersion,
+      latestVersion: nativeVersion,
+      publishedAt: null,
+      releaseNotes: 'Pembaruan aplikasi dikelola secara resmi melalui Google Play Store.',
+      releaseItems: [],
+      mandatory: false,
+      canInstallInApp: false,
+      downloadUrl: PLAYSTORE_LISTING_URL,
+      androidSha256: null,
+      webPatchSha256: null,
+      minNativeVersion: null,
+      downloadSizeBytes: null,
+    };
+  }
+
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(LAST_CHECK_AT_KEY, new Date().toISOString());
@@ -756,6 +782,13 @@ export async function installAppUpdate(
 ): Promise<{
   status: 'restarting' | 'reloading' | 'installer_launched' | 'opened_release_page' | 'permission_required' | 'applied_web_mock';
 }> {
+  if (IS_PLAYSTORE_BUILD) {
+    if (typeof window !== 'undefined') {
+      window.open(PLAYSTORE_LISTING_URL, '_blank', 'noopener,noreferrer');
+    }
+    return { status: 'opened_release_page' };
+  }
+
   // Tier 1: Lightweight Web Hot-Patch (< 2s instant switch)
   if (info.updateKind === 'web_patch' && info.downloadUrl) {
     const currentSnap = await getPatchStatus();

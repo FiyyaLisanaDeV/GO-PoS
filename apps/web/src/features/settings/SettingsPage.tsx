@@ -55,8 +55,10 @@ import {
   getPatchStatus,
   getSavedCurrentVersionNotes,
   installAppUpdate,
+  IS_PLAYSTORE_BUILD,
   isAutoStagePatchEnabled,
   isAutoUpdateCheckEnabled,
+  PLAYSTORE_LISTING_URL,
   RELEASES_PAGE_URL,
   rollbackActiveWebPatch,
   scheduleStagedPatchForNextLaunch,
@@ -1144,6 +1146,46 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   // ── 10. PEMBARUAN APLIKASI (IN-APP UPDATE & HOT-PATCH) ──────────────────
   if (section === 'update') {
     const installedVersion = getInstalledAppVersion();
+    if (IS_PLAYSTORE_BUILD) {
+      return (
+        <div className="flex min-h-dvh flex-col pb-12">
+          <PageHeader
+            title="Pembaruan Aplikasi"
+            onBack={initialSection === 'hub' ? () => setSection('hub') : undefined}
+          />
+          <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
+            {initialSection === 'hub' && (
+              <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+                ← Kembali ke Pengaturan
+              </button>
+            )}
+            <div className="kasmini-card space-y-4 p-5">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
+                  Versi Terpasang Saat Ini
+                </p>
+                <p className="mt-0.5 text-xl font-black text-gray-900">GO PoS v{installedVersion}</p>
+                <p className="mt-1 text-xs font-semibold text-gray-500">
+                  Saluran Distribusi: Google Play Store (cloud.fiyya.gopos)
+                </p>
+              </div>
+              <p className="text-xs leading-relaxed text-gray-600">
+                Pembaruan aplikasi GO PoS dikelola secara resmi dan otomatis melalui Google Play Store untuk menjamin keamanan tanda tangan digital dan kompatibilitas perangkat Android Anda.
+              </p>
+              <a
+                href={PLAYSTORE_LISTING_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3C30]"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Cek Pembaruan di Google Play Store
+              </a>
+            </div>
+          </main>
+        </div>
+      );
+    }
     const activePatchVersion = patchStatus?.active_version ?? null;
     const platform = detectUpdatePlatform();
     const platformLabel =

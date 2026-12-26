@@ -39,6 +39,7 @@ import {
   type QrisDebugLogEntry,
   type QrisNotificationSettings,
 } from '../services/qris/qrisNotificationMatcher';
+import { IS_PLAYSTORE_BUILD } from '../services/updater/appUpdater';
 import { formatRp } from '../utils/format';
 
 interface QrisSettingsCardProps {
@@ -295,7 +296,8 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
         </label>
       </div>
 
-      {/* Auto-Konfirmasi Notifikasi QRIS (GoPay Merchant & Android) */}
+      {/* Auto-Konfirmasi Notifikasi QRIS (disembunyikan pada build Google Play Store v1.0) */}
+      {!IS_PLAYSTORE_BUILD && (
       <div className="space-y-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -543,6 +545,7 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
           )}
         </div>
       </div>
+      )}
 
       <BarcodeScannerModal
         open={scannerOpen}

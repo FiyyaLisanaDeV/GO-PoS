@@ -933,6 +933,26 @@ export function LoginPage() {
               )}
             </>
           )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-gray-100 pt-3 text-[11px] text-gray-500">
+            <a
+              href="https://fiyya.cloud/privacy-policy.html"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[#134E3E] hover:underline"
+            >
+              Kebijakan Privasi
+            </a>
+            <span aria-hidden="true">•</span>
+            <a
+              href="https://fiyya.cloud/terms.html"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[#134E3E] hover:underline"
+            >
+              Syarat Layanan
+            </a>
+          </div>
         </div>
       </div>
     </div>

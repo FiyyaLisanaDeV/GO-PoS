@@ -1044,3 +1044,119 @@ pub async fn admin_revoke_account_sessions(
         .await?;
     Ok(Json(serde_json::json!({ "ok": true, "account_id": account_id })))
 }
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteAccountRequest {
+    pub password: Option<String>,
+    pub confirm_text: Option<String>,
+}
+
+/// Google Play Mandatory In-App Account Deletion (`DELETE /v1/auth/account`).
+pub async fn delete_account(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<DeleteAccountRequest>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let (_sess, account) = authenticate_session(&state, &headers).await?;
+    let ip = extract_client_ip(&headers);
+    let now = now_unix();
+
+    if let Some(hash) = account.password_hash.as_deref() {
+        let pw = req.password.as_deref().unwrap_or("");
+        if !verify_password(pw, hash) {
+            return Err(ApiError(DomainError::Unauthorized(
+                "Kata sandi tidak cocok untuk menghapus akun.".into(),
+            )));
+        }
+    } else {
+        let confirm = req.confirm_text.as_deref().unwrap_or("").trim().to_uppercase();
+        if confirm != "HAPUS" {
+            return Err(ApiError(DomainError::Validation(
+                "Ketik HAPUS untuk mengonfirmasi penghapusan akun Google Anda.".into(),
+            )));
+        }
+    }
+
+    state
+        .db
+        .delete_cloud_account_permanently(&account.account_id)
+        .await?;
+    let _ = state
+        .db
+        .record_security_event(
+            &format!("sec_{}", ulid::Ulid::generate()),
+            "ACCOUNT_DELETED_BY_USER",
+            "INFO",
+            &ip,
+            &account.account_id,
+            &format!("Pengguna menghapus akun cloud secara permanen ({})", account.email),
+            now,
+        )
+        .await;
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "message": "Akun cloud dan seluruh sesi Anda telah dihapus secara permanen."
+    })))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteByOtpRequest {
+    pub email: String,
+    pub otp: String,
+}
+
+/// Google Play Mandatory Public Web Account Deletion (`POST /v1/auth/delete-by-otp`).
+pub async fn delete_account_by_otp(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<DeleteByOtpRequest>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let ip = extract_client_ip(&headers);
+    let now = now_unix();
+    let email = validate_email(&req.email)?;
+    let otp_code = req.otp.trim();
+    if otp_code.len() != 6 {
+        return Err(ApiError(DomainError::Validation("Kode OTP harus 6 digit.".into())));
+    }
+
+    let rec = state
+        .db
+        .get_latest_active_otp_for_email(&email)
+        .await?
+        .ok_or_else(|| ApiError(DomainError::Unauthorized("Kode OTP tidak ditemukan atau sudah digunakan.".into())))?;
+
+    if rec.expires_at_unix < now {
+        return Err(ApiError(DomainError::Unauthorized("Kode OTP sudah kadaluarsa.".into())));
+    }
+    if rec.attempts >= OTP_MAX_ATTEMPTS {
+        return Err(ApiError(DomainError::Forbidden("Percobaan OTP melebihi batas.".into())));
+    }
+    if sha256_hex(otp_code) != rec.otp_hash {
+        state.db.increment_otp_attempts(&rec.otp_id).await?;
+        return Err(ApiError(DomainError::Unauthorized("Kode OTP salah.".into())));
+    }
+
+    state
+        .db
+        .delete_cloud_account_permanently(&rec.account_id)
+        .await?;
+    let _ = state
+        .db
+        .record_security_event(
+            &format!("sec_{}", ulid::Ulid::generate()),
+            "ACCOUNT_DELETED_WEB_OTP",
+            "INFO",
+            &ip,
+            &rec.account_id,
+            &format!("Penghapusan akun cloud via portal web OTP ({email})"),
+            now,
+        )
+        .await;
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "message": "Akun cloud dan seluruh data terkait telah dihapus secara permanen."
+    })))
+}
+

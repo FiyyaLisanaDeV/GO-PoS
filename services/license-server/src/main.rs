@@ -8,7 +8,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{Html, IntoResponse, Response},
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
     Json, Router,
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64URL, engine::general_purpose::STANDARD as B64, Engine as _};
@@ -1101,6 +1101,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/auth/devices", get(auth::list_devices))
         .route("/v1/auth/devices/{session_id}/revoke", post(auth::revoke_device_session))
         .route("/v1/auth/logout", post(auth::logout))
+        .route("/v1/auth/account", delete(auth::delete_account))
+        .route("/v1/auth/delete-by-otp", post(auth::delete_account_by_otp))
         .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(cors)
         .with_state(state)
@@ -1609,7 +1611,7 @@ mod tests {
 
         // Login with new password succeeds & still carries Pro Offline bundle!
         let Json(relogin) = auth::login(
-            State(state),
+            State(state.clone()),
             HeaderMap::new(),
             Json(auth::LoginRequest {
                 email: "owner@kopisenja.id".into(),
@@ -1623,5 +1625,106 @@ mod tests {
         .expect("relogin with new password");
         assert!(relogin.pro_offline_eligible);
         assert!(relogin.signed_pro_offline_auth.is_some());
+
+        // 5. In-app permanent account deletion (requires correct password)
+        let mut new_bearer = HeaderMap::new();
+        new_bearer.insert(
+            header::AUTHORIZATION,
+            format!("Bearer {}", relogin.session_token.as_deref().unwrap())
+                .parse()
+                .unwrap(),
+        );
+        // Wrong password must fail
+        assert!(auth::delete_account(
+            State(state.clone()),
+            new_bearer.clone(),
+            Json(auth::DeleteAccountRequest {
+                password: Some("Salah123".into()),
+                confirm_text: None,
+            }),
+        )
+        .await
+        .is_err());
+
+        // Correct password deletes account + sessions permanently
+        let Json(del_res) = auth::delete_account(
+            State(state.clone()),
+            new_bearer.clone(),
+            Json(auth::DeleteAccountRequest {
+                password: Some("PasswordBaru999".into()),
+                confirm_text: None,
+            }),
+        )
+        .await
+        .expect("in-app delete account");
+        assert_eq!(del_res["ok"], true);
+        assert!(auth::me(State(state.clone()), new_bearer).await.is_err());
+
+        // 6. Public Web Account Deletion via OTP (/v1/auth/delete-by-otp)
+        let _ = auth::signup(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::SignUpRequest {
+                email: "hapusweb@toko.id".into(),
+                password: "PasswordHapus123".into(),
+                full_name: "Pemilik Web".into(),
+                store_name: "Toko Web".into(),
+                business_mode: Some("retail".into()),
+                device_id: "dev_web_del".into(),
+                device_name: "Chrome".into(),
+                platform: "web".into(),
+            }),
+        )
+        .await
+        .expect("signup second account");
+
+        let _ = auth::forgot_password(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::ForgotPasswordRequest {
+                email: "hapusweb@toko.id".into(),
+            }),
+        )
+        .await
+        .expect("request otp for web delete");
+
+        let mut admin_headers2 = HeaderMap::new();
+        admin_headers2.insert("x-admin-token", "tok-auth-test".parse().unwrap());
+        let Json(admin_accs2) = auth::admin_list_cloud_accounts(State(state.clone()), admin_headers2)
+            .await
+            .expect("list admin accounts for otp");
+        let otp_del = admin_accs2
+            .active_debug_otps
+            .iter()
+            .find(|o| o.email == "hapusweb@toko.id")
+            .and_then(|o| o.otp_debug_plain.clone())
+            .expect("otp for hapusweb@toko.id");
+
+        let Json(web_del) = auth::delete_account_by_otp(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::DeleteByOtpRequest {
+                email: "hapusweb@toko.id".into(),
+                otp: otp_del,
+            }),
+        )
+        .await
+        .expect("web delete by otp");
+        assert_eq!(web_del["ok"], true);
+
+        // Login after web deletion must fail
+        assert!(auth::login(
+            State(state),
+            HeaderMap::new(),
+            Json(auth::LoginRequest {
+                email: "hapusweb@toko.id".into(),
+                password: "PasswordHapus123".into(),
+                device_id: "dev_web_del".into(),
+                device_name: "Chrome".into(),
+                platform: "web".into(),
+            }),
+        )
+        .await
+        .is_err());
     }
 }

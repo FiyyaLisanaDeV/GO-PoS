@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Langganan Web — GO PoS (fiyya.cloud)</title>
+  <meta name="description" content="Kelola langganan GO PoS Pro & Bisnis dengan pembayaran QRIS Dinamis resmi." />
+  <style>
+    :root { --primary: #134E3E; --primary-dark: #0E3B2F; --accent: #F5B82E; --bg: #F4F6F8; --card: #FFFFFF; --text: #1E293B; --muted: #64748B; --border: #E2E8F0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    header { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: #fff; padding: 32px 20px; }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    .badge { display: inline-block; background: rgba(255,255,255,.15); padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .sub { margin: 0; opacity: .88; font-size: 13px; }
+    main { padding: 24px 20px 60px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 24px; box-shadow: 0 4px 16px rgba(15,23,42,.05); margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .plan { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: #fff; cursor: pointer; text-align: left; transition: all .15s; }
+    .plan:hover { border-color: var(--primary); background: #F0FDF4; }
+    .plan-name { font-size: 14px; font-weight: 800; color: var(--primary); }
+    .plan-price { font-size: 20px; font-weight: 900; margin: 6px 0 4px; color: #0F172A; }
+    .plan-meta { font-size: 12px; color: var(--muted); }
+    label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+    input { width: 100%; padding: 11px 13px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 14px; margin-bottom: 12px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 16px; border: 0; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #CBD5E1; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .status { border-radius: 12px; padding: 12px 14px; font-size: 13px; margin-bottom: 14px; display: none; }
+    .status.ok { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; display: block; }
+    .status.err { background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; display: block; }
+    .hidden { display: none; }
+    .qr-box { text-align: center; padding: 18px; background: #F8FAFC; border: 1px solid var(--border); border-radius: 14px; margin: 14px 0; }
+    .qr-box img { width: 230px; height: 230px; background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--border); }
+    footer { text-align: center; padding: 20px; font-size: 13px; color: var(--muted); }
+    footer a { color: var(--primary); font-weight: 600; text-decoration: none; margin: 0 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="badge">GO PoS Companion SaaS • 0% Biaya Tambahan</div>
+      <h1>Portal Langganan Web GO PoS</h1>
+      <p class="sub">Masuk dengan Akun Cloud GO PoS Anda untuk mengaktifkan atau memperpanjang paket Pro / Bisnis via QRIS Dinamis.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="banner" class="status"></div>
+
+    <!-- Step 1: Login Akun Cloud -->
+    <div id="login-card" class="card">
+      <h2 style="margin-top:0;font-size:18px;color:var(--primary);">Masuk Akun Cloud GO PoS</h2>
+      <form id="login-form">
+        <label for="email">Email Akun Cloud</label>
+        <input id="email" type="email" required placeholder="owner@tokoanda.com" autocomplete="email" />
+        <label for="password">Kata Sandi</label>
+        <input id="password" type="password" required placeholder="Masukkan kata sandi" autocomplete="current-password" />
+        <label for="device_id">ID Perangkat Kasir (opsional — lihat di Pengaturan → Langganan)</label>
+        <input id="device_id" type="text" placeholder="dev_... (kosongkan jika menggunakan akun cloud)" />
+        <button id="btn-login" type="submit" class="btn btn-primary" style="width:100%;">Masuk &amp; Lihat Paket</button>
+      </form>
+    </div>
+
+    <!-- Step 2: Account & Plans -->
+    <div id="portal-section" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:12px;color:var(--muted);font-weight:700;">AKUN AKTIF</div>
+            <div id="acc-name" style="font-size:17px;font-weight:800;color:var(--primary);"></div>
+            <div id="acc-meta" style="font-size:12px;color:var(--muted);"></div>
+          </div>
+          <button id="btn-logout" type="button" class="btn btn-outline">Keluar</button>
+        </div>
+      </div>
+
+      <div id="invoice-card" class="card hidden">
+        <h3 style="margin-top:0;color:var(--primary);">Tagihan QRIS Dinamis Aktif</h3>
+        <div id="invoice-summary" style="font-size:13px;"></div>
+        <div class="qr-box">
+          <img id="qr-img" alt="QRIS Dinamis GO PoS" />
+          <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+            Scan dengan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking — nominal bayar otomatis terkunci.
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="btn-check-inv" type="button" class="btn btn-primary" style="flex:1;">Cek Status Pembayaran</button>
+          <button id="btn-close-inv" type="button" class="btn btn-outline">Tutup Tagihan</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--primary);">Pilih Paket Langganan</h3>
+        <div class="grid">
+          <button type="button" class="plan" data-tier="pro_monthly">
+            <div class="plan-name">GO PoS Pro (Promo)</div>
+            <div class="plan-price">Rp 80.000 <span class="plan-meta">/ 30 hari</span></div>
+            <div class="plan-meta">Login Offline Pro, Multi-Cabang, BOM Dapur, Stiker Gelas.</div>
+          </button>
+          <button type="button" class="plan" data-tier="pro_annual">
+            <div class="plan-name">GO PoS Pro Tahunan</div>
+            <div class="plan-price">Rp 800.000 <span class="plan-meta">/ 365 hari</span></div>
+            <div class="plan-meta">Hemat 2 bulan • Semua fitur Pro penuh.</div>
+          </button>
+          <button type="button" class="plan" data-tier="bisnis_monthly">
+            <div class="plan-name">GO PoS Bisnis / Franchise</div>
+            <div class="plan-price">Rp 199.000 <span class="plan-meta">/ 30 hari</span></div>
+            <div class="plan-meta">Dashboard terpusat multi-cabang &amp; franchise.</div>
+          </button>
+          <button type="button" class="plan" data-tier="bisnis_annual">
+            <div class="plan-name">GO PoS Bisnis Tahunan</div>
+            <div class="plan-price">Rp 1.990.000 <span class="plan-meta">/ 365 hari</span></div>
+            <div class="plan-meta">Hemat 2 bulan • Prioritas dukungan bisnis.</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <a href="/">Beranda</a> •
+    <a href="/privacy-policy.html">Kebijakan Privasi</a> •
+    <a href="/terms.html">Syarat Layanan</a> •
+    <a href="/delete-account.html">Hapus Akun</a>
+  </footer>
+
+  <script>
+    const API_BASE = 'https://exp.fiyya.cloud';
+    const banner = document.getElementById('banner');
+    const loginCard = document.getElementById('login-card');
+    const portalSection = document.getElementById('portal-section');
+    const invoiceCard = document.getElementById('invoice-card');
+    const invoiceSummary = document.getElementById('invoice-summary');
+    const qrImg = document.getElementById('qr-img');
+    let state = { session: null, deviceId: '', activeInvoice: null };
+
+    function setBanner(kind, text) {
+      banner.className = 'status ' + kind;
+      banner.textContent = text;
+    }
+    function rp(n) {
+      return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      try {
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const devId = document.getElementById('device_id').value.trim() || ('web_' + btoa(email).replace(/[^a-zA-Z0-9]/g, '').slice(0, 14));
+        const res = await fetch(`${API_BASE}/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, device_id: devId, device_name: 'Web Billing Portal', platform: 'web' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Login gagal');
+        state.session = data;
+        state.deviceId = devId;
+        document.getElementById('acc-name').textContent = `${data.account.full_name} (${data.account.email})`;
+        document.getElementById('acc-meta').textContent = `Toko: ${data.account.store_name} • Tier: ${data.account.subscription_tier} • Status: ${data.account.subscription_state} • Device ID: ${devId}`;
+        loginCard.classList.add('hidden');
+        portalSection.classList.remove('hidden');
+        setBanner('ok', 'Berhasil masuk! Pilih paket di bawah untuk membuat QRIS Dinamis. Setelah dibayar, tekan "Segarkan Lisensi" di aplikasi GO PoS.');
+      } catch (err) {
+        setBanner('err', err.message || 'Gagal masuk');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      state = { session: null, deviceId: '', activeInvoice: null };
+      portalSection.classList.add('hidden');
+      invoiceCard.classList.add('hidden');
+      loginCard.classList.remove('hidden');
+      banner.className = 'status';
+    });
+
+    document.querySelectorAll('.plan').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!state.session) return;
+        const tier = btn.getAttribute('data-tier');
+        setBanner('ok', 'Membuat tagihan QRIS Dinamis...');
+        try {
+          // Pastikan device terdaftar di server lisensi
+          await fetch(`${API_BASE}/v1/license/trial`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tenant_id: state.session.account.account_id,
+              store_name: state.session.account.store_name || 'Toko GO PoS',
+              device_id: state.deviceId,
+            }),
+          }).catch(() => {});
+
+          const res = await fetch(`${API_BASE}/v1/billing/invoices`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_id: state.deviceId, tier }),
+          });
+          const inv = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(inv.error || 'Gagal membuat invoice');
+          state.activeInvoice = inv;
+          invoiceSummary.innerHTML =
+            `<div><strong>ID Tagihan:</strong> ${inv.invoice_id} (${inv.status})</div>` +
+            `<div><strong>Harga Paket:</strong> ${rp(inv.base_amount_idr)} • <strong>Diskon Unik:</strong> -${rp(inv.unique_discount_idr)}</div>` +
+            `<div style="font-size:18px;font-weight:900;color:var(--primary);margin-top:4px;">Nominal Bayar Persis: ${rp(inv.payable_amount_idr)}</div>`;
+          if (inv.qris_payload) {
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&ecc=M&data=${encodeURIComponent(inv.qris_payload)}`;
+            qrImg.style.display = 'inline-block';
+          } else {
+            qrImg.style.display = 'none';
+          }
+          invoiceCard.classList.remove('hidden');
+          setBanner('ok', `Tagihan ${inv.invoice_id} siap dibayar (${rp(inv.payable_amount_idr)}).`);
+        } catch (err) {
+          setBanner('err', err.message || 'Gagal membuat tagihan');
+        }
+      });
+    });
+
+    document.getElementById('btn-check-inv').addEventListener('click', async () => {
+      if (!state.activeInvoice) return;
+      try {
+        const res = await fetch(`${API_BASE}/v1/billing/invoices/${encodeURIComponent(state.activeInvoice.invoice_id)}`);
+        const inv = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(inv.error || 'Gagal cek status');
+        state.activeInvoice = inv;
+        if (inv.status === 'PAID') {
+          setBanner('ok', 'Pembayaran LUNAS! Buka aplikasi GO PoS di HP Anda lalu tekan "Segarkan Lisensi" untuk mengaktifkan paket Pro.');
+        } else {
+          setBanner('ok', `Status tagihan ${inv.invoice_id}: ${inv.status}. Silakan selesaikan pembayaran QRIS.`);
+        }
+      } catch (err) {
+        setBanner('err', err.message || 'Gagal cek status');
+      }
+    });
+
+    document.getElementById('btn-close-inv').addEventListener('click', () => {
+      invoiceCard.classList.add('hidden');
+      state.activeInvoice = null;
+    });
+  </script>
+</body>
+</html>

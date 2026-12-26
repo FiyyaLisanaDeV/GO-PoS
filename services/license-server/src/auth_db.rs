@@ -976,4 +976,54 @@ impl LicenseDb {
         }
         Ok(None)
     }
+
+    pub async fn delete_cloud_account_permanently(&self, account_id: &str) -> DomainResult<()> {
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query("DELETE FROM cloud_sessions WHERE account_id = $1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query("DELETE FROM password_reset_otps WHERE account_id = $1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query("DELETE FROM oauth_states WHERE account_id = $1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query("DELETE FROM cloud_accounts WHERE account_id = $1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query("DELETE FROM cloud_sessions WHERE account_id = ?1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query("DELETE FROM password_reset_otps WHERE account_id = ?1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query("DELETE FROM oauth_states WHERE account_id = ?1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                sqlx::query("DELETE FROM cloud_accounts WHERE account_id = ?1")
+                    .bind(account_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        Ok(())
+    }
 }

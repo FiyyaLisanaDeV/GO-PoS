@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Google Play Policy: dilarang menyertakan izin install APK eksternal -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:replace="android:networkSecurityConfig">
+        <!-- v1.0 Play Store: NotificationListener ditunda ke v1.1 agar review perdana 100% mulus -->
+        <service
+            android:name=".QrisNotificationListenerService"
+            tools:node="remove" />
+    </application>
+</manifest>

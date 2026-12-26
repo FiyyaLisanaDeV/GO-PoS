@@ -14,16 +14,31 @@ val tauriProperties = Properties().apply {
     }
 }
 
+val isPlayStoreBuild = System.getenv("PLAYSTORE_BUILD")?.equals("true", ignoreCase = true) == true
+
 android {
     compileSdk = 36
     namespace = "com.ariscaplastik.kasmini.pos"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "true"
-        applicationId = System.getenv("ANDROID_APP_ID")?.takeIf { it.isNotBlank() } ?: "com.ariscaplastik.kasmini.pos"
+        manifestPlaceholders["usesCleartextTraffic"] = if (isPlayStoreBuild) "false" else "true"
+        applicationId = if (isPlayStoreBuild) {
+            "cloud.fiyya.gopos"
+        } else {
+            System.getenv("ANDROID_APP_ID")?.takeIf { it.isNotBlank() } ?: "com.ariscaplastik.kasmini.pos"
+        }
         minSdk = 24
         targetSdk = 36
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull()
+            ?: tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        versionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    if (isPlayStoreBuild) {
+        sourceSets {
+            getByName("release") {
+                manifest.srcFile("src/playStore/AndroidManifest.xml")
+            }
+        }
     }
     val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     val hasReleaseKeystore = !releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()
@@ -55,7 +70,7 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
             ndk {
-                debugSymbolLevel = "NONE"
+                debugSymbolLevel = if (isPlayStoreBuild) "FULL" else "NONE"
             }
             optimization {
                enable = false
