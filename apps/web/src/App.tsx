@@ -56,21 +56,28 @@ const WholesalePage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div className="flex min-h-[50dvh] items-center justify-center p-8 text-xs font-bold text-[#134E3E]">
+    <div className="flex min-h-[50dvh] items-center justify-center p-8 text-xs font-bold text-brand-primary">
       Memuat halaman...
     </div>
   );
 }
 
+import { EDITION_META, type EditionFeaturesConfig } from './config/appEdition';
+
 function GuardedRoute({
   perm,
+  feature,
   children,
 }: {
   perm?: PermissionKey | PermissionKey[];
+  feature?: keyof EditionFeaturesConfig;
   children: React.ReactNode;
 }) {
   const user = usePosStore((s) => s.user);
   if (!user) return <Navigate to="/login" replace />;
+  if (feature && !EDITION_META.features[feature]) {
+    return <Navigate to="/" replace />;
+  }
   if (perm) {
     const perms = Array.isArray(perm) ? perm : [perm];
     const allowed = perms.some((p) => canUser(user.role, user.permissions, p));
@@ -183,15 +190,15 @@ export function App() {
           <Route path="/products/new" element={<GuardedRoute perm="manage_products"><ProductFormPage /></GuardedRoute>} />
           <Route path="/products/:id/edit" element={<GuardedRoute perm="manage_products"><ProductFormPage /></GuardedRoute>} />
           <Route path="/stock" element={<GuardedRoute perm="manage_stock"><StockPage /></GuardedRoute>} />
-          <Route path="/wholesale" element={<GuardedRoute perm="manage_wholesale"><WholesalePage /></GuardedRoute>} />
+          <Route path="/wholesale" element={<GuardedRoute perm="manage_wholesale" feature="wholesale"><WholesalePage /></GuardedRoute>} />
           <Route path="/transactions" element={<GuardedRoute perm={['checkout', 'finance_readonly', 'view_reports']}><TransactionsPage /></GuardedRoute>} />
           <Route path="/expenses" element={<GuardedRoute perm={['manage_expenses', 'finance_readonly']}><ExpensesPage /></GuardedRoute>} />
           <Route path="/customers" element={<GuardedRoute perm="manage_customers"><CustomersPage /></GuardedRoute>} />
-          <Route path="/shipping" element={<GuardedRoute perm="print_shipping_label"><ShippingPage /></GuardedRoute>} />
+          <Route path="/shipping" element={<GuardedRoute perm="print_shipping_label" feature="shipping"><ShippingPage /></GuardedRoute>} />
           <Route path="/reports" element={<GuardedRoute perm={['view_reports', 'finance_readonly']}><ReportsPage /></GuardedRoute>} />
-          <Route path="/tax" element={<GuardedRoute perm={['view_reports', 'finance_readonly']}><TaxAssistantPage /></GuardedRoute>} />
+          <Route path="/tax" element={<GuardedRoute perm={['view_reports', 'finance_readonly']} feature="taxAssistant"><TaxAssistantPage /></GuardedRoute>} />
           <Route path="/costing" element={<GuardedRoute perm={['manage_costing', 'manage_pricing']}><CostingEnginePage /></GuardedRoute>} />
-          <Route path="/fraud-audit" element={<GuardedRoute perm={['view_audit_fraud', 'finance_readonly']}><FraudAuditPage /></GuardedRoute>} />
+          <Route path="/fraud-audit" element={<GuardedRoute perm={['view_audit_fraud', 'finance_readonly']} feature="advancedAudit"><FraudAuditPage /></GuardedRoute>} />
           <Route path="/logs" element={<GuardedRoute perm="view_diagnostics"><LogCenterPage /></GuardedRoute>} />
           <Route path="/settings" element={<GuardedRoute perm="manage_settings"><SettingsPage /></GuardedRoute>} />
           <Route path="/settings/staff" element={<GuardedRoute perm="manage_users"><SettingsPage initialSection="staff" /></GuardedRoute>} />

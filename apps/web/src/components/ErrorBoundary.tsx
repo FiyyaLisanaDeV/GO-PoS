@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F]"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white shadow-md hover:bg-brand-dark"
             >
               <RotateCcw className="h-4 w-4" /> Muat Ulang GO PoS
             </button>

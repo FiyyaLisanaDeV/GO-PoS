@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { EDITION_META } from '../config/appEdition';
 import {
   getOrCreateLocalDeviceId,
   loadCachedLicenseBundle,
@@ -143,7 +144,7 @@ export function OnboardingModal() {
         size="md"
       >
         <div className="space-y-4">
-          <div className="rounded-2xl bg-[#E6F4EF] p-4 text-xs text-[#134E3E]">
+          <div className="rounded-2xl bg-brand-mint p-4 text-xs text-brand-primary">
             <p className="font-extrabold">Selamat datang, {user.full_name}!</p>
             <p className="mt-1">
               Anda masuk sebagai <strong>{formatRoleLabel(user.role)}</strong>. Gunakan menu{' '}
@@ -157,7 +158,7 @@ export function OnboardingModal() {
               setOnboardingOpen(false);
               navigate('/cashier');
             }}
-            className="w-full rounded-xl bg-[#134E3E] py-3 text-xs font-extrabold text-white"
+            className="w-full rounded-xl bg-brand-primary py-3 text-xs font-extrabold text-white"
           >
             Mulai Bekerja
           </button>
@@ -194,9 +195,9 @@ export function OnboardingModal() {
               key={num}
               className={`rounded-xl px-3 py-2 text-center ${
                 step === num
-                  ? 'bg-[#134E3E] text-white'
+                  ? 'bg-brand-primary text-white'
                   : step > (num as number)
-                    ? 'bg-[#E6F4EF] text-[#134E3E]'
+                    ? 'bg-brand-mint text-brand-primary'
                     : 'bg-gray-100 text-gray-500'
               }`}
             >
@@ -209,66 +210,86 @@ export function OnboardingModal() {
         {step === 1 && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <p className="text-xs font-extrabold text-gray-800">
-                Pilih Jenis Usaha Anda (Menentukan Fitur Kasir &amp; Pajak):
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => handleChooseBusinessMode('RETAIL')}
-                  className={`flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition ${
-                    modeCfg.businessMode === 'RETAIL'
-                      ? 'border-[#134E3E] bg-[#E6F4EF]/70'
-                      : 'border-gray-200 bg-white hover:border-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#134E3E] text-white">
-                      <Store className="h-5 w-5" />
+              {EDITION_META.defaults.lockedBusinessMode ? (
+                <div className="rounded-2xl border-2 border-brand-primary bg-brand-mint/70 p-4">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={EDITION_META.logoPath}
+                      alt={EDITION_META.appName}
+                      className="h-11 w-11 rounded-xl shadow-xs"
+                    />
+                    <div>
+                      <p className="text-sm font-extrabold text-brand-primary">
+                        Selamat Datang di {EDITION_META.appName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-gray-700">{EDITION_META.description}</p>
                     </div>
-                    {modeCfg.businessMode === 'RETAIL' && (
-                      <CheckCircle2 className="h-5 w-5 text-[#134E3E]" />
-                    )}
                   </div>
-                  <div>
-                    <p className="text-sm font-extrabold text-gray-900">
-                      Toko Kelontong / Retail &amp; Grosir
-                    </p>
-                    <p className="mt-1 text-xs text-gray-600">
-                      Scan barcode cepat, multi-satuan (Pcs/Lusin/Dus), harga grosir bertingkat,
-                      stok anti-bocor, dan opsi PPN.
-                    </p>
-                  </div>
-                </button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs font-extrabold text-gray-800">
+                    Pilih Jenis Usaha Anda (Menentukan Fitur Kasir &amp; Pajak):
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => handleChooseBusinessMode('RETAIL')}
+                      className={`flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition ${
+                        modeCfg.businessMode === 'RETAIL' || modeCfg.businessMode === 'KELONTONG'
+                          ? 'border-brand-primary bg-brand-mint/70'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary text-white">
+                          <Store className="h-5 w-5" />
+                        </div>
+                        {(modeCfg.businessMode === 'RETAIL' || modeCfg.businessMode === 'KELONTONG') && (
+                          <CheckCircle2 className="h-5 w-5 text-brand-primary" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-extrabold text-gray-900">
+                          Toko Kelontong / Retail &amp; Grosir
+                        </p>
+                        <p className="mt-1 text-xs text-gray-600">
+                          Scan barcode cepat, multi-satuan (Pcs/Lusin/Dus), harga grosir bertingkat,
+                          stok anti-bocor, dan opsi PPN.
+                        </p>
+                      </div>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleChooseBusinessMode('CAFE_FNB')}
-                  className={`flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition ${
-                    modeCfg.businessMode === 'CAFE_FNB'
-                      ? 'border-[#134E3E] bg-[#E6F4EF]/70'
-                      : 'border-gray-200 bg-white hover:border-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#134E3E] text-white">
-                      <Coffee className="h-5 w-5" />
-                    </div>
-                    {modeCfg.businessMode === 'CAFE_FNB' && (
-                      <CheckCircle2 className="h-5 w-5 text-[#134E3E]" />
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleChooseBusinessMode('CAFE_FNB')}
+                      className={`flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition ${
+                        modeCfg.businessMode === 'CAFE_FNB'
+                          ? 'border-brand-primary bg-brand-mint/70'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary text-white">
+                          <Coffee className="h-5 w-5" />
+                        </div>
+                        {modeCfg.businessMode === 'CAFE_FNB' && (
+                          <CheckCircle2 className="h-5 w-5 text-brand-primary" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-extrabold text-gray-900">
+                          Cafe / Resto / Franchise F&amp;B
+                        </p>
+                        <p className="mt-1 text-xs text-gray-600">
+                          Dine-In/Take Away/Delivery, No. Meja, Open Bill, Stiker Order Gelas, Tiket
+                          Dapur, Inventory Dapur (BOM), PB1 &amp; Service Charge.
+                        </p>
+                      </div>
+                    </button>
                   </div>
-                  <div>
-                    <p className="text-sm font-extrabold text-gray-900">
-                      Cafe / Resto / Franchise F&amp;B
-                    </p>
-                    <p className="mt-1 text-xs text-gray-600">
-                      Dine-In/Take Away/Delivery, No. Meja, Open Bill, Stiker Order Gelas, Tiket
-                      Dapur, Inventory Dapur (BOM), PB1 &amp; Service Charge.
-                    </p>
-                  </div>
-                </button>
-              </div>
+                </>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -281,7 +302,7 @@ export function OnboardingModal() {
                   onClick={() => handleChooseUiMode('SIMPLE')}
                   className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition ${
                     modeCfg.uiMode === 'SIMPLE'
-                      ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                      ? 'border-brand-primary bg-brand-primary text-white'
                       : 'border-gray-200 bg-white text-gray-800'
                   }`}
                 >
@@ -299,7 +320,7 @@ export function OnboardingModal() {
                   onClick={() => handleChooseUiMode('FULL')}
                   className={`flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition ${
                     modeCfg.uiMode === 'FULL'
-                      ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                      ? 'border-brand-primary bg-brand-primary text-white'
                       : 'border-gray-200 bg-white text-gray-800'
                   }`}
                 >
@@ -317,7 +338,7 @@ export function OnboardingModal() {
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#134E3E] py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F]"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-xs font-extrabold text-white hover:bg-brand-dark"
             >
               <span>Lanjut ke Profil Bisnis &amp; Pajak</span>
               <ArrowRight className="h-4 w-4" />
@@ -376,7 +397,7 @@ export function OnboardingModal() {
 
             {/* Pajak & Service Charge Preset */}
             <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3.5 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#134E3E]">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-brand-primary">
                 <Percent className="h-4 w-4" />
                 <span>Pajak &amp; Service Charge ({modeCfg.businessMode === 'CAFE_FNB' ? 'Preset Cafe/F&B' : 'Preset Retail'})</span>
               </div>
@@ -401,7 +422,7 @@ export function OnboardingModal() {
                     }
                     className={`rounded-lg py-2 text-[11px] font-bold ${
                       modeCfg.taxType === t
-                        ? 'bg-[#134E3E] text-white'
+                        ? 'bg-brand-primary text-white'
                         : 'border border-gray-200 bg-white text-gray-700'
                     }`}
                   >
@@ -457,7 +478,7 @@ export function OnboardingModal() {
                     {preview.taxLabel} {formatRp(preview.taxAmount)} →{' '}
                   </>
                 )}
-                <strong className="text-[#134E3E]">Total {formatRp(preview.grandTotal)}</strong>
+                <strong className="text-brand-primary">Total {formatRp(preview.grandTotal)}</strong>
               </div>
             </div>
 
@@ -478,7 +499,7 @@ export function OnboardingModal() {
                   }
                   setStep(3);
                 }}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#134E3E] py-3 text-xs font-extrabold text-white"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-xs font-extrabold text-white"
               >
                 <span>Tinjau &amp; Selesai</span>
                 <ArrowRight className="h-4 w-4" />
@@ -490,7 +511,7 @@ export function OnboardingModal() {
         {/* STEP 3: KONFIRMASI & MULAI */}
         {step === 3 && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-emerald-200 bg-[#E6F4EF] p-4 space-y-2 text-xs text-[#134E3E]">
+            <div className="rounded-2xl border border-emerald-200 bg-brand-mint p-4 space-y-2 text-xs text-brand-primary">
               <div className="flex items-center gap-2 font-extrabold text-sm">
                 <ShieldCheck className="h-5 w-5" />
                 <span>Ringkasan Pengaturan Awal GO PoS</span>
@@ -534,7 +555,7 @@ export function OnboardingModal() {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleCompleteOnboarding()}
-                className="flex-1 rounded-xl bg-[#134E3E] py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-60"
+                className="flex-1 rounded-xl bg-brand-primary py-3 text-xs font-extrabold text-white hover:bg-brand-dark disabled:opacity-60"
               >
                 {saving ? 'Menyimpan...' : 'Simpan & Mulai Pakai GO PoS'}
               </button>

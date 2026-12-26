@@ -98,7 +98,7 @@ export function CustomersPage() {
           <button
             type="button"
             onClick={() => openEditor()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-brand-primary shadow-xs hover:bg-brand-mint transition"
           >
             + Tambah Pelanggan
           </button>
@@ -121,7 +121,7 @@ export function CustomersPage() {
             type="button"
             onClick={() => setFilterMode('all')}
             className={`rounded-full px-4 py-2 text-xs font-bold ${
-              filterMode === 'all' ? 'bg-[#134E3E] text-white' : 'bg-white text-gray-600'
+              filterMode === 'all' ? 'bg-brand-primary text-white' : 'bg-white text-gray-600'
             }`}
           >
             Semua
@@ -150,7 +150,7 @@ export function CustomersPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-xs font-bold text-[#1F7A5A]">{c.customer_code}</p>
+                    <p className="text-xs font-bold text-brand-emerald">{c.customer_code}</p>
                     {c.unpaid_balance > 0 && (
                       <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-[#E5484D]">
                         Piutang {formatRp(c.unpaid_balance)}
@@ -174,7 +174,7 @@ export function CustomersPage() {
                   aria-label={`Riwayat ${c.name}`}
                   title="Lihat riwayat & piutang"
                   onClick={() => setHistoryCust(c)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E]"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-primary"
                 >
                   <History className="h-4 w-4" />
                 </button>
@@ -210,8 +210,8 @@ export function CustomersPage() {
                 return (
                   <div key={tx.id} className="rounded-xl border border-gray-100 p-3 text-xs">
                     <div className="flex justify-between font-bold">
-                      <span className="text-[#134E3E]">{tx.receipt_no}</span>
-                      <span className="text-[#1F7A5A]">{formatRp(tx.total_amount)}</span>
+                      <span className="text-brand-primary">{tx.receipt_no}</span>
+                      <span className="text-brand-emerald">{formatRp(tx.total_amount)}</span>
                     </div>
                     <div className="mt-1 flex justify-between text-gray-500">
                       <span>{formatDateId(tx.transacted_at)}</span>
@@ -231,7 +231,7 @@ export function CustomersPage() {
               setHistoryCust(null);
               navigate('/transactions');
             }}
-            className="w-full rounded-full bg-[#134E3E] py-2.5 text-xs font-bold text-white"
+            className="w-full rounded-full bg-brand-primary py-2.5 text-xs font-bold text-white"
           >
             Buka Riwayat Transaksi (Pelunasan Piutang)
           </button>
@@ -297,7 +297,7 @@ export function CustomersPage() {
               className="kasmini-input"
             />
           </div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Simpan Pelanggan
           </button>
         </form>

@@ -251,15 +251,75 @@ export async function getSubscriptionInvoice(invoiceId: string): Promise<Billing
 }
 
 const LOCAL_DEVICE_ID_KEY = 'gopos_license_device_id_v1';
+const LEGACY_DEVICE_ID_KEY = 'gopos_legacy_device_id_v1';
+
+interface AndroidHardwareBridge {
+  getHardwareDeviceId?: () => string;
+}
+
+export function getLegacyDeviceId(): string | null {
+  try {
+    return window.localStorage.getItem(LEGACY_DEVICE_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearLegacyDeviceId(): void {
+  try {
+    window.localStorage.removeItem(LEGACY_DEVICE_ID_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function getOrCreateLocalDeviceId(): string {
   try {
-    const existing = window.localStorage.getItem(LOCAL_DEVICE_ID_KEY);
-    if (existing && existing.trim()) return existing.trim();
+    const bridge = (window as unknown as { AriscaNative?: AndroidHardwareBridge }).AriscaNative;
+    const hwId = bridge?.getHardwareDeviceId?.()?.trim();
+    const existing = window.localStorage.getItem(LOCAL_DEVICE_ID_KEY)?.trim() || '';
+
+    if (hwId && hwId.startsWith('hw_')) {
+      if (existing && existing !== hwId && !existing.startsWith('hw_')) {
+        window.localStorage.setItem(LEGACY_DEVICE_ID_KEY, existing);
+      }
+      if (existing !== hwId) {
+        window.localStorage.setItem(LOCAL_DEVICE_ID_KEY, hwId);
+      }
+      return hwId;
+    }
+
+    if (existing) return existing;
     const generated = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
     window.localStorage.setItem(LOCAL_DEVICE_ID_KEY, generated);
     return generated;
   } catch {
     return 'dev_local_fallback';
   }
+}
+
+export async function migrateDeviceLicense(input: {
+  session_token: string;
+  old_device_id: string;
+  new_device_id: string;
+}): Promise<LicenseRefreshResponse> {
+  const res = await fetch(`${LICENSE_API_BASE_URL}/licenses/migrate-device`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${input.session_token}`,
+    },
+    body: JSON.stringify({
+      old_device_id: input.old_device_id,
+      new_device_id: input.new_device_id,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+  }
+  const bundle = data as LicenseRefreshResponse;
+  saveCachedLicenseBundle(bundle);
+  clearLegacyDeviceId();
+  return bundle;
 }

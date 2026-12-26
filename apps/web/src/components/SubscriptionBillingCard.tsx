@@ -264,11 +264,11 @@ export function SubscriptionBillingCard({
       <div className="kasmini-card space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
               <Crown className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-[#134E3E]">Status Lisensi &amp; Langganan</h3>
+              <h3 className="text-sm font-extrabold text-brand-primary">Status Lisensi &amp; Langganan</h3>
               <p className="text-[11px] text-gray-500">
                 Server: <span className="font-mono">{LICENSE_API_BASE_URL}</span>
               </p>
@@ -310,7 +310,7 @@ export function SubscriptionBillingCard({
               type="button"
               disabled={busy}
               onClick={() => void handleStartTrial()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#134E3E] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" /> Mulai Trial 14 Hari
             </button>
@@ -328,11 +328,11 @@ export function SubscriptionBillingCard({
 
       {/* Panel Pembayaran QRIS Dinamis Aktif */}
       {activeInvoice && (
-        <div className="kasmini-card space-y-3 border-2 border-[#134E3E]/20 p-4">
+        <div className="kasmini-card space-y-3 border-2 border-brand-primary/20 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-[#134E3E]" />
-              <span className="text-xs font-extrabold text-[#134E3E]">
+              <QrCode className="h-4 w-4 text-brand-primary" />
+              <span className="text-xs font-extrabold text-brand-primary">
                 Tagihan {activeInvoice.invoice_id}
               </span>
             </div>
@@ -383,7 +383,7 @@ export function SubscriptionBillingCard({
                 />
               )}
               <div className="mt-2 flex items-center gap-1 text-[11px] font-bold text-gray-500">
-                <Clock className="h-3.5 w-3.5 text-[#134E3E]" />
+                <Clock className="h-3.5 w-3.5 text-brand-primary" />
                 <span>Scan dengan e-wallet / m-banking — nominal otomatis terkunci</span>
               </div>
             </div>
@@ -406,8 +406,8 @@ export function SubscriptionBillingCard({
             </div>
             <div className="my-1 border-t border-emerald-200" />
             <div className="flex items-center justify-between">
-              <span className="font-extrabold text-[#134E3E]">Nominal Bayar Persis</span>
-              <span className="text-lg font-black text-[#134E3E]">
+              <span className="font-extrabold text-brand-primary">Nominal Bayar Persis</span>
+              <span className="text-lg font-black text-brand-primary">
                 {formatRp(activeInvoice.payable_amount_idr)}
               </span>
             </div>
@@ -418,7 +418,7 @@ export function SubscriptionBillingCard({
               type="button"
               disabled={busy}
               onClick={() => void handleManualCheckInvoice()}
-              className="flex-1 rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+              className="flex-1 rounded-xl bg-brand-primary px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
             >
               Cek Status Pembayaran
             </button>
@@ -439,7 +439,7 @@ export function SubscriptionBillingCard({
       {/* Pilihan Paket Langganan — disembunyikan pada build Google Play Store (Companion SaaS) */}
       {IS_PLAYSTORE_BUILD ? (
         <div className="kasmini-card space-y-2 p-4 text-xs text-gray-600">
-          <p className="font-extrabold text-[#134E3E]">Sinkronisasi Status Langganan</p>
+          <p className="font-extrabold text-brand-primary">Sinkronisasi Status Langganan</p>
           <p className="leading-relaxed">
             Status paket GO PoS Pro / Bisnis disinkronkan secara otomatis dengan Akun Cloud Anda. Tekan tombol{' '}
             <strong>Segarkan Lisensi</strong> di atas setelah melakukan perubahan status paket pada akun Anda.
@@ -457,10 +457,10 @@ export function SubscriptionBillingCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleCreateInvoice(plan.tier)}
-                className="flex flex-col items-start gap-1 rounded-2xl border border-gray-200 bg-white p-3.5 text-left transition hover:border-[#134E3E] hover:bg-[#E6F4EF]/30 disabled:opacity-50"
+                className="flex flex-col items-start gap-1 rounded-2xl border border-gray-200 bg-white p-3.5 text-left transition hover:border-brand-primary hover:bg-brand-mint/30 disabled:opacity-50"
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#134E3E]">{plan.name}</span>
+                  <span className="text-xs font-extrabold text-brand-primary">{plan.name}</span>
                   {plan.badge && (
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
                       {plan.badge}

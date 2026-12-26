@@ -54,7 +54,7 @@ export function ConfirmModal({
             className={`rounded-full py-2.5 text-xs font-extrabold text-white disabled:opacity-50 transition ${
               destructive
                 ? 'bg-[#E5484D] hover:bg-red-700'
-                : 'bg-[#134E3E] hover:bg-[#0E3B2F]'
+                : 'bg-brand-primary hover:bg-brand-dark'
             }`}
           >
             {busy ? 'Memproses...' : confirmLabel}

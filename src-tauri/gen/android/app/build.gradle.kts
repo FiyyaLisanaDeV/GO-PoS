@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -15,16 +16,35 @@ val tauriProperties = Properties().apply {
 }
 
 val isPlayStoreBuild = System.getenv("PLAYSTORE_BUILD")?.equals("true", ignoreCase = true) == true
+val isExperimentalBuild = System.getenv("VITE_APP_CHANNEL")?.equals("experimental", ignoreCase = true) == true
+
+@Suppress("UNCHECKED_CAST")
+val editionsRegistry = JsonSlurper().parse(file("../../../../config/editions.json")) as Map<String, Any>
+@Suppress("UNCHECKED_CAST")
+val editionsMap = editionsRegistry["editions"] as Map<String, Map<String, Any>>
+val requestedEdition = (System.getenv("APP_EDITION") ?: System.getenv("VITE_APP_EDITION") ?: "")
+    .trim()
+    .lowercase()
+    .ifEmpty { (editionsRegistry["defaultEdition"] as? String) ?: "all" }
+val editionConfig = editionsMap[requestedEdition]
+    ?: error("APP_EDITION='$requestedEdition' tidak ditemukan di config/editions.json. Valid: ${editionsMap.keys}")
+@Suppress("UNCHECKED_CAST")
+val editionAndroid = editionConfig["android"] as Map<String, String>
+val editionAppLabel = (editionConfig["appName"] as String) + if (isExperimentalBuild && !isPlayStoreBuild) " EXP" else ""
+val editionOauthScheme = editionAndroid["oauthScheme"] ?: "gopos"
 
 android {
     compileSdk = 36
     namespace = "com.ariscaplastik.kasmini.pos"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = if (isPlayStoreBuild) "false" else "true"
-        applicationId = if (isPlayStoreBuild) {
-            "cloud.fiyya.gopos"
-        } else {
-            System.getenv("ANDROID_APP_ID")?.takeIf { it.isNotBlank() } ?: "com.ariscaplastik.kasmini.pos"
+        manifestPlaceholders["appLabel"] = editionAppLabel
+        manifestPlaceholders["oauthScheme"] = editionOauthScheme
+        applicationId = when {
+            isPlayStoreBuild -> editionAndroid["playStorePackageId"]!!
+            !System.getenv("ANDROID_APP_ID").isNullOrBlank() -> System.getenv("ANDROID_APP_ID")!!
+            isExperimentalBuild -> editionAndroid["expPackageId"]!!
+            else -> editionAndroid["sideloadPackageId"]!!
         }
         minSdk = 24
         targetSdk = 36
@@ -33,8 +53,13 @@ android {
         versionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
             ?: tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
-    if (isPlayStoreBuild) {
-        sourceSets {
+    sourceSets {
+        if (requestedEdition != "all" && file("src/$requestedEdition/res").exists()) {
+            getByName("main") {
+                res.srcDir("src/$requestedEdition/res")
+            }
+        }
+        if (isPlayStoreBuild) {
             getByName("release") {
                 manifest.srcFile("src/playStore/AndroidManifest.xml")
             }

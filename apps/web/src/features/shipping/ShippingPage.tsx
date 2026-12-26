@@ -73,7 +73,7 @@ export function ShippingPage() {
 
       <form onSubmit={handlePrintLabel} className="mx-auto w-full max-w-3xl space-y-4 p-4">
         <div className="flex items-center gap-2.5 text-xs italic text-gray-500">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E6F4EF] text-[#134E3E]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-mint text-brand-primary">
             <Info className="h-4 w-4" />
           </span>
           <p>Pilih pelanggan untuk isi cepat, atau ketik manual sebelum mencetak label resi.</p>
@@ -83,7 +83,7 @@ export function ShippingPage() {
           {/* Quick Autofill from Existing Customer */}
           {customers.length > 0 && (
             <div>
-              <label htmlFor="ship-cust-fill" className="mb-1.5 block text-xs font-bold text-[#134E3E]">
+              <label htmlFor="ship-cust-fill" className="mb-1.5 block text-xs font-bold text-brand-primary">
                 Isi Cepat dari Daftar Pelanggan (Opsional)
               </label>
               <select
@@ -113,7 +113,7 @@ export function ShippingPage() {
               Ekspedisi Pengiriman
             </label>
             <div className="relative">
-              <Truck className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#134E3E]" />
+              <Truck className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-primary" />
               <select
                 id="ship-courier"
                 value={courier}
@@ -158,7 +158,7 @@ export function ShippingPage() {
                 type="button"
                 aria-label="Scan barcode resi"
                 onClick={() => setScannerOpen(true)}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-primary text-white"
               >
                 <QrCode className="h-5 w-5" />
               </button>
@@ -206,7 +206,7 @@ export function ShippingPage() {
             {history.slice(0, 10).map((h) => (
               <div key={h.id} className="kasmini-card flex items-center justify-between gap-2 px-4 py-3 text-xs">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-mono font-extrabold text-[#134E3E]">{h.awb_number}</p>
+                  <p className="truncate font-mono font-extrabold text-brand-primary">{h.awb_number}</p>
                   <p className="truncate text-gray-600">
                     {h.courier_name} • {h.recipient_name}
                   </p>
@@ -218,7 +218,7 @@ export function ShippingPage() {
                     await printThermalText(buildLabelText(h), printerName);
                     showToast(`Cetak ulang resi ${h.awb_number}`);
                   }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-3 py-1.5 text-[11px] font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-mint px-3 py-1.5 text-[11px] font-bold text-brand-primary hover:bg-brand-primary hover:text-white"
                 >
                   <Printer className="h-3.5 w-3.5" /> Cetak Ulang
                 </button>
@@ -230,7 +230,7 @@ export function ShippingPage() {
         <div className="pt-2">
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] transition"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-primary py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-brand-dark transition"
           >
             <Printer className="h-4 w-4" /> Cetak Label Resi
           </button>

@@ -98,7 +98,7 @@ export function BarcodeScannerModal({
   return (
     <ModalDialog open={open} onClose={onClose} title={title}>
       <div className="space-y-4">
-        <div className="relative overflow-hidden rounded-xl bg-[#0E3B2F] aspect-video flex items-center justify-center text-white">
+        <div className="relative overflow-hidden rounded-xl bg-brand-dark aspect-video flex items-center justify-center text-white">
           <video
             ref={videoRef}
             className={`h-full w-full object-cover ${scanningWeb ? 'block' : 'hidden'}`}
@@ -137,7 +137,7 @@ export function BarcodeScannerModal({
               />
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-xl bg-[#134E3E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3B2F]"
+                className="flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
               >
                 <QrCode className="h-4 w-4" />
                 Gunakan

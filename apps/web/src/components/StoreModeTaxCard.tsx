@@ -1,4 +1,5 @@
 import { Coffee, LayoutGrid, Percent, Sparkles, Store } from 'lucide-react';
+import { EDITION_META } from '../config/appEdition';
 import {
   calculateChargesSummary,
   createBusinessPreset,
@@ -56,7 +57,7 @@ export function StoreModeTaxCard({
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-xs space-y-4">
       <div className="flex items-center gap-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E]">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
           <Sparkles className="h-4 w-4" />
         </div>
         <div>
@@ -69,41 +70,63 @@ export function StoreModeTaxCard({
         </div>
       </div>
 
-      {/* 1. Mode Usaha */}
+      {/* 1. Mode Usaha (terkunci otomatis pada build khusus edisi) */}
       <div className="space-y-1.5">
         <label className="block text-xs font-bold text-gray-700">1. Mode Usaha / Kasir</label>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => applyMode('RETAIL')}
-            className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
-              cfg.businessMode === 'RETAIL'
-                ? 'border-[#134E3E] bg-[#E6F4EF] text-[#134E3E]'
-                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <Store className="h-5 w-5 shrink-0" />
-            <div>
-              <p className="text-xs font-extrabold">Toko Kelontong / Retail</p>
-              <p className="text-[10px] opacity-80">Barcode, Grosir, PPN</p>
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => applyMode('CAFE_FNB')}
-            className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
-              cfg.businessMode === 'CAFE_FNB'
-                ? 'border-[#134E3E] bg-[#E6F4EF] text-[#134E3E]'
-                : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            <Coffee className="h-5 w-5 shrink-0" />
-            <div>
-              <p className="text-xs font-extrabold">Cafe / Resto / F&amp;B</p>
-              <p className="text-[10px] opacity-80">Meja, Stiker Gelas, BOM, PB1</p>
-            </div>
-          </button>
-        </div>
+        {EDITION_META.defaults.lockedBusinessMode ? (
+          <div className="rounded-xl border border-brand-primary/30 bg-brand-mint/70 p-3 text-xs text-brand-primary">
+            <p className="font-extrabold">{EDITION_META.appName}</p>
+            <p className="mt-0.5 text-[11px] opacity-90">{EDITION_META.tagline}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => applyMode('KELONTONG')}
+              className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+                cfg.businessMode === 'KELONTONG'
+                  ? 'border-brand-primary bg-brand-mint text-brand-primary'
+                  : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <Store className="h-5 w-5 shrink-0" />
+              <div>
+                <p className="text-xs font-extrabold">Toko Kelontong</p>
+                <p className="text-[10px] opacity-80">Warung, Grosir, Kasbon</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyMode('RETAIL')}
+              className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+                cfg.businessMode === 'RETAIL'
+                  ? 'border-brand-primary bg-brand-mint text-brand-primary'
+                  : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <Store className="h-5 w-5 shrink-0" />
+              <div>
+                <p className="text-xs font-extrabold">Toko Retail</p>
+                <p className="text-[10px] opacity-80">Barcode, Varian, PPN</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => applyMode('CAFE_FNB')}
+              className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+                cfg.businessMode === 'CAFE_FNB'
+                  ? 'border-brand-primary bg-brand-mint text-brand-primary'
+                  : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              <Coffee className="h-5 w-5 shrink-0" />
+              <div>
+                <p className="text-xs font-extrabold">Cafe / Resto / F&amp;B</p>
+                <p className="text-[10px] opacity-80">Meja, Stiker Gelas, BOM, PB1</p>
+              </div>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 2. Mode Tampilan */}
@@ -115,7 +138,7 @@ export function StoreModeTaxCard({
             onClick={() => applyUiMode('SIMPLE')}
             className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
               cfg.uiMode === 'SIMPLE'
-                ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                ? 'border-brand-primary bg-brand-primary text-white'
                 : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
             }`}
           >
@@ -130,7 +153,7 @@ export function StoreModeTaxCard({
             onClick={() => applyUiMode('FULL')}
             className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
               cfg.uiMode === 'FULL'
-                ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                ? 'border-brand-primary bg-brand-primary text-white'
                 : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
             }`}
           >
@@ -145,7 +168,7 @@ export function StoreModeTaxCard({
 
       {/* 3. Pajak (PPN / PB1) & Service Charge */}
       <div className="space-y-2.5 rounded-xl border border-gray-100 bg-gray-50 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#134E3E]">
+        <div className="flex items-center gap-1.5 text-xs font-extrabold text-brand-primary">
           <Percent className="h-3.5 w-3.5" />
           <span>Pengaturan Pajak &amp; Service Charge</span>
         </div>
@@ -164,7 +187,7 @@ export function StoreModeTaxCard({
               onClick={() => updateTax({ taxType: t })}
               className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                 cfg.taxType === t
-                  ? 'bg-[#134E3E] text-white'
+                  ? 'bg-brand-primary text-white'
                   : 'border border-gray-200 bg-white text-gray-700'
               }`}
             >
@@ -257,7 +280,7 @@ export function StoreModeTaxCard({
 
         {/* Live preview Rp 100.000 */}
         <div className="rounded-xl bg-white p-2.5 text-[11px] text-gray-700 border border-gray-200">
-          <p className="font-extrabold text-[#134E3E] mb-1">
+          <p className="font-extrabold text-brand-primary mb-1">
             Pratinjau Hitungan (Belanja Rp 100.000{cfg.businessMode === 'CAFE_FNB' ? ' • Dine-In' : ''}):
           </p>
           <div className="flex justify-between">
@@ -281,7 +304,7 @@ export function StoreModeTaxCard({
               </span>
             </div>
           )}
-          <div className="mt-1 flex justify-between border-t border-dashed border-gray-200 pt-1 text-xs font-extrabold text-[#134E3E]">
+          <div className="mt-1 flex justify-between border-t border-dashed border-gray-200 pt-1 text-xs font-extrabold text-brand-primary">
             <span>Total Bayar Pelanggan</span>
             <span className="font-mono">{formatRp(preview.grandTotal)}</span>
           </div>

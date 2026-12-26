@@ -140,6 +140,28 @@ class MainActivity : TauriActivity() {
 
   private inner class AriscaNativeBridge {
     @JavascriptInterface
+    fun getHardwareDeviceId(): String {
+      return try {
+        val ssaid = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)?.trim().orEmpty()
+        val seed = if (ssaid.isNotEmpty() && ssaid != "9774d56d682e549c") {
+          "$ssaid|$packageName"
+        } else {
+          val prefs = getSharedPreferences("gopos_hw_id_prefs", Context.MODE_PRIVATE)
+          val stored = prefs.getString("fallback_uuid", null)?.takeIf { it.isNotBlank() }
+            ?: java.util.UUID.randomUUID().toString().also {
+              prefs.edit().putString("fallback_uuid", it).apply()
+            }
+          "$stored|$packageName"
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+          .digest(seed.toByteArray(Charsets.UTF_8))
+        "hw_" + digest.take(16).joinToString("") { "%02x".format(it) }
+      } catch (_: Exception) {
+        ""
+      }
+    }
+
+    @JavascriptInterface
     fun openExternalUrl(url: String) {
       mainHandler.post {
         try {

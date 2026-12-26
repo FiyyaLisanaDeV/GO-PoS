@@ -246,13 +246,13 @@ export function ProductFormPage() {
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl space-y-5 p-5">
         {/* Photo Uploader (resizes local image cleanly to compact JPEG data URL) */}
         <div className="flex flex-col items-center gap-2">
-          <label className="relative flex h-28 w-28 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl bg-[#134E3E] text-white shadow-md hover:opacity-95">
+          <label className="relative flex h-28 w-28 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl bg-brand-primary text-white shadow-md hover:opacity-95">
             {photoDataUrl ? (
               <img src={photoDataUrl} alt="Foto produk" className="h-full w-full object-cover" />
             ) : (
               <>
                 <Camera className="h-7 w-7" />
-                <span className="mt-1.5 rounded-full bg-white px-3 py-0.5 text-xs font-bold text-[#134E3E]">
+                <span className="mt-1.5 rounded-full bg-white px-3 py-0.5 text-xs font-bold text-brand-primary">
                   Upload Foto
                 </span>
               </>
@@ -347,7 +347,7 @@ export function ProductFormPage() {
             <button
               type="button"
               onClick={() => setAddCatOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-[#134E3E] bg-[#E6F4EF] px-4 text-xs font-extrabold text-[#134E3E]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-brand-primary bg-brand-mint px-4 text-xs font-extrabold text-brand-primary"
             >
               <Plus className="h-4 w-4" /> Tambah
             </button>
@@ -387,14 +387,14 @@ export function ProductFormPage() {
               }}
               className="sr-only peer"
             />
-            <div className="h-7 w-14 rounded-full bg-gray-300 peer-checked:bg-[#134E3E] after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-7" />
+            <div className="h-7 w-14 rounded-full bg-gray-300 peer-checked:bg-brand-primary after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-7" />
           </label>
         </div>
 
         {/* Variant Rows Editor (Satu-satunya entry stok, satuan & harga saat Gunakan Varian aktif) */}
         {hasVariants && (
-          <fieldset className="space-y-3 rounded-2xl border border-[#134E3E]/20 bg-[#E6F4EF]/30 p-4">
-            <legend className="px-2 text-xs font-extrabold text-[#134E3E]">Daftar Varian Produk</legend>
+          <fieldset className="space-y-3 rounded-2xl border border-brand-primary/20 bg-brand-mint/30 p-4">
+            <legend className="px-2 text-xs font-extrabold text-brand-primary">Daftar Varian Produk</legend>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2 text-xs">
               <p className="text-[11px] text-gray-600">
                 Nama varian otomatis dipakai sebagai <strong>satuan</strong> pada struk &amp; manajemen stok.
@@ -404,7 +404,7 @@ export function ProductFormPage() {
                   type="checkbox"
                   checked={noStock}
                   onChange={(e) => setNoStock(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#134E3E]"
+                  className="h-4 w-4 rounded accent-brand-primary"
                 />
                 Tanpa Stok
               </label>
@@ -458,7 +458,7 @@ export function ProductFormPage() {
                             prev.map((x, i) => (i === idx ? { ...x, sell_price: val } : x)),
                           )
                         }
-                        className="kasmini-input text-xs font-extrabold text-[#1F7A5A]"
+                        className="kasmini-input text-xs font-extrabold text-brand-emerald"
                       />
                     </div>
                   </>
@@ -500,7 +500,7 @@ export function ProductFormPage() {
                     { variant_name: '', barcode: '', unit: '', stock_qty: 0, cost_price: 0, sell_price: 0 },
                   ])
                 }
-                className="inline-flex items-center gap-1 rounded-xl bg-[#134E3E] px-3.5 py-2 text-xs font-bold text-white"
+                className="inline-flex items-center gap-1 rounded-xl bg-brand-primary px-3.5 py-2 text-xs font-bold text-white"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah Varian
               </button>
@@ -558,7 +558,7 @@ export function ProductFormPage() {
               type="button"
               onClick={() => setScannerOpen(true)}
               aria-label="Scan barcode dengan kamera"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-primary text-white"
             >
               <QrCode className="h-5 w-5" />
             </button>
@@ -577,7 +577,7 @@ export function ProductFormPage() {
             <button
               type="button"
               onClick={() => void handlePrintBarcode()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-5 py-2 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-5 py-2 text-xs font-bold text-white"
             >
               <Printer className="h-3.5 w-3.5" /> Cetak Barcode
             </button>
@@ -673,28 +673,28 @@ export function ProductFormPage() {
                         setAutoCosting(false);
                         setSellPrice(String(val));
                       }}
-                      className="kasmini-input font-extrabold text-[#1F7A5A]"
+                      className="kasmini-input font-extrabold text-brand-emerald"
                     />
                   </div>
                 </div>
 
                 {costingPreview && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#134E3E]/20 bg-[#E6F4EF]/60 px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-primary/20 bg-brand-mint/60 px-4 py-3 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Calculator className="h-4 w-4 shrink-0 text-[#134E3E]" />
+                      <Calculator className="h-4 w-4 shrink-0 text-brand-primary" />
                       <div className="min-w-0">
-                        <p className="font-extrabold text-[#134E3E] truncate">
+                        <p className="font-extrabold text-brand-primary truncate">
                           Patokan Untung Toko: {costingPreview.applied_rule_name}
                         </p>
                         <p className="text-[11px] text-gray-600">
-                          Saran Harga Jual: <strong className="text-[#134E3E]">{formatRp(costingPreview.sell_price)}</strong>
+                          Saran Harga Jual: <strong className="text-brand-primary">{formatRp(costingPreview.sell_price)}</strong>
                           {canViewCost && costingPreview.sell_price > 0 && (
                             <span> • Untung {formatRp(costingPreview.margin_rp)} ({(costingPreview.margin_bps / 100).toFixed(1)}%)</span>
                           )}
                         </p>
                       </div>
                     </div>
-                    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-bold text-[#134E3E]">
+                    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-bold text-brand-primary">
                       <input
                         type="checkbox"
                         checked={autoCosting}
@@ -705,7 +705,7 @@ export function ProductFormPage() {
                             setSellPrice(String(costingPreview.sell_price));
                           }
                         }}
-                        className="h-4 w-4 rounded accent-[#134E3E]"
+                        className="h-4 w-4 rounded accent-brand-primary"
                       />
                       Ikuti Saran Harga
                     </label>
@@ -733,7 +733,7 @@ export function ProductFormPage() {
           <button
             type="submit"
             disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-60 transition"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-primary py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-brand-dark disabled:opacity-60 transition"
           >
             <Save className="h-4 w-4" />
             <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
@@ -768,7 +768,7 @@ export function ProductFormPage() {
             className="kasmini-input"
             autoFocus
           /></div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Simpan
           </button>
         </form>

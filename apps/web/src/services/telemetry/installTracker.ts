@@ -192,6 +192,6 @@ export async function reportAppInstallHeartbeat(options?: {
     // Silent fail: tidak pernah mengganggu operasional kasir offline
     return false;
   } finally {
-    if (timer !== null) window.clearTimeout(timer);
+    if (timer !== null) globalThis.clearTimeout(timer);
   }
 }

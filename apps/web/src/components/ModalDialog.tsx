@@ -94,7 +94,7 @@ export function ModalDialog({
       <div
         className={`w-full ${widthClass} max-h-[90dvh] flex flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-black/5 sm:rounded-2xl`}
       >
-        <div className="shrink-0 bg-[#134E3E] px-4 pb-3.5 pt-2.5 text-white sm:px-6 sm:py-4">
+        <div className="shrink-0 bg-brand-primary px-4 pb-3.5 pt-2.5 text-white sm:px-6 sm:py-4">
           {/* M3 Bottom Sheet Drag Handle Indicator (Mobile only) */}
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/30 sm:hidden" />
           <div className="flex items-center justify-between gap-3">

@@ -263,7 +263,7 @@ export function TaxAssistantPage() {
                 type="button"
                 onClick={() => setTab(key)}
                 className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-                  tab === key ? 'bg-white text-[#134E3E] shadow' : 'text-white/90 hover:bg-white/10'
+                  tab === key ? 'bg-white text-brand-primary shadow' : 'text-white/90 hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -289,7 +289,7 @@ export function TaxAssistantPage() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="kasmini-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Omzet Bruto YTD ({selectedYear})</p>
-                <p className="mt-1 text-lg font-black text-[#134E3E]">
+                <p className="mt-1 text-lg font-black text-brand-primary">
                   {formatRp(worksheet.annual_gross_turnover)}
                 </p>
                 <p className="text-[10px] text-gray-400">Netto non-void, di luar PPN</p>
@@ -305,7 +305,7 @@ export function TaxAssistantPage() {
               </div>
               <div className="kasmini-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">PPN Keluaran − Masukan</p>
-                <p className="mt-1 text-lg font-black text-[#1F7A5A]">
+                <p className="mt-1 text-lg font-black text-brand-emerald">
                   {profile.is_pkp || profile.tax_scheme === 'PKP_UMUM'
                     ? formatRp(worksheet.annual_vat_net)
                     : 'Non-PKP (Rp. 0)'}
@@ -319,7 +319,7 @@ export function TaxAssistantPage() {
               <div className="kasmini-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Skema &amp; Sisa Masa UMKM</p>
                 <p className="mt-1 text-sm font-black text-gray-900">{profile.tax_scheme}</p>
-                <p className="text-[10px] text-[#134E3E] font-semibold">
+                <p className="text-[10px] text-brand-primary font-semibold">
                   {worksheet.umkm_remaining_years !== null
                     ? `Sisa hak PP 55/2022: ~${worksheet.umkm_remaining_years} tahun lagi`
                     : 'Pembukuan & Tarif Umum / PKP'}
@@ -331,10 +331,10 @@ export function TaxAssistantPage() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="kasmini-card space-y-2.5 p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-extrabold uppercase text-[#134E3E]">
+                  <h2 className="text-xs font-extrabold uppercase text-brand-primary">
                     Batas Bebas PPh UMKM Orang Pribadi (PP 55/2022)
                   </h2>
-                  <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-xs font-black text-[#134E3E]">
+                  <span className="rounded-full bg-brand-mint px-2.5 py-0.5 text-xs font-black text-brand-primary">
                     {worksheet.exempt_progress_pct}%
                   </span>
                 </div>
@@ -343,7 +343,7 @@ export function TaxAssistantPage() {
                     className={`h-full rounded-full transition-all ${
                       worksheet.annual_gross_turnover > UMKM_OP_EXEMPT_THRESHOLD_RP
                         ? 'bg-amber-500'
-                        : 'bg-[#1F7A5A]'
+                        : 'bg-brand-emerald'
                     }`}
                     style={{ width: `${Math.min(100, worksheet.exempt_progress_pct)}%` }}
                   />
@@ -353,7 +353,7 @@ export function TaxAssistantPage() {
                     worksheet.annual_gross_turnover <= UMKM_OP_EXEMPT_THRESHOLD_RP ? (
                       <>
                         Sisa kuota bebas pajak tahun {selectedYear}:{' '}
-                        <strong className="text-[#1F7A5A]">
+                        <strong className="text-brand-emerald">
                           {formatRp(UMKM_OP_EXEMPT_THRESHOLD_RP - worksheet.annual_gross_turnover)}
                         </strong>{' '}
                         dari batas Rp. 500,000,000. PPh Final saat ini <strong>Rp. 0 (Bebas Pajak)</strong>.
@@ -389,7 +389,7 @@ export function TaxAssistantPage() {
                 <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100">
                   <div
                     className={`h-full rounded-full transition-all ${
-                      worksheet.pkp_progress_pct >= 80 ? 'bg-[#E5484D]' : 'bg-[#134E3E]'
+                      worksheet.pkp_progress_pct >= 80 ? 'bg-[#E5484D]' : 'bg-brand-primary'
                     }`}
                     style={{ width: `${Math.min(100, worksheet.pkp_progress_pct)}%` }}
                   />
@@ -407,7 +407,7 @@ export function TaxAssistantPage() {
             {/* Store Tax Profile Form */}
             <form onSubmit={handleSaveProfile} className="kasmini-card space-y-4 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+                <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
                   <Building2 className="h-4 w-4" /> Pengaturan Profil Wajib Pajak Toko
                 </h2>
                 {!isReadOnly && (
@@ -419,7 +419,7 @@ export function TaxAssistantPage() {
                           ? (profile.use_pmk131_dpp ? 1100 : 1200)
                           : 0,
                       )}
-                      className="rounded-full bg-[#E6F4EF] px-3.5 py-1.5 text-xs font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                      className="rounded-full bg-brand-mint px-3.5 py-1.5 text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                     >
                       Sinkronkan Tarif PPN ke Kasir ({profile.is_pkp || profile.tax_scheme === 'PKP_UMUM' ? (profile.use_pmk131_dpp ? '11%' : '12%') : '0%'})
                     </button>
@@ -509,7 +509,7 @@ export function TaxAssistantPage() {
                       disabled={isReadOnly}
                       checked={profile.is_pkp}
                       onChange={(e) => setProfile((p) => ({ ...p, is_pkp: e.target.checked }))}
-                      className="h-4 w-4 rounded accent-[#134E3E]"
+                      className="h-4 w-4 rounded accent-brand-primary"
                     />
                     Status Pengusaha Kena Pajak (PKP — Pungut PPN)
                   </label>
@@ -519,7 +519,7 @@ export function TaxAssistantPage() {
                       disabled={isReadOnly}
                       checked={profile.use_pmk131_dpp}
                       onChange={(e) => setProfile((p) => ({ ...p, use_pmk131_dpp: e.target.checked }))}
-                      className="h-4 w-4 rounded accent-[#134E3E]"
+                      className="h-4 w-4 rounded accent-brand-primary"
                     />
                     Gunakan DPP Nilai Lain 11/12 × 12% (PMK 131/2024)
                   </label>
@@ -529,7 +529,7 @@ export function TaxAssistantPage() {
               {!isReadOnly && (
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#134E3E] px-6 py-2.5 text-xs font-extrabold text-white shadow hover:bg-[#0E3B2F]"
+                  className="inline-flex items-center gap-2 rounded-full bg-brand-primary px-6 py-2.5 text-xs font-extrabold text-white shadow hover:bg-brand-dark"
                 >
                   <Save className="h-4 w-4" /> Simpan Profil Pajak Toko
                 </button>
@@ -543,7 +543,7 @@ export function TaxAssistantPage() {
           <div className="space-y-4">
             <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
-                <h2 className="text-sm font-extrabold text-[#134E3E]">
+                <h2 className="text-sm font-extrabold text-brand-primary">
                   Lampiran Daftar Peredaran Bruto &amp; PPh Final UMKM ({selectedYear})
                 </h2>
                 <p className="text-xs text-gray-500">
@@ -557,7 +557,7 @@ export function TaxAssistantPage() {
                     const f = exportPp55AnnualCsv(selectedYear, profile, worksheet.rows);
                     showToast(`Lampiran SPT PP 55/2022 diunduh: ${f}`);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-4 py-2 text-xs font-extrabold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-4 py-2 text-xs font-extrabold text-white"
                 >
                   <Download className="h-3.5 w-3.5" /> Export CSV Lampiran SPT
                 </button>
@@ -566,7 +566,7 @@ export function TaxAssistantPage() {
                   onClick={() =>
                     printTaxWorksheetHtml(selectedYear, profile, worksheet.rows, worksheet, expenses)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EF] px-4 py-2 text-xs font-extrabold text-[#134E3E]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-mint px-4 py-2 text-xs font-extrabold text-brand-primary"
                 >
                   <Printer className="h-3.5 w-3.5" /> Cetak Kertas Kerja SPT
                 </button>
@@ -596,9 +596,9 @@ export function TaxAssistantPage() {
                         <p className="text-[10px] font-normal text-gray-400">JT: {r.due_date_pph}</p>
                       </td>
                       <td className="px-3.5 py-3 text-right font-semibold">{r.tx_count}</td>
-                      <td className="px-3.5 py-3 text-right font-bold text-[#134E3E]">{formatRp(r.gross_turnover)}</td>
+                      <td className="px-3.5 py-3 text-right font-bold text-brand-primary">{formatRp(r.gross_turnover)}</td>
                       <td className="px-3.5 py-3 text-right text-gray-600">{formatRp(r.cumulative_turnover)}</td>
-                      <td className="px-3.5 py-3 text-right text-[#1F7A5A]">{formatRp(r.exempt_portion)}</td>
+                      <td className="px-3.5 py-3 text-right text-brand-emerald">{formatRp(r.exempt_portion)}</td>
                       <td className="px-3.5 py-3 text-right font-semibold">{formatRp(r.taxable_turnover)}</td>
                       <td className="px-3.5 py-3 text-right font-extrabold text-amber-700">
                         {formatRp(r.pph_final_due)}
@@ -612,7 +612,7 @@ export function TaxAssistantPage() {
                             <p className="mt-0.5 font-mono text-[10px] text-gray-500">NTPN: {r.payment.ntpn}</p>
                           </div>
                         ) : r.pph_final_due === 0 ? (
-                          <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                          <span className="rounded-full bg-brand-mint px-2.5 py-0.5 text-[10px] font-extrabold text-brand-primary">
                             {r.gross_turnover === 0 ? 'NIHIL' : 'BEBAS PAJAK'}
                           </span>
                         ) : (
@@ -626,7 +626,7 @@ export function TaxAssistantPage() {
                           <button
                             type="button"
                             onClick={() => openNtpnModal(r)}
-                            className="rounded-lg bg-[#E6F4EF] px-2.5 py-1 text-[11px] font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white"
+                            className="rounded-lg bg-brand-mint px-2.5 py-1 text-[11px] font-bold text-brand-primary hover:bg-brand-primary hover:text-white"
                           >
                             Catat NTPN
                           </button>
@@ -635,7 +635,7 @@ export function TaxAssistantPage() {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="bg-[#E6F4EF]/70 font-extrabold text-[#134E3E]">
+                <tfoot className="bg-brand-mint/70 font-extrabold text-brand-primary">
                   <tr>
                     <td className="px-3.5 py-3" colSpan={2}>
                       TOTAL TAHUN {selectedYear}
@@ -658,7 +658,7 @@ export function TaxAssistantPage() {
         {/* ── TAB 3: PPN KELUARAN & MASUKAN (PMK 131/2024 — CORETAX) ───────── */}
         {tab === 'ppn' && (
           <div className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#134E3E]/20 bg-[#E6F4EF]/60 p-4 text-xs text-[#134E3E]">
+            <div className="flex items-start gap-2.5 rounded-2xl border border-brand-primary/20 bg-brand-mint/60 p-4 text-xs text-brand-primary">
               <Info className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
                 <p className="font-extrabold">
@@ -673,11 +673,11 @@ export function TaxAssistantPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="kasmini-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Total PPN Keluaran ({selectedYear})</p>
-                <p className="mt-1 text-xl font-black text-[#134E3E]">{formatRp(worksheet.annual_vat_output)}</p>
+                <p className="mt-1 text-xl font-black text-brand-primary">{formatRp(worksheet.annual_vat_output)}</p>
               </div>
               <div className="kasmini-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Total PPN Masukan Dikreditkan</p>
-                <p className="mt-1 text-xl font-black text-[#1F7A5A]">{formatRp(worksheet.annual_vat_input)}</p>
+                <p className="mt-1 text-xl font-black text-brand-emerald">{formatRp(worksheet.annual_vat_input)}</p>
               </div>
               <div className="kasmini-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">PPN Kurang / (Lebih) Bayar</p>
@@ -700,7 +700,7 @@ export function TaxAssistantPage() {
                   <button
                     type="button"
                     onClick={() => setAddVatOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-4 py-2 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-4 py-2 text-xs font-bold text-white"
                   >
                     <Plus className="h-3.5 w-3.5" /> Catat Faktur PPN Masukan
                   </button>
@@ -711,7 +711,7 @@ export function TaxAssistantPage() {
                     const f = exportVatCoretaxCsv(selectedYear, profile, worksheet.rows, inputVats);
                     showToast(`Rekap PPN Coretax diunduh: ${f}`);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EF] px-4 py-2 text-xs font-extrabold text-[#134E3E]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-mint px-4 py-2 text-xs font-extrabold text-brand-primary"
                 >
                   <Download className="h-3.5 w-3.5" /> Export CSV Coretax
                 </button>
@@ -738,15 +738,15 @@ export function TaxAssistantPage() {
                       <td className="px-3.5 py-2.5 font-bold text-gray-900">{r.month_label}</td>
                       <td className="px-3.5 py-2.5 text-right">{formatRp(r.gross_turnover)}</td>
                       <td className="px-3.5 py-2.5 text-right text-gray-600">{formatRp(r.vat_dpp_nilai_lain)}</td>
-                      <td className="px-3.5 py-2.5 text-right font-bold text-[#134E3E]">{formatRp(r.vat_output)}</td>
-                      <td className="px-3.5 py-2.5 text-right text-[#1F7A5A]">{formatRp(r.vat_input)}</td>
+                      <td className="px-3.5 py-2.5 text-right font-bold text-brand-primary">{formatRp(r.vat_output)}</td>
+                      <td className="px-3.5 py-2.5 text-right text-brand-emerald">{formatRp(r.vat_input)}</td>
                       <td className="px-3.5 py-2.5 text-right font-extrabold text-amber-700">{formatRp(r.vat_net_payable)}</td>
                       <td className="px-3.5 py-2.5 text-gray-500">{r.due_date_ppn}</td>
                       <td className="px-3.5 py-2.5 text-right">
                         {profile.tax_scheme === 'PKP_UMUM' ? (
                           <div className="flex items-center justify-end gap-2">
                             {r.payment?.status === 'PAID' && (
-                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-brand-primary">
                                 Lunas {r.payment.ntpn ? `(${r.payment.ntpn})` : ''}
                               </span>
                             )}
@@ -754,7 +754,7 @@ export function TaxAssistantPage() {
                               <button
                                 type="button"
                                 onClick={() => openNtpnModal(r)}
-                                className="rounded-full bg-[#E6F4EF] px-3 py-1 text-[11px] font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                                className="rounded-full bg-brand-mint px-3 py-1 text-[11px] font-extrabold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                               >
                                 {r.payment?.ntpn ? 'Edit NTPN' : 'Catat NTPN PPN'}
                               </button>
@@ -785,14 +785,14 @@ export function TaxAssistantPage() {
                     <div key={v.id} className="flex items-center justify-between py-2.5 text-xs">
                       <div>
                         <p className="font-bold text-gray-900">
-                          {v.supplier_name} • <span className="font-mono text-[#134E3E]">{v.invoice_no}</span>
+                          {v.supplier_name} • <span className="font-mono text-brand-primary">{v.invoice_no}</span>
                         </p>
                         <p className="text-[11px] text-gray-500">
                           {v.invoice_date} • NPWP: {v.supplier_npwp || '-'} • DPP {formatRp(v.dpp_amount)}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-extrabold text-[#1F7A5A]">{formatRp(v.vat_amount)}</span>
+                        <span className="font-extrabold text-brand-emerald">{formatRp(v.vat_amount)}</span>
                         {!isReadOnly && (
                           <button
                             type="button"
@@ -821,7 +821,7 @@ export function TaxAssistantPage() {
         {tab === 'fiscal' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="kasmini-card space-y-3 p-5 text-sm">
-              <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
                 <FileCheck2 className="h-4 w-4" /> Rekonsiliasi Laba Rugi Fiskal ({selectedYear})
               </h2>
               <div className="divide-y divide-gray-100 space-y-2">
@@ -845,7 +845,7 @@ export function TaxAssistantPage() {
                   <span>Biaya Pribadi / Non-Usaha</span>
                   <span className="font-semibold">{formatRp(fiscalSummary.nonDeductible)}</span>
                 </div>
-                <div className="flex justify-between rounded-xl bg-[#E6F4EF] px-3 py-3 font-black text-[#134E3E]">
+                <div className="flex justify-between rounded-xl bg-brand-mint px-3 py-3 font-black text-brand-primary">
                   <span>Penghasilan Neto Fiskal (Estimasi Pembukuan)</span>
                   <span>{formatRp(fiscalSummary.fiscalNetProfit)}</span>
                 </div>
@@ -856,30 +856,30 @@ export function TaxAssistantPage() {
             </div>
 
             <div className="kasmini-card space-y-3 p-5">
-              <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
                 <CalendarCheck className="h-4 w-4" /> Jadwal &amp; Panduan Lapor Coretax DJP
               </h2>
               <ul className="space-y-2.5 text-xs text-gray-700">
                 <li className="rounded-xl bg-[#F4F6F8] p-3">
-                  <p className="font-extrabold text-[#134E3E]">1. Setor PPh Final UMKM — Maks. Tgl 15 Bulan Berikutnya</p>
+                  <p className="font-extrabold text-brand-primary">1. Setor PPh Final UMKM — Maks. Tgl 15 Bulan Berikutnya</p>
                   <p className="mt-0.5 text-gray-600">
                     Buat kode billing mandiri di Coretax dengan <strong>KAP 411128 / KJS 420</strong> sebesar 0,5% dari omzet kena pajak bulan lalu, lalu simpan nomor <strong>NTPN</strong> di Tab 2.
                   </p>
                 </li>
                 <li className="rounded-xl bg-[#F4F6F8] p-3">
-                  <p className="font-extrabold text-[#134E3E]">2. SPT Masa PPN (Khusus PKP) — Akhir Bulan Berikutnya</p>
+                  <p className="font-extrabold text-brand-primary">2. SPT Masa PPN (Khusus PKP) — Akhir Bulan Berikutnya</p>
                   <p className="mt-0.5 text-gray-600">
                     Laporkan Faktur Digunggung Pedagang Eceran (kode <strong>04</strong>, DPP Nilai Lain 11/12) &amp; kreditkan PPN Masukan supplier. Setor kurang bayar dengan <strong>KAP 411211 / KJS 100</strong>.
                   </p>
                 </li>
                 <li className="rounded-xl bg-[#F4F6F8] p-3">
-                  <p className="font-extrabold text-[#134E3E]">3. SPT Tahunan Orang Pribadi — Maks. 31 Maret {selectedYear + 1}</p>
+                  <p className="font-extrabold text-brand-primary">3. SPT Tahunan Orang Pribadi — Maks. 31 Maret {selectedYear + 1}</p>
                   <p className="mt-0.5 text-gray-600">
                     Unduh <strong>CSV Lampiran SPT PP 55/2022</strong> dari Tab 2 untuk melampirkan rekap omzet 12 bulan &amp; daftar NTPN setor sendiri.
                   </p>
                 </li>
                 <li className="rounded-xl bg-[#F4F6F8] p-3">
-                  <p className="font-extrabold text-[#134E3E]">4. SPT Tahunan Badan (CV/PT) — Maks. 30 April {selectedYear + 1}</p>
+                  <p className="font-extrabold text-brand-primary">4. SPT Tahunan Badan (CV/PT) — Maks. 30 April {selectedYear + 1}</p>
                   <p className="mt-0.5 text-gray-600">
                     Lampirkan Laporan Laba Rugi (Menu Laporan → Laba Rugi) &amp; Rekap Omzet 12 bulan.
                   </p>
@@ -897,7 +897,7 @@ export function TaxAssistantPage() {
         title={`Catat Bukti Setor Pajak — ${ntpnModalRow?.month_label ?? ''} ${selectedYear}`}
       >
         <form onSubmit={handleSaveNtpn} className="space-y-3.5">
-          <div className="rounded-xl bg-[#E6F4EF] p-3 text-xs text-[#134E3E]">
+          <div className="rounded-xl bg-brand-mint p-3 text-xs text-brand-primary">
             <p className="font-extrabold">
               KAP {profile.tax_scheme === 'PKP_UMUM' ? '411211' : '411128'} / KJS{' '}
               {profile.tax_scheme === 'PKP_UMUM' ? '100' : '420'}
@@ -948,7 +948,7 @@ export function TaxAssistantPage() {
                 required
                 value={paidAmount}
                 onValueChange={(val) => setPaidAmount(String(val))}
-                className="kasmini-input font-extrabold text-[#134E3E]"
+                className="kasmini-input font-extrabold text-brand-primary"
               />
             </div>
             <div>
@@ -977,7 +977,7 @@ export function TaxAssistantPage() {
               className="kasmini-input"
             />
           </div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
             Simpan Bukti Setor &amp; NTPN
           </button>
         </form>
@@ -1048,7 +1048,7 @@ export function TaxAssistantPage() {
                 required
                 value={vatAmount}
                 onValueChange={(val) => setVatAmount(String(val))}
-                className="kasmini-input font-extrabold text-[#1F7A5A]"
+                className="kasmini-input font-extrabold text-brand-emerald"
               />
             </div>
           </div>
@@ -1057,7 +1057,7 @@ export function TaxAssistantPage() {
               type="checkbox"
               checked={vatCreditable}
               onChange={(e) => setVatCreditable(e.target.checked)}
-              className="h-4 w-4 rounded accent-[#134E3E]"
+              className="h-4 w-4 rounded accent-brand-primary"
             />
             Dapat dikreditkan terhadap PPN Keluaran
           </label>
@@ -1067,7 +1067,7 @@ export function TaxAssistantPage() {
             onChange={(e) => setVatNotes(e.target.value)}
             className="kasmini-input text-xs"
           /></div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
             Simpan Faktur PPN Masukan
           </button>
         </form>

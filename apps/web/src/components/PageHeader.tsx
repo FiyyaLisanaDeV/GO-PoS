@@ -54,7 +54,7 @@ export function PageHeader({
 
   return (
     <header
-      className={`text-white ${curved ? 'kasmini-header-curve pb-3.5' : 'bg-[#134E3E] pb-3'} pt-2.5 px-3.5 sm:px-4 sticky top-0 z-20`}
+      className={`text-white ${curved ? 'kasmini-header-curve pb-3.5' : 'bg-brand-primary pb-3'} pt-2.5 px-3.5 sm:px-4 sticky top-0 z-20`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">

@@ -922,8 +922,8 @@ export function CashierPage() {
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3 p-3.5 sm:p-4 xl:grid xl:grid-cols-[1fr_390px] xl:items-start xl:gap-5">
         {/* Notifikasi Diskon Disetujui Jarak Jauh oleh Pemilik */}
         {approvedRemoteDiscount && (
-          <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 border-l-4 border-[#1F7A5A] bg-emerald-50 px-4 py-3 text-xs xl:col-span-2">
-            <span className="font-extrabold text-[#134E3E]">
+          <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 border-l-4 border-brand-emerald bg-emerald-50 px-4 py-3 text-xs xl:col-span-2">
+            <span className="font-extrabold text-brand-primary">
               Potongan harga telah disetujui oleh Pemilik Toko ({approvedRemoteDiscount.reason_note})
             </span>
             <button
@@ -963,7 +963,7 @@ export function CashierPage() {
                 setPaidAmount(restoredTotal);
                 setCheckoutOpen(true);
               }}
-              className="rounded-full bg-[#1F7A5A] px-4 py-1.5 font-extrabold text-white"
+              className="rounded-full bg-brand-emerald px-4 py-1.5 font-extrabold text-white"
             >
               Lanjutkan Bayar
             </button>
@@ -975,14 +975,14 @@ export function CashierPage() {
           {/* 1. KARTU CHECKOUT UTAMA — PALING ATAS & TOMBOL BESAR MUDAH DIJANGKAU */}
           <section
             aria-label="Ringkasan dan Tombol Checkout"
-            className="kasmini-card border border-[#134E3E]/20 bg-white p-3.5 sm:p-4"
+            className="kasmini-card border border-brand-primary/20 bg-white p-3.5 sm:p-4"
           >
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
                   Total Tagihan ({totalItems} barang)
                 </p>
-                <p className="mt-0.5 text-2xl font-black tabular-nums tracking-tight text-[#134E3E] sm:text-3xl">
+                <p className="mt-0.5 text-2xl font-black tabular-nums tracking-tight text-brand-primary sm:text-3xl">
                   {formatRp(grandTotal)}
                 </p>
               </div>
@@ -991,11 +991,11 @@ export function CashierPage() {
                   <button
                     type="button"
                     onClick={handleParkCurrentCart}
-                    className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#E6F4EF] px-2.5 text-xs font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                    className="inline-flex h-9 items-center gap-1 rounded-xl bg-brand-mint px-2.5 text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                   >
                     <PauseCircle className="h-3.5 w-3.5" />
                     <span>Tunda</span>
-                    <kbd className="hidden rounded bg-white/70 px-1 font-mono text-[10px] text-[#134E3E] sm:inline">F6</kbd>
+                    <kbd className="hidden rounded bg-white/70 px-1 font-mono text-[10px] text-brand-primary sm:inline">F6</kbd>
                   </button>
                   <button
                     type="button"
@@ -1017,7 +1017,7 @@ export function CashierPage() {
                 void openCheckoutModal();
               }}
               disabled={cart.length === 0}
-              className="mt-3 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#134E3E] px-4 text-base font-extrabold text-white shadow-md shadow-[#134E3E]/25 transition hover:bg-[#0E3B2F] active:scale-[0.99] disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none"
+              className="mt-3 flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand-primary px-4 text-base font-extrabold text-white shadow-md shadow-brand-primary/25 transition hover:bg-brand-dark active:scale-[0.99] disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none"
             >
               <ShoppingBag className="h-5 w-5 shrink-0" />
               <span className="tabular-nums">
@@ -1035,9 +1035,9 @@ export function CashierPage() {
           <div className="kasmini-card hidden divide-y divide-gray-100 text-xs xl:block">
             <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-[#134E3E]" />
+                <Clock className="h-4 w-4 shrink-0 text-brand-primary" />
                 {activeShift ? (
-                  <span className="truncate font-bold text-[#134E3E]">
+                  <span className="truncate font-bold text-brand-primary">
                     Kasir Aktif • Modal: {formatRp(activeShift.opening_cash)}
                   </span>
                 ) : (
@@ -1058,7 +1058,7 @@ export function CashierPage() {
                   <button
                     type="button"
                     onClick={() => setOpenShiftModal(true)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#134E3E] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#0E3B2F]"
+                    className="inline-flex items-center gap-1 rounded-full bg-brand-primary px-3 py-1.5 text-[11px] font-bold text-white hover:bg-brand-dark"
                   >
                     <span>Buka Kasir</span>
                     <kbd className="rounded bg-white/20 px-1 font-mono text-[10px]">F10</kbd>
@@ -1082,7 +1082,7 @@ export function CashierPage() {
             </div>
 
             <div className="flex items-center gap-2 px-3.5 py-2.5">
-              <User className="h-4 w-4 shrink-0 text-[#134E3E]" />
+              <User className="h-4 w-4 shrink-0 text-brand-primary" />
               <select
                 aria-label="Pilih pembeli desktop"
                 value={selectedCustomerId ?? ''}
@@ -1103,7 +1103,7 @@ export function CashierPage() {
                 type="button"
                 aria-label="Tambah pembeli baru"
                 onClick={() => setQuickCustOpen(true)}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-mint text-brand-primary hover:bg-brand-primary hover:text-white transition"
               >
                 <UserPlus className="h-4 w-4" />
               </button>
@@ -1124,7 +1124,7 @@ export function CashierPage() {
             className="flex items-center gap-2"
           >
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#134E3E]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-primary" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -1147,7 +1147,7 @@ export function CashierPage() {
                 }}
                 placeholder="Cari nama / kode (BRG-001) / barcode..."
                 aria-label="Cari barang, kode barang, atau scan barcode"
-                className="h-12 w-full rounded-2xl border-2 border-[#134E3E]/25 bg-white pl-11 pr-10 text-sm font-semibold text-gray-900 shadow-xs focus:border-[#134E3E] focus:outline-none sm:pr-14"
+                className="h-12 w-full rounded-2xl border-2 border-brand-primary/25 bg-white pl-11 pr-10 text-sm font-semibold text-gray-900 shadow-xs focus:border-brand-primary focus:outline-none sm:pr-14"
               />
               {searchQuery ? (
                 <button
@@ -1163,7 +1163,7 @@ export function CashierPage() {
                   <X className="h-4 w-4" />
                 </button>
               ) : (
-                <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md bg-[#E6F4EF] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E] sm:inline-block">
+                <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md bg-brand-mint px-2 py-0.5 font-mono text-[10px] font-extrabold text-brand-primary sm:inline-block">
                   F1
                 </kbd>
               )}
@@ -1173,7 +1173,7 @@ export function CashierPage() {
               tabIndex={-1}
               onClick={() => setScannerOpen(true)}
               aria-label="Buka kamera pemindai barcode"
-              className="flex h-12 shrink-0 items-center gap-1.5 rounded-2xl bg-[#134E3E] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#0E3B2F] active:scale-[0.98] transition"
+              className="flex h-12 shrink-0 items-center gap-1.5 rounded-2xl bg-brand-primary px-4 text-xs font-extrabold text-white shadow-xs hover:bg-brand-dark active:scale-[0.98] transition"
             >
               <ScanBarcode className="h-5 w-5" />
               <span>Scan</span>
@@ -1182,7 +1182,7 @@ export function CashierPage() {
 
           {/* Panel Hasil Pencarian Melayang (Navigasi Panah Atas/Bawah + Enter) */}
           {searchQuery.trim() !== '' && (
-            <div className="absolute left-0 right-0 top-[calc(100%+0.4rem)] max-h-80 overflow-y-auto rounded-2xl border border-[#134E3E]/20 bg-white p-2 shadow-2xl">
+            <div className="absolute left-0 right-0 top-[calc(100%+0.4rem)] max-h-80 overflow-y-auto rounded-2xl border border-brand-primary/20 bg-white p-2 shadow-2xl">
               {searchResults.length === 0 ? (
                 <div className="px-4 py-6 text-center text-xs text-gray-500">
                   Barang dengan kata kunci atau kode <strong>&ldquo;{searchQuery}&rdquo;</strong> tidak ditemukan.
@@ -1208,14 +1208,14 @@ export function CashierPage() {
                           isOutOfStock
                             ? 'bg-red-50/50 hover:bg-red-50'
                             : isSelected
-                              ? 'bg-[#E6F4EF] ring-1 ring-[#134E3E]/30'
-                              : 'hover:bg-[#E6F4EF]/50'
+                              ? 'bg-brand-mint ring-1 ring-brand-primary/30'
+                              : 'hover:bg-brand-mint/50'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {prod.sku_code && (
-                              <span className="rounded bg-[#134E3E] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                              <span className="rounded bg-brand-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                                 {prod.sku_code}
                               </span>
                             )}
@@ -1226,7 +1226,7 @@ export function CashierPage() {
                               </span>
                             )}
                             {prod.has_variants && (
-                              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#134E3E]">
+                              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-brand-primary">
                                 Pilih Ukuran/Varian
                               </span>
                             )}
@@ -1250,11 +1250,11 @@ export function CashierPage() {
                               Belum Ada Harga
                             </span>
                           ) : (
-                            <span className="block text-sm font-extrabold text-[#1F7A5A]">
+                            <span className="block text-sm font-extrabold text-brand-emerald">
                               {formatProductPriceSummary(prod)}
                             </span>
                           )}
-                          <span className={`text-[10px] font-bold ${isOutOfStock ? 'text-[#E5484D]' : 'text-[#134E3E]'}`}>
+                          <span className={`text-[10px] font-bold ${isOutOfStock ? 'text-[#E5484D]' : 'text-brand-primary'}`}>
                             {isOutOfStock
                               ? 'Tidak Bisa Ditransaksikan'
                               : isSelected
@@ -1276,9 +1276,9 @@ export function CashierPage() {
           {/* Baris Status Shift Laci */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
-              <Clock className="h-4 w-4 shrink-0 text-[#134E3E]" />
+              <Clock className="h-4 w-4 shrink-0 text-brand-primary" />
               {activeShift ? (
-                <span className="truncate font-bold text-[#134E3E]">
+                <span className="truncate font-bold text-brand-primary">
                   Kasir Aktif • Modal: {formatRp(activeShift.opening_cash)}
                 </span>
               ) : (
@@ -1301,7 +1301,7 @@ export function CashierPage() {
                 <button
                   type="button"
                   onClick={() => setOpenShiftModal(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#134E3E] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#0E3B2F]"
+                  className="inline-flex items-center gap-1 rounded-full bg-brand-primary px-3 py-1.5 text-[11px] font-bold text-white hover:bg-brand-dark"
                 >
                   <span>Buka Kasir</span>
                   <kbd className="hidden rounded bg-white/20 px-1 font-mono text-[10px] sm:inline">F10</kbd>
@@ -1326,7 +1326,7 @@ export function CashierPage() {
 
           {/* Baris Pilih Pembeli */}
           <div className="flex items-center gap-2 px-3.5 py-2.5">
-            <User className="h-4 w-4 shrink-0 text-[#134E3E]" />
+            <User className="h-4 w-4 shrink-0 text-brand-primary" />
             <label htmlFor="cashier-customer" className="shrink-0 text-xs font-bold text-gray-600">
               Pembeli <kbd className="hidden rounded bg-gray-100 px-1 font-mono text-[10px] sm:inline">F4</kbd>:
             </label>
@@ -1354,7 +1354,7 @@ export function CashierPage() {
               aria-label="Tambah pembeli baru"
               title="Tambah pembeli baru"
               onClick={() => setQuickCustOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-3 py-2 text-xs font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-mint px-3 py-2 text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-white transition"
             >
               <UserPlus className="h-4 w-4" />
               <span className="hidden sm:inline">Pembeli Baru</span>
@@ -1363,7 +1363,7 @@ export function CashierPage() {
 
           {/* Panduan Pintasan Keyboard (Hanya Desktop/Laptop) */}
           <div className="hidden flex-wrap items-center gap-1.5 px-3.5 py-2 text-[11px] text-gray-600 sm:flex">
-            <span className="inline-flex items-center gap-1 font-bold text-[#134E3E]">
+            <span className="inline-flex items-center gap-1 font-bold text-brand-primary">
               <Keyboard className="h-3.5 w-3.5" /> Pintasan:
             </span>
             {[
@@ -1409,9 +1409,9 @@ export function CashierPage() {
                 type="button"
                 tabIndex={-1}
                 onClick={sc.onClick}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#F4F6F8] px-2 py-0.5 font-semibold text-gray-700 hover:bg-[#E6F4EF] hover:text-[#134E3E] transition"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#F4F6F8] px-2 py-0.5 font-semibold text-gray-700 hover:bg-brand-mint hover:text-brand-primary transition"
               >
-                <kbd className="rounded bg-white px-1.5 py-0.2 font-mono text-[10px] font-extrabold text-[#134E3E] shadow-2xs">
+                <kbd className="rounded bg-white px-1.5 py-0.2 font-mono text-[10px] font-extrabold text-brand-primary shadow-2xs">
                   {sc.key}
                 </kbd>
                 <span>{sc.label}</span>
@@ -1427,13 +1427,13 @@ export function CashierPage() {
         >
           <div className="flex items-center justify-between gap-2 border-b border-gray-100 bg-[#F9FAFB] px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4 text-[#134E3E]" />
+              <ShoppingBag className="h-4 w-4 text-brand-primary" />
               <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-700">
                 Daftar Belanja ({totalItems} barang)
               </h2>
             </div>
             {cart.length > 0 && (
-              <span className="text-xs font-extrabold text-[#1F7A5A]">{formatRp(subtotal)}</span>
+              <span className="text-xs font-extrabold text-brand-emerald">{formatRp(subtotal)}</span>
             )}
           </div>
 
@@ -1462,7 +1462,7 @@ export function CashierPage() {
                             {item.unit}
                           </span>
                           {item.is_wholesale && (
-                            <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 text-[10px] font-extrabold text-[#1F7A5A]">
+                            <span className="rounded-full bg-brand-mint px-2 py-0.5 text-[10px] font-extrabold text-brand-emerald">
                               Harga Grosir Aktif
                             </span>
                           )}
@@ -1470,7 +1470,7 @@ export function CashierPage() {
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <span className="text-sm font-black text-[#1F7A5A]">{formatRp(lineNet)}</span>
+                        <span className="text-sm font-black text-brand-emerald">{formatRp(lineNet)}</span>
                         <button
                           type="button"
                           tabIndex={-1}
@@ -1556,7 +1556,7 @@ export function CashierPage() {
                             triggerHaptic('tap');
                             updateCartQty(item.key, item.qty + 1);
                           }}
-                          className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#134E3E] text-white hover:bg-[#0E3B2F] active:scale-95 transition"
+                          className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary text-white hover:bg-brand-dark active:scale-95 transition"
                         >
                           <Plus className="h-4 w-4" />
                         </button>
@@ -1627,7 +1627,7 @@ export function CashierPage() {
                 className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   vOutOfStock
                     ? 'border-red-200 bg-red-50/50 hover:bg-red-50'
-                    : 'border-gray-200 hover:border-[#134E3E] hover:bg-[#E6F4EF]/40 focus:border-[#134E3E] focus:bg-[#E6F4EF]/60'
+                    : 'border-gray-200 hover:border-brand-primary hover:bg-brand-mint/40 focus:border-brand-primary focus:bg-brand-mint/60'
                 }`}
               >
                 <div>
@@ -1650,7 +1650,7 @@ export function CashierPage() {
                     Belum Diberi Harga
                   </span>
                 ) : (
-                  <span className="font-extrabold text-[#1F7A5A]">{formatRp(v.sell_price)}</span>
+                  <span className="font-extrabold text-brand-emerald">{formatRp(v.sell_price)}</span>
                 )}
               </button>
             );
@@ -1724,7 +1724,7 @@ export function CashierPage() {
                       }}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                         orderType === opt.id
-                          ? 'bg-[#134E3E] text-white shadow-2xs'
+                          ? 'bg-brand-primary text-white shadow-2xs'
                           : 'border border-amber-200 bg-white text-amber-900 hover:bg-amber-100/60'
                       }`}
                     >
@@ -1743,7 +1743,7 @@ export function CashierPage() {
                       ? 'No. Meja / Nama (cth: Meja 04 - Rina)'
                       : 'Nama Pemesan / Driver (cth: Kak Budi)'
                   }
-                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 placeholder:text-gray-400 focus:border-[#134E3E] focus:outline-none"
+                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 placeholder:text-gray-400 focus:border-brand-primary focus:outline-none"
                 />
                 {orderType === 'DINE_IN' && (
                   <div className="flex shrink-0 flex-wrap gap-1">
@@ -1754,7 +1754,7 @@ export function CashierPage() {
                         onClick={() => setTableOrGuest(m)}
                         className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
                           tableOrGuest === m
-                            ? 'border-[#134E3E] bg-[#E6F4EF] text-[#134E3E]'
+                            ? 'border-brand-primary bg-brand-mint text-brand-primary'
                             : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
                         }`}
                       >
@@ -1807,7 +1807,7 @@ export function CashierPage() {
                             setItemNotes((prev) => ({ ...prev, [item.key]: e.target.value }))
                           }
                           placeholder="Catatan gelas/dapur (cth: Less Sugar, Less Ice)..."
-                          className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] text-gray-700 placeholder:text-gray-400 focus:border-[#134E3E] focus:outline-none"
+                          className="w-full rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] text-gray-700 placeholder:text-gray-400 focus:border-brand-primary focus:outline-none"
                         />
                         <div className="flex flex-wrap gap-1">
                           {['Less Sugar', 'Less Ice', 'No Ice', 'Hot', 'Pedas'].map((chip) => (
@@ -1815,7 +1815,7 @@ export function CashierPage() {
                               key={chip}
                               type="button"
                               onClick={() => appendNote(chip)}
-                              className="rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 hover:border-[#134E3E] hover:text-[#134E3E]"
+                              className="rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 hover:border-brand-primary hover:text-brand-primary"
                             >
                               + {chip}
                             </button>
@@ -1881,9 +1881,9 @@ export function CashierPage() {
           </div>
 
           {/* Total Tagihan */}
-          <div className="flex items-center justify-between rounded-2xl bg-[#E6F4EF] px-4 py-3 sm:px-5 sm:py-3.5">
-            <span className="text-sm font-bold text-[#134E3E]">Total Tagihan Pembeli</span>
-            <span className="text-xl font-black text-[#134E3E] sm:text-2xl">{formatRp(grandTotal)}</span>
+          <div className="flex items-center justify-between rounded-2xl bg-brand-mint px-4 py-3 sm:px-5 sm:py-3.5">
+            <span className="text-sm font-bold text-brand-primary">Total Tagihan Pembeli</span>
+            <span className="text-xl font-black text-brand-primary sm:text-2xl">{formatRp(grandTotal)}</span>
           </div>
 
           {/* 1. Uang Dibayarkan Pembeli + 2. Kotak Besar Uang Kembalian Tepat di Bawahnya */}
@@ -1903,7 +1903,7 @@ export function CashierPage() {
               onValueChange={setPaidAmount}
               autoFocus
               selectOnFocus
-              className="kasmini-input py-3 text-xl font-black text-[#134E3E]"
+              className="kasmini-input py-3 text-xl font-black text-brand-primary"
             />
 
             {/* INFORMASI UANG KEMBALIAN TEPAT DI BAWAH KOLOM UANG DIBAYARKAN PELANGGAN */}
@@ -1912,14 +1912,14 @@ export function CashierPage() {
               aria-live="polite"
               className={`flex items-center justify-between gap-4 rounded-2xl border-2 px-4 py-3 ${
                 changePreview >= 0
-                  ? 'border-[#1F7A5A]/30 bg-[#E6F4EF]'
+                  ? 'border-brand-emerald/30 bg-brand-mint'
                   : 'border-amber-300 bg-amber-50'
               }`}
             >
               <div className="min-w-0">
                 <p
                   className={`text-sm font-extrabold ${
-                    changePreview >= 0 ? 'text-[#134E3E]' : 'text-amber-900'
+                    changePreview >= 0 ? 'text-brand-primary' : 'text-amber-900'
                   }`}
                 >
                   {changePreview >= 0 ? 'Uang Kembalian Pelanggan' : 'Kurang Bayar (Cicilan / Bon)'}
@@ -1934,7 +1934,7 @@ export function CashierPage() {
               </div>
               <span
                 className={`shrink-0 text-2xl font-black ${
-                  changePreview >= 0 ? 'text-[#1F7A5A]' : 'text-amber-700'
+                  changePreview >= 0 ? 'text-brand-emerald' : 'text-amber-700'
                 }`}
               >
                 {formatRp(Math.abs(changePreview))}
@@ -1956,7 +1956,7 @@ export function CashierPage() {
                     setPaidAmount(amt);
                     paidInputRef.current?.focus();
                   }}
-                  className="rounded-xl bg-[#F2F4F5] px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-[#E6F4EF] hover:text-[#134E3E] transition"
+                  className="rounded-xl bg-[#F2F4F5] px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-brand-mint hover:text-brand-primary transition"
                 >
                   {i === 0 ? `Uang Pas [F3]` : formatRp(amt)}
                 </button>
@@ -1974,7 +1974,7 @@ export function CashierPage() {
                 id="payment-method-select"
                 value={paymentMethodId}
                 onChange={(e) => setPaymentMethodId(e.target.value)}
-                className="kasmini-input text-sm font-bold text-[#134E3E]"
+                className="kasmini-input text-sm font-bold text-brand-primary"
               >
                 {paymentMethods.map((pm) => (
                   <option key={pm.id} value={pm.id}>
@@ -2018,7 +2018,7 @@ export function CashierPage() {
                 type="button"
                 disabled={grandTotal <= 0}
                 onClick={() => setQrisModalOpen(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#134E3E]/25 bg-[#E6F4EF] px-4 py-3 text-xs font-extrabold text-[#134E3E] transition hover:bg-[#d7eee6] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-brand-primary/25 bg-brand-mint px-4 py-3 text-xs font-extrabold text-brand-primary transition hover:bg-[#d7eee6] disabled:opacity-50"
               >
                 <QrCode className="h-4 w-4" />
                 Tampilkan QRIS Dinamis ({formatRp(grandTotal)})
@@ -2030,7 +2030,7 @@ export function CashierPage() {
           {/* Opsi Bayar Campuran */}
           {paymentMethods.length > 1 && (
             <div className="space-y-2.5 rounded-xl border border-gray-200 px-3.5 py-2.5">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#134E3E]">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-brand-primary">
                 <input
                   type="checkbox"
                   checked={splitEnabled}
@@ -2050,7 +2050,7 @@ export function CashierPage() {
                       setSplitAmount(0);
                     }
                   }}
-                  className="h-4 w-4 rounded accent-[#134E3E]"
+                  className="h-4 w-4 rounded accent-brand-primary"
                 />
                 Bayar Campuran (Sebagian Cash + Sebagian QRIS/Transfer)
               </label>
@@ -2085,7 +2085,7 @@ export function CashierPage() {
                       aria-label="Nominal pembayaran kedua"
                       value={splitAmount}
                       onValueChange={setSplitAmount}
-                      className="kasmini-input text-sm font-extrabold text-[#134E3E]"
+                      className="kasmini-input text-sm font-extrabold text-brand-primary"
                     />
                   </div>
                 </div>
@@ -2098,14 +2098,14 @@ export function CashierPage() {
               type="button"
               disabled={submitting}
               onClick={() => requestCheckoutConfirm(0)}
-              className="rounded-full border-2 border-[#134E3E] py-3 text-sm font-bold text-[#134E3E] hover:bg-[#E6F4EF] transition"
+              className="rounded-full border-2 border-brand-primary py-3 text-sm font-bold text-brand-primary hover:bg-brand-mint transition"
             >
               Catat Bon (Belum Bayar)
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white shadow hover:bg-[#0E3B2F] transition"
+              className="flex items-center justify-center gap-2 rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white shadow hover:bg-brand-dark transition"
             >
               <span>
                 {submitting
@@ -2130,10 +2130,10 @@ export function CashierPage() {
         {completedTx && (
           <div className="space-y-4">
             {/* Ringkasan Besar Kembalian agar Kasir Tetap Bisa Memastikan Saat Menyerahkan Uang */}
-            <div className="rounded-2xl border border-[#1F7A5A]/25 bg-[#E6F4EF] p-4 space-y-2">
+            <div className="rounded-2xl border border-brand-emerald/25 bg-brand-mint p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5 text-[#134E3E]">
-                  <CheckCircle2 className="h-7 w-7 shrink-0 text-[#1F7A5A]" />
+                <div className="flex items-center gap-2.5 text-brand-primary">
+                  <CheckCircle2 className="h-7 w-7 shrink-0 text-brand-emerald" />
                   <div>
                     <p className="text-sm font-extrabold">NOMOR ANTRIAN #{completedTx.queue_number}</p>
                     <p className="text-xs">
@@ -2143,8 +2143,8 @@ export function CashierPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-[11px] font-bold uppercase text-[#134E3E]">Uang Kembalian</p>
-                  <p className="text-xl font-black text-[#1F7A5A]">
+                  <p className="text-[11px] font-bold uppercase text-brand-primary">Uang Kembalian</p>
+                  <p className="text-xl font-black text-brand-emerald">
                     {formatRp(completedTx.change_amount)}
                   </p>
                 </div>
@@ -2158,7 +2158,7 @@ export function CashierPage() {
                 autoFocus
                 data-autofocus="true"
                 onClick={startNewTransaction}
-                className="flex items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] focus:ring-4 focus:ring-[#5CC98D]/50 focus:outline-none"
+                className="flex items-center justify-center gap-2 rounded-full bg-brand-primary py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-brand-dark focus:ring-4 focus:ring-[#5CC98D]/50 focus:outline-none"
               >
                 <Plus className="h-4 w-4" />
                 <span>Transaksi Baru</span>
@@ -2187,11 +2187,11 @@ export function CashierPage() {
                     showToast('Gagal mencetak struk', 'error');
                   }
                 }}
-                className="flex items-center justify-center gap-2 rounded-full border-2 border-[#134E3E] bg-[#E6F4EF] py-3 text-xs font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition active:scale-[0.98]"
+                className="flex items-center justify-center gap-2 rounded-full border-2 border-brand-primary bg-brand-mint py-3 text-xs font-extrabold text-brand-primary hover:bg-brand-primary hover:text-white transition active:scale-[0.98]"
               >
                 <Printer className="h-4 w-4" />
                 <span>Cetak &amp; Transaksi Baru</span>
-                <kbd className="hidden rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] text-[#134E3E] sm:inline">F4</kbd>
+                <kbd className="hidden rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] text-brand-primary sm:inline">F4</kbd>
               </button>
             </div>
 
@@ -2224,7 +2224,7 @@ export function CashierPage() {
                     showToast('Gagal mencetak struk', 'error');
                   }
                 }}
-                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-2 py-3 text-[11px] font-extrabold text-[#134E3E] shadow-2xs transition hover:bg-[#E6F4EF] active:scale-95"
+                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-2 py-3 text-[11px] font-extrabold text-brand-primary shadow-2xs transition hover:bg-brand-mint active:scale-95"
               >
                 <Printer className="h-4 w-4" />
                 <span>CETAK STRUK</span>
@@ -2249,7 +2249,7 @@ export function CashierPage() {
                     showToast('Gagal mencetak tiket antrian', 'error');
                   }
                 }}
-                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-2 py-3 text-[11px] font-extrabold text-[#134E3E] shadow-2xs transition hover:bg-[#E6F4EF] active:scale-95"
+                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white px-2 py-3 text-[11px] font-extrabold text-brand-primary shadow-2xs transition hover:bg-brand-mint active:scale-95"
               >
                 <Ticket className="h-4 w-4" />
                 <span>ANTRIAN</span>
@@ -2317,7 +2317,7 @@ export function CashierPage() {
                       showToast('Gagal mencetak tiket dapur', 'error');
                     }
                   }}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-[#134E3E]/30 bg-[#E6F4EF]/70 px-3 py-2.5 text-xs font-extrabold text-[#134E3E] shadow-2xs transition hover:bg-[#E6F4EF] active:scale-95"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-brand-primary/30 bg-brand-mint/70 px-3 py-2.5 text-xs font-extrabold text-brand-primary shadow-2xs transition hover:bg-brand-mint active:scale-95"
                 >
                   <ChefHat className="h-4 w-4 shrink-0" />
                   <span>TIKET DAPUR / BAR</span>
@@ -2367,10 +2367,10 @@ export function CashierPage() {
               value={openingCash}
               onValueChange={setOpeningCash}
               autoFocus
-              className="kasmini-input text-lg font-extrabold text-[#134E3E]"
+              className="kasmini-input text-lg font-extrabold text-brand-primary"
             />
           </div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Mulai Buka Kasir (Enter)
           </button>
         </form>
@@ -2391,7 +2391,7 @@ export function CashierPage() {
               className={`rounded-2xl p-4 text-center ${
                 closedShiftResult.discrepancy_status === 'SHORTAGE'
                   ? 'bg-red-50 text-[#E5484D]'
-                  : 'bg-[#E6F4EF] text-[#134E3E]'
+                  : 'bg-brand-mint text-brand-primary'
               }`}
             >
               <p className="text-xs font-extrabold uppercase">Hasil Hitung Kas Laci</p>
@@ -2423,7 +2423,7 @@ export function CashierPage() {
             )}
             {stagedPatchOnClose?.staged_version && (
               <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-[#F4FAF7] p-3.5 text-xs">
-                <p className="font-extrabold text-[#134E3E]">
+                <p className="font-extrabold text-brand-primary">
                   Patch ringan GO PoS v{stagedPatchOnClose.staged_version} sudah siap di perangkat
                 </p>
                 <p className="text-[11px] text-gray-600">
@@ -2451,7 +2451,7 @@ export function CashierPage() {
                       setApplyingShiftPatch(false);
                     }
                   }}
-                  className="w-full rounded-full bg-[#1F7A5A] py-2.5 text-xs font-extrabold text-white hover:bg-[#134E3E] disabled:opacity-50"
+                  className="w-full rounded-full bg-brand-emerald py-2.5 text-xs font-extrabold text-white hover:bg-brand-primary disabled:opacity-50"
                 >
                   {applyingShiftPatch
                     ? 'Menerapkan Patch...'
@@ -2467,7 +2467,7 @@ export function CashierPage() {
                 setBlindCloseModal(false);
                 focusSearchBar();
               }}
-              className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white"
+              className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white"
             >
               Selesai
             </button>
@@ -2509,7 +2509,7 @@ export function CashierPage() {
                 placeholder="Rp. 0"
                 required
                 autoFocus
-                className="kasmini-input text-lg font-extrabold text-[#134E3E]"
+                className="kasmini-input text-lg font-extrabold text-brand-primary"
               />
             </div>
             <div>
@@ -2524,7 +2524,7 @@ export function CashierPage() {
                 className="kasmini-input"
               />
             </div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
               Simpan Setoran &amp; Tutup Kasir
             </button>
           </form>
@@ -2562,7 +2562,7 @@ export function CashierPage() {
                       autoFocus={idx === 0}
                       data-autofocus={idx === 0 ? 'true' : undefined}
                       onClick={() => handleResumeParkedCart(p)}
-                      className="rounded-lg bg-[#134E3E] px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Buka Kembali
                     </button>
@@ -2623,7 +2623,7 @@ export function CashierPage() {
             onChange={(e) => setQuickCustPhone(e.target.value)}
             className="kasmini-input"
           /></div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Simpan &amp; Pilih Pembeli
           </button>
         </form>
@@ -2693,7 +2693,7 @@ export function CashierPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white"
+                className="rounded-full bg-brand-primary py-2.5 text-xs font-extrabold text-white"
               >
                 Setujui dengan PIN
               </button>

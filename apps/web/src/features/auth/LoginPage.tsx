@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { EDITION_META } from '../../config/appEdition';
 import {
   buildGoogleOAuthStartUrl,
   cloudExchangeGoogleTicket,
@@ -354,18 +355,18 @@ export function LoginPage() {
       <div className="flex w-full flex-1 flex-col bg-white sm:max-w-md sm:flex-none sm:overflow-hidden sm:rounded-3xl sm:shadow-xl">
         <div className="kasmini-header-curve px-6 pb-6 pt-6 text-center text-white sm:pb-7 sm:pt-8">
           <img
-            src="/logo.png"
-            alt="GO PoS Logo"
+            src={EDITION_META.logoPath}
+            alt={`${EDITION_META.appName} Logo`}
             className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-lg ring-2 ring-white/25"
           />
           <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1 text-xs font-extrabold tracking-wider">
             <span>GO</span>
-            <span className="rounded-full bg-[#F5B82E] px-2 py-0.5 text-[10px] font-black text-[#134E3E]">PoS</span>
+            <span className="rounded-full bg-[#F5B82E] px-2 py-0.5 text-[10px] font-black text-brand-primary">
+              {EDITION_META.shortBadge}
+            </span>
           </div>
-          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">GO PoS</h1>
-          <p className="mt-1 text-xs text-white/85">
-            Kasir Multi-Cabang, F&amp;B &amp; Retail • Cloud Terpusat &amp; Pro Offline
-          </p>
+          <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">{EDITION_META.appName}</h1>
+          <p className="mt-1 text-xs text-white/85">{EDITION_META.tagline}</p>
         </div>
 
         <div className="flex-1 p-5 sm:p-6">
@@ -378,7 +379,7 @@ export function LoginPage() {
                 setError(null);
               }}
               className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-                layer === 'cloud' ? 'bg-white text-[#134E3E] shadow-xs' : 'text-gray-600'
+                layer === 'cloud' ? 'bg-white text-brand-primary shadow-xs' : 'text-gray-600'
               }`}
             >
               <Cloud className="h-3.5 w-3.5" />
@@ -391,7 +392,7 @@ export function LoginPage() {
                 setError(null);
               }}
               className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
-                layer === 'staff' ? 'bg-white text-[#134E3E] shadow-xs' : 'text-gray-600'
+                layer === 'staff' ? 'bg-white text-brand-primary shadow-xs' : 'text-gray-600'
               }`}
             >
               <Store className="h-3.5 w-3.5" />
@@ -481,7 +482,7 @@ export function LoginPage() {
                             setError(null);
                             setInfoMsg(null);
                           }}
-                          className="text-[11px] font-bold text-[#134E3E] hover:underline"
+                          className="text-[11px] font-bold text-brand-primary hover:underline"
                         >
                           Lupa Password?
                         </button>
@@ -512,7 +513,7 @@ export function LoginPage() {
                     <button
                       type="submit"
                       disabled={loading || (!isOnline && !proOffline.available)}
-                      className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-50"
+                      className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white shadow-md hover:bg-brand-dark disabled:opacity-50"
                     >
                       {loading
                         ? 'Memverifikasi...'
@@ -534,7 +535,7 @@ export function LoginPage() {
                     onClick={handleGoogleLogin}
                     className="flex w-full items-center justify-center gap-2.5 rounded-full border border-gray-300 bg-white py-2.5 text-xs font-extrabold text-gray-700 shadow-2xs transition hover:bg-gray-50 disabled:opacity-50"
                   >
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#E6F4EF] text-[11px] font-black text-[#134E3E]">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-mint text-[11px] font-black text-brand-primary">
                       G
                     </span>
                     Masuk dengan Google
@@ -549,7 +550,7 @@ export function LoginPage() {
                         setError(null);
                         setInfoMsg(null);
                       }}
-                      className="font-extrabold text-[#134E3E] hover:underline"
+                      className="font-extrabold text-brand-primary hover:underline"
                     >
                       Daftar Gratis (Trial 14 Hari)
                     </button>
@@ -565,7 +566,7 @@ export function LoginPage() {
                       setCloudView('signin');
                       setError(null);
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#134E3E]"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-primary"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke Masuk
                   </button>
@@ -650,7 +651,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={loading || !isOnline}
-                    className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-50"
+                    className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white shadow-md hover:bg-brand-dark disabled:opacity-50"
                   >
                     {loading ? 'Mendaftarkan...' : 'Daftar & Mulai Trial 14 Hari'}
                   </button>
@@ -665,7 +666,7 @@ export function LoginPage() {
                       setCloudView('signin');
                       setError(null);
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#134E3E]"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-brand-primary"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke Masuk
                   </button>
@@ -724,7 +725,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={loading || !isOnline}
-                    className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-50"
+                    className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white shadow-md hover:bg-brand-dark disabled:opacity-50"
                   >
                     {loading
                       ? 'Memproses...'
@@ -739,7 +740,7 @@ export function LoginPage() {
                 <form onSubmit={handleProOfflinePinSubmit} className="space-y-3.5">
                   <p className="text-xs text-gray-600">
                     Masukkan <strong>PIN Offline Pro (6 angka)</strong> untuk akun{' '}
-                    <span className="font-bold text-[#134E3E]">{proOffline.email}</span>.
+                    <span className="font-bold text-brand-primary">{proOffline.email}</span>.
                   </p>
                   <input
                     type="password"
@@ -754,7 +755,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={loading || proPin.length !== 6}
-                    className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white shadow-md disabled:opacity-50"
+                    className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white shadow-md disabled:opacity-50"
                   >
                     {loading ? 'Memverifikasi...' : 'Buka Mode Offline Pro'}
                   </button>
@@ -771,7 +772,7 @@ export function LoginPage() {
                     setError(null);
                   }}
                   className={`rounded-full py-2 text-xs font-bold transition ${
-                    tab === 'password' ? 'bg-[#134E3E] text-white shadow' : 'text-gray-600'
+                    tab === 'password' ? 'bg-brand-primary text-white shadow' : 'text-gray-600'
                   }`}
                 >
                   Nama Akun &amp; Sandi
@@ -783,7 +784,7 @@ export function LoginPage() {
                     setError(null);
                   }}
                   className={`rounded-full py-2 text-xs font-bold transition ${
-                    tab === 'pin' ? 'bg-[#134E3E] text-white shadow' : 'text-gray-600'
+                    tab === 'pin' ? 'bg-brand-primary text-white shadow' : 'text-gray-600'
                   }`}
                 >
                   PIN Cepat 6 Angka
@@ -847,7 +848,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full rounded-full bg-[#134E3E] py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#0E3B2F] disabled:opacity-60"
+                    className="w-full rounded-full bg-brand-primary py-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-dark disabled:opacity-60"
                   >
                     {loading ? 'Sedang Masuk...' : 'Masuk ke Toko'}
                   </button>
@@ -859,7 +860,7 @@ export function LoginPage() {
                       <span
                         key={idx}
                         className={`h-4 w-4 rounded-full border-2 ${
-                          idx < pin.length ? 'border-[#134E3E] bg-[#134E3E]' : 'border-gray-300 bg-gray-100'
+                          idx < pin.length ? 'border-brand-primary bg-brand-primary' : 'border-gray-300 bg-gray-100'
                         }`}
                       />
                     ))}
@@ -875,7 +876,7 @@ export function LoginPage() {
                           else if (key === '⌫') setPin((p) => p.slice(0, -1));
                           else handlePinPress(key);
                         }}
-                        className="rounded-xl bg-[#F2F4F5] py-3.5 text-lg font-bold text-gray-800 hover:bg-[#E6F4EF] hover:text-[#134E3E] active:scale-95"
+                        className="rounded-xl bg-[#F2F4F5] py-3.5 text-lg font-bold text-gray-800 hover:bg-brand-mint hover:text-brand-primary active:scale-95"
                       >
                         {key}
                       </button>
@@ -894,17 +895,17 @@ export function LoginPage() {
                     <button
                       type="button"
                       onClick={() => void finishLocalStaffLogin(posApi.loginPassword('owner', 'owner123'))}
-                      className="flex flex-col items-start rounded-xl bg-white p-2.5 text-left shadow-xs hover:ring-2 hover:ring-[#134E3E]"
+                      className="flex flex-col items-start rounded-xl bg-white p-2.5 text-left shadow-xs hover:ring-2 hover:ring-brand-primary"
                     >
-                      <span className="text-xs font-bold text-[#134E3E]">Pemilik Toko</span>
+                      <span className="text-xs font-bold text-brand-primary">Pemilik Toko</span>
                       <span className="text-[10px] text-gray-500">Akses Penuh</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void finishLocalStaffLogin(posApi.loginPassword('kasir', 'kasir123'))}
-                      className="flex flex-col items-start rounded-xl bg-white p-2.5 text-left shadow-xs hover:ring-2 hover:ring-[#134E3E]"
+                      className="flex flex-col items-start rounded-xl bg-white p-2.5 text-left shadow-xs hover:ring-2 hover:ring-brand-primary"
                     >
-                      <span className="text-xs font-bold text-[#1F7A5A]">Kasir Toko</span>
+                      <span className="text-xs font-bold text-brand-emerald">Kasir Toko</span>
                       <span className="text-[10px] text-gray-500">Melayani Jualan</span>
                     </button>
                     <button
@@ -919,8 +920,8 @@ export function LoginPage() {
                 </div>
               ) : (
                 <div className="mt-6 rounded-2xl bg-[#F4F6F8] p-3.5 text-xs text-gray-600">
-                  <p className="flex items-center gap-1.5 font-bold text-[#134E3E]">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-[#1F7A5A]" />
+                  <p className="flex items-center gap-1.5 font-bold text-brand-primary">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-brand-emerald" />
                     Akses Terproteksi 4 Peran Toko
                   </p>
                   <p className="mt-1 flex items-start gap-1.5 text-[11px] leading-relaxed text-gray-500">
@@ -939,7 +940,7 @@ export function LoginPage() {
               href="https://fiyya.cloud/privacy-policy.html"
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-[#134E3E] hover:underline"
+              className="font-semibold text-brand-primary hover:underline"
             >
               Kebijakan Privasi
             </a>
@@ -948,7 +949,7 @@ export function LoginPage() {
               href="https://fiyya.cloud/terms.html"
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-[#134E3E] hover:underline"
+              className="font-semibold text-brand-primary hover:underline"
             >
               Syarat Layanan
             </a>

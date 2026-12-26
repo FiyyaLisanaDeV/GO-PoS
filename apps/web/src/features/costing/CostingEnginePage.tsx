@@ -405,12 +405,12 @@ export function CostingEnginePage() {
       <PageHeader
         title="Modal & Harga Jual"
         bottomSlot={
-          <div className="grid grid-cols-2 rounded-full bg-[#0E3B2F] p-1">
+          <div className="grid grid-cols-2 rounded-full bg-brand-dark p-1">
             <button
               type="button"
               onClick={() => setTab('catalog')}
               className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-bold transition sm:text-sm ${
-                tab === 'catalog' ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/85 hover:text-white'
+                tab === 'catalog' ? 'bg-white text-brand-primary shadow-xs' : 'text-white/85 hover:text-white'
               }`}
             >
               <PackageCheck className="h-4 w-4" />
@@ -422,7 +422,7 @@ export function CostingEnginePage() {
               type="button"
               onClick={() => setTab('rules')}
               className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-bold transition sm:text-sm ${
-                tab === 'rules' ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/85 hover:text-white'
+                tab === 'rules' ? 'bg-white text-brand-primary shadow-xs' : 'text-white/85 hover:text-white'
               }`}
             >
               <Layers className="h-4 w-4" />
@@ -507,7 +507,7 @@ export function CostingEnginePage() {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {prod.sku_code && (
-                            <span className="rounded bg-[#134E3E] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                            <span className="rounded bg-brand-primary px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
                               {prod.sku_code}
                             </span>
                           )}
@@ -535,7 +535,7 @@ export function CostingEnginePage() {
                                 Rugi {formatRp(Math.abs(profitRp))}! Harga jual lebih rendah dari modal.
                               </span>
                             ) : (
-                              <span className="font-bold text-[#1F7A5A]">
+                              <span className="font-bold text-brand-emerald">
                                 Untung Bersih: <strong>{formatRp(profitRp)}</strong> / {prod.unit}
                                 {draftCost > 0 ? ` (+${profitPct}%)` : ''}
                               </span>
@@ -549,7 +549,7 @@ export function CostingEnginePage() {
                                   onClick={() =>
                                     setSellDrafts((d) => ({ ...d, [prod.id]: evalSuggestion.sell_price }))
                                   }
-                                  className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                                  className="inline-flex items-center gap-1 rounded-full bg-brand-mint px-2.5 py-0.5 text-[11px] font-extrabold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                                 >
                                   <Sparkles className="h-3 w-3" />
                                   Pakai Saran: {formatRp(evalSuggestion.sell_price)}
@@ -599,7 +599,7 @@ export function CostingEnginePage() {
                                 aria-label={`Harga jual ${prod.name}`}
                                 value={draftSell}
                                 onValueChange={(val) => setSellDrafts((d) => ({ ...d, [prod.id]: val }))}
-                                className="kasmini-input py-2 text-xs font-extrabold text-[#1F7A5A]"
+                                className="kasmini-input py-2 text-xs font-extrabold text-brand-emerald"
                               />
                             </div>
                           </>
@@ -608,7 +608,7 @@ export function CostingEnginePage() {
                         <button
                           type="button"
                           onClick={() => void saveProductRow(prod)}
-                          className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#134E3E] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#0E3B2F] transition sm:col-span-1"
+                          className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-4 text-xs font-extrabold text-white shadow-xs hover:bg-brand-dark transition sm:col-span-1"
                         >
                           <Check className="h-4 w-4" /> Simpan Harga
                         </button>
@@ -651,7 +651,7 @@ export function CostingEnginePage() {
                                   </span>
                                 </p>
                                 {vs > 0 && (
-                                  <p className={vProfit >= 0 ? 'font-bold text-[#1F7A5A]' : 'font-bold text-[#E5484D]'}>
+                                  <p className={vProfit >= 0 ? 'font-bold text-brand-emerald' : 'font-bold text-[#E5484D]'}>
                                     {vProfit >= 0
                                       ? `Untung: ${formatRp(vProfit)} / ${v.unit}`
                                       : `Rugi: ${formatRp(Math.abs(vProfit))}`}
@@ -661,7 +661,7 @@ export function CostingEnginePage() {
                                   <button
                                     type="button"
                                     onClick={() => setSellDrafts((d) => ({ ...d, [key]: vev.sell_price }))}
-                                    className="text-[11px] font-bold text-[#134E3E] underline"
+                                    className="text-[11px] font-bold text-brand-primary underline"
                                   >
                                     Pakai saran {formatRp(vev.sell_price)}
                                   </button>
@@ -688,7 +688,7 @@ export function CostingEnginePage() {
                                     aria-label={`Harga jual ${prod.name} ${v.variant_name}`}
                                     value={vs}
                                     onValueChange={(val) => setSellDrafts((d) => ({ ...d, [key]: val }))}
-                                    className="kasmini-input py-1.5 text-xs font-extrabold text-[#1F7A5A]"
+                                    className="kasmini-input py-1.5 text-xs font-extrabold text-brand-emerald"
                                   />
                                 </div>
                               </div>
@@ -707,9 +707,9 @@ export function CostingEnginePage() {
         {/* ── TAB 2 (OPSIONAL): PATOKAN UNTUNG OTOMATIS ───────────────────────── */}
         {tab === 'rules' && (
           <section className="space-y-3.5">
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-[#134E3E] p-4">
+            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-primary p-4">
               <div className="max-w-xl space-y-1">
-                <h2 className="text-sm font-extrabold text-[#134E3E]">
+                <h2 className="text-sm font-extrabold text-brand-primary">
                   Patokan Keuntungan Otomatis Toko
                 </h2>
                 <p className="text-xs text-gray-600">
@@ -721,7 +721,7 @@ export function CostingEnginePage() {
                   type="button"
                   disabled={repricing || rules.length === 0}
                   onClick={() => void handleBulkReprice()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#134E3E] bg-white px-4 py-2 text-xs font-bold text-[#134E3E] hover:bg-[#E6F4EF] disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-primary bg-white px-4 py-2 text-xs font-bold text-brand-primary hover:bg-brand-mint disabled:opacity-40"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${repricing ? 'animate-spin' : ''}`} />
                   <span>Terapkan ke Semua Barang</span>
@@ -729,7 +729,7 @@ export function CostingEnginePage() {
                 <button
                   type="button"
                   onClick={() => openRuleModal()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-4 py-2 text-xs font-extrabold text-white shadow"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-4 py-2 text-xs font-extrabold text-white shadow"
                 >
                   <Plus className="h-4 w-4" /> Buat Patokan Untung
                 </button>
@@ -749,13 +749,13 @@ export function CostingEnginePage() {
                       onClick={() => openRuleModal(r)}
                       className="flex min-w-0 flex-1 items-start gap-3.5 text-left"
                     >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E]">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
                         <Percent className="h-5 w-5" />
                       </div>
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-extrabold text-gray-900">{r.name}</p>
-                          <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[11px] font-bold text-[#134E3E]">
+                          <span className="rounded-full bg-brand-mint px-2.5 py-0.5 text-[11px] font-bold text-brand-primary">
                             {describeScopeFriendly(r)}
                           </span>
                           {(r.min_qty ?? 1) > 1 && (
@@ -764,7 +764,7 @@ export function CostingEnginePage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs font-bold text-[#1F7A5A]">{describeProfitFriendly(r)}</p>
+                        <p className="text-xs font-bold text-brand-emerald">{describeProfitFriendly(r)}</p>
                         <p className="text-[11px] text-gray-500">
                           Pembulatan harga jual ke kelipatan {formatRp(r.rounding_step_rp)}
                         </p>
@@ -913,7 +913,7 @@ export function CostingEnginePage() {
                 onClick={() => setPricingModel('PERCENTAGE_MARKUP')}
                 className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                   pricingModel === 'PERCENTAGE_MARKUP'
-                    ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                    ? 'border-brand-primary bg-brand-primary text-white'
                     : 'border-gray-200 bg-white text-gray-700'
                 }`}
               >
@@ -924,7 +924,7 @@ export function CostingEnginePage() {
                 onClick={() => setPricingModel('TARGET_GROSS_MARGIN_PCT')}
                 className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                   pricingModel === 'TARGET_GROSS_MARGIN_PCT'
-                    ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                    ? 'border-brand-primary bg-brand-primary text-white'
                     : 'border-gray-200 bg-white text-gray-700'
                 }`}
               >
@@ -935,7 +935,7 @@ export function CostingEnginePage() {
                 onClick={() => setPricingModel('FIXED_MARGIN_RP')}
                 className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                   pricingModel === 'FIXED_MARGIN_RP'
-                    ? 'border-[#134E3E] bg-[#134E3E] text-white'
+                    ? 'border-brand-primary bg-brand-primary text-white'
                     : 'border-gray-200 bg-white text-gray-700'
                 }`}
               >
@@ -959,7 +959,7 @@ export function CostingEnginePage() {
                   required
                   value={pctInput}
                   onChange={(e) => setPctInput(e.target.value)}
-                  className="kasmini-input text-base font-extrabold text-[#134E3E]"
+                  className="kasmini-input text-base font-extrabold text-brand-primary"
                 />
               </div>
             ) : (
@@ -971,7 +971,7 @@ export function CostingEnginePage() {
                   id="cr-rp"
                   value={fixedRpInput}
                   onValueChange={setFixedRpInput}
-                  className="kasmini-input text-base font-extrabold text-[#134E3E]"
+                  className="kasmini-input text-base font-extrabold text-brand-primary"
                 />
               </div>
             )}
@@ -1016,16 +1016,16 @@ export function CostingEnginePage() {
           </div>
 
           {/* Contoh Hitungan Langsung */}
-          <div className="rounded-2xl bg-[#E6F4EF] p-3.5 text-xs text-[#134E3E]">
+          <div className="rounded-2xl bg-brand-mint p-3.5 text-xs text-brand-primary">
             <p className="font-extrabold">Contoh Hitungan Otomatis:</p>
             <p className="mt-0.5">
               Jika harga modal barang <strong>{formatRp(ruleExample.modal)}</strong>, maka harga jual disarankan menjadi{' '}
-              <strong className="text-[#1F7A5A]">{formatRp(ruleExample.sell)}</strong> (Untung{' '}
+              <strong className="text-brand-emerald">{formatRp(ruleExample.sell)}</strong> (Untung{' '}
               <strong>{formatRp(ruleExample.profit)}</strong> per barang).
             </p>
           </div>
 
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
             Simpan Patokan Untung
           </button>
         </form>

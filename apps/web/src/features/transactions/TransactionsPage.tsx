@@ -272,7 +272,7 @@ export function TransactionsPage() {
           </div>
           <div className="text-right">
             <p className="text-[10px] font-bold uppercase text-gray-400">ANTRIAN</p>
-            <p className="text-lg font-black text-[#134E3E]">#{selectedTx.queue_number}</p>
+            <p className="text-lg font-black text-brand-primary">#{selectedTx.queue_number}</p>
           </div>
         </header>
 
@@ -298,7 +298,7 @@ export function TransactionsPage() {
           <div className="space-y-2 border-y border-gray-100 py-4 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-500">Status Pembayaran</span>
-              <span className="font-extrabold text-[#134E3E]">{formatTxStatusLabel(selectedTx.status)}</span>
+              <span className="font-extrabold text-brand-primary">{formatTxStatusLabel(selectedTx.status)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-500">Jumlah Barang</span>
@@ -306,12 +306,12 @@ export function TransactionsPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-gray-500">Total Tagihan</span>
-              <span className="text-base font-extrabold text-[#1F7A5A]">{formatRp(selectedTx.total_amount)}</span>
+              <span className="text-base font-extrabold text-brand-emerald">{formatRp(selectedTx.total_amount)}</span>
             </div>
             {selectedTx.profit !== null && (
               <div className="flex justify-between">
                 <span className="text-gray-500">Keuntungan Nota Ini</span>
-                <span className="font-bold text-[#1F7A5A]">{formatRp(selectedTx.profit)}</span>
+                <span className="font-bold text-brand-emerald">{formatRp(selectedTx.profit)}</span>
               </div>
             )}
           </div>
@@ -319,7 +319,7 @@ export function TransactionsPage() {
           <div>
             <p className="text-xs text-gray-500">Kasir</p>
             <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-gray-900">
-              <User className="h-4 w-4 text-[#134E3E]" /> {selectedTx.cashier_name}
+              <User className="h-4 w-4 text-brand-primary" /> {selectedTx.cashier_name}
             </p>
           </div>
 
@@ -355,7 +355,7 @@ export function TransactionsPage() {
                     setSettleAmount(String(remainingDue));
                     setSettleOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#134E3E] px-3.5 py-1.5 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1 rounded-full bg-brand-primary px-3.5 py-1.5 text-xs font-bold text-white"
                 >
                   <CreditCard className="h-3.5 w-3.5" /> Bayar {formatRp(remainingDue)}
                 </button>
@@ -372,7 +372,7 @@ export function TransactionsPage() {
                   <button
                     type="button"
                     onClick={() => void handleReorder(selectedTx)}
-                    className="rounded-xl border border-[#134E3E] px-3.5 py-1.5 text-xs font-bold text-[#134E3E] hover:bg-[#E6F4EF]"
+                    className="rounded-xl border border-brand-primary px-3.5 py-1.5 text-xs font-bold text-brand-primary hover:bg-brand-mint"
                   >
                     Beli Lagi (Masukkan ke Kasir)
                   </button>
@@ -389,9 +389,9 @@ export function TransactionsPage() {
                       {item.qty} {item.unit} &times; {formatRp(item.unit_price)}
                       {item.is_wholesale && ' (Harga Grosir)'}
                     </p>
-                    <p className="mt-1 text-sm font-extrabold text-[#1F7A5A]">{formatRp(item.subtotal)}</p>
+                    <p className="mt-1 text-sm font-extrabold text-brand-emerald">{formatRp(item.subtotal)}</p>
                   </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#134E3E] text-white">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-primary text-white">
                     <Camera className="h-4 w-4" />
                   </div>
                 </div>
@@ -405,14 +405,14 @@ export function TransactionsPage() {
               <button
                 type="button"
                 onClick={() => void handlePrint(selectedTx)}
-                className="flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-extrabold text-[#134E3E] hover:bg-[#E6F4EF]"
+                className="flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-extrabold text-brand-primary hover:bg-brand-mint"
               >
                 <Printer className="h-5 w-5" /> CETAK
               </button>
               <button
                 type="button"
                 onClick={() => void handlePrintQueue(selectedTx)}
-                className="flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-extrabold text-[#134E3E] hover:bg-[#E6F4EF]"
+                className="flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-extrabold text-brand-primary hover:bg-brand-mint"
               >
                 <Ticket className="h-5 w-5" /> ANTRIAN
               </button>
@@ -496,7 +496,7 @@ export function TransactionsPage() {
             </div>
             {!canVoidDirect && (
               <div>
-                <label htmlFor="owner-pin-override" className="mb-1.5 block text-xs font-bold text-[#134E3E]">
+                <label htmlFor="owner-pin-override" className="mb-1.5 block text-xs font-bold text-brand-primary">
                   PIN Pemilik Toko (Owner)
                 </label>
                 <input
@@ -518,7 +518,7 @@ export function TransactionsPage() {
               <button
                 type="button"
                 onClick={() => void handleSendVoidToOwnerInbox()}
-                className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#134E3E] bg-[#E6F4EF] py-2.5 text-xs font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-brand-primary bg-brand-mint py-2.5 text-xs font-extrabold text-brand-primary hover:bg-brand-primary hover:text-white transition"
               >
                 <Send className="h-3.5 w-3.5" /> Minta Izin ke Pemilik Toko (Tanpa PIN Sekarang)
               </button>
@@ -555,15 +555,15 @@ export function TransactionsPage() {
                 required
                 value={settleAmount}
                 onValueChange={(val) => setSettleAmount(String(val))}
-                className="kasmini-input text-base font-extrabold text-[#134E3E]"
+                className="kasmini-input text-base font-extrabold text-brand-primary"
               />
               {selectedTx && Number(settleAmount) > Math.max(0, selectedTx.total_amount - selectedTx.paid_amount) && (
-                <p className="mt-1.5 text-xs font-bold text-[#1F7A5A]">
+                <p className="mt-1.5 text-xs font-bold text-brand-emerald">
                   Kembalian ke Pembeli: {formatRp(Number(settleAmount) - Math.max(0, selectedTx.total_amount - selectedTx.paid_amount))}
                 </p>
               )}
             </div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Pembayaran
             </button>
           </form>
@@ -594,13 +594,13 @@ export function TransactionsPage() {
                   type="button"
                   onClick={() => setStatusTab(st)}
                   className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition ${
-                    active ? 'bg-white text-[#134E3E] shadow' : 'text-white/90 hover:bg-white/10'
+                    active ? 'bg-white text-brand-primary shadow' : 'text-white/90 hover:bg-white/10'
                   }`}
                 >
                   <span>{label}</span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                      active ? 'bg-[#E6F4EF] text-[#134E3E]' : 'bg-white/15 text-white'
+                      active ? 'bg-brand-mint text-brand-primary' : 'bg-white/15 text-white'
                     }`}
                   >
                     {count}
@@ -633,7 +633,7 @@ export function TransactionsPage() {
           <button
             type="button"
             onClick={() => setSortAsc((v) => !v)}
-            className="flex flex-col items-center px-3 py-1.5 text-[11px] font-bold text-[#134E3E]"
+            className="flex flex-col items-center px-3 py-1.5 text-[11px] font-bold text-brand-primary"
           >
             <ArrowUpDown className="h-5 w-5" />
             <span>Sort</span>
@@ -649,7 +649,7 @@ export function TransactionsPage() {
                 onClick={() => setSelectedTx(tx)}
                 className="flex w-14 shrink-0 flex-col items-center justify-center border-r border-gray-100 pr-2.5 sm:w-16 sm:pr-3"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#134E3E] text-white sm:h-11 sm:w-11">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-primary text-white sm:h-11 sm:w-11">
                   <ShoppingBasket className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
                 <span className="mt-1.5 text-[9px] font-bold uppercase tracking-wider text-gray-400">
@@ -676,7 +676,7 @@ export function TransactionsPage() {
                 </p>
                 <p className="text-xs font-bold tabular-nums text-gray-800">Items : {tx.total_items}</p>
                 <p className="text-[11px] text-gray-400">Total Harga</p>
-                <p className="text-base font-extrabold tabular-nums text-[#1F7A5A]">{formatRp(tx.total_amount)}</p>
+                <p className="text-base font-extrabold tabular-nums text-brand-emerald">{formatRp(tx.total_amount)}</p>
               </button>
 
               {/* Right column: Delete (Owner only) + Cash Badge */}

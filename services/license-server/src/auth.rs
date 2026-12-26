@@ -468,13 +468,7 @@ pub async fn google_start(
         .redirect_uri
         .as_deref()
         .map(str::trim)
-        .filter(|u| {
-            u.starts_with("gopos://")
-                || u.starts_with("http://127.0.0.1:")
-                || u.starts_with("http://localhost:")
-                || u.starts_with("https://fiyya.cloud")
-                || u.starts_with("https://exp.fiyya.cloud")
-        })
+        .filter(|u| is_allowed_oauth_redirect(u))
         .unwrap_or("gopos://auth/callback")
         .to_string();
 
@@ -1159,4 +1153,156 @@ pub async fn delete_account_by_otp(
         "message": "Akun cloud dan seluruh data terkait telah dihapus secara permanen."
     })))
 }
+
+const EMBEDDED_EDITIONS_JSON: &str = include_str!("../../../config/editions.json");
+
+/// Extracts all unique `android.oauthScheme` values from `config/editions.json`
+/// (with optional runtime override via `EDITIONS_CONFIG_PATH`).
+pub fn allowed_oauth_schemes() -> Vec<String> {
+    let raw = std::env::var("EDITIONS_CONFIG_PATH")
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_else(|| EMBEDDED_EDITIONS_JSON.to_string());
+    let parsed: serde_json::Value = serde_json::from_str(&raw).unwrap_or_default();
+    let mut schemes = Vec::new();
+    if let Some(map) = parsed.get("editions").and_then(|v| v.as_object()) {
+        for (_k, ed) in map {
+            if let Some(s) = ed
+                .get("android")
+                .and_then(|a| a.get("oauthScheme"))
+                .and_then(|v| v.as_str())
+            {
+                let clean = s.trim();
+                if !clean.is_empty() && !schemes.iter().any(|x| x == clean) {
+                    schemes.push(clean.to_string());
+                }
+            }
+        }
+    }
+    schemes
+}
+
+pub fn is_allowed_oauth_redirect(uri: &str) -> bool {
+    let u = uri.trim();
+    if u.starts_with("http://127.0.0.1:")
+        || u.starts_with("http://localhost:")
+        || u.starts_with("https://fiyya.cloud")
+        || u.starts_with("https://exp.fiyya.cloud")
+    {
+        return true;
+    }
+    allowed_oauth_schemes()
+        .iter()
+        .any(|scheme| u.starts_with(&format!("{scheme}://")))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MigrateDeviceRequest {
+    pub old_device_id: String,
+    pub new_device_id: String,
+}
+
+/// One-time authenticated migration from legacy `dev_...` ID to native hardware ID (`hw_...`).
+pub async fn migrate_device(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<MigrateDeviceRequest>,
+) -> ApiResult<Json<crate::LicenseRefreshResponse>> {
+    let (_sess, account) = authenticate_session(&state, &headers).await?;
+    let ip = extract_client_ip(&headers);
+    let now = now_unix();
+
+    let migrated = state
+        .db
+        .migrate_license_device_id(
+            &account.tenant_id,
+            req.old_device_id.trim(),
+            req.new_device_id.trim(),
+            now,
+        )
+        .await?;
+
+    let _ = state
+        .db
+        .record_security_event(
+            &format!("sec_{}", ulid::Ulid::generate()),
+            "DEVICE_ID_MIGRATED",
+            "INFO",
+            &ip,
+            &account.account_id,
+            &format!(
+                "Migrasi device_id lisensi {} -> {}",
+                req.old_device_id.trim(),
+                req.new_device_id.trim()
+            ),
+            now,
+        )
+        .await;
+
+    let bundle = build_signed_lease_bundle(&state.signing_key, &migrated, now)?;
+    Ok(Json(bundle))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AdminUnbindDeviceRequest {
+    pub new_device_id: String,
+    pub reason: String,
+}
+
+/// Admin-only device unbind / hardware replacement (`POST /v1/admin/licenses/{device_id}/unbind`).
+pub async fn admin_unbind_device(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(device_id): Path<String>,
+    Json(req): Json<AdminUnbindDeviceRequest>,
+) -> ApiResult<Json<serde_json::Value>> {
+    require_admin(&state, &headers)?;
+    let ip = extract_client_ip(&headers);
+    let now = now_unix();
+    let new_id = req.new_device_id.trim();
+    let reason = req.reason.trim();
+    if new_id.len() < 6 {
+        return Err(ApiError(DomainError::Validation(
+            "new_device_id tidak valid.".into(),
+        )));
+    }
+    if reason.len() < 3 {
+        return Err(ApiError(DomainError::Validation(
+            "Alasan unbind perangkat wajib diisi.".into(),
+        )));
+    }
+
+    let updated = state
+        .db
+        .unbind_device_license(device_id.trim(), new_id, now)
+        .await?;
+
+    let _ = state
+        .db
+        .record_security_event(
+            &format!("sec_{}", ulid::Ulid::generate()),
+            "ADMIN_DEVICE_UNBOUND",
+            "WARN",
+            &ip,
+            &updated.license_id,
+            &format!(
+                "Admin unbind perangkat {} -> {} (alasan: {})",
+                device_id.trim(),
+                new_id,
+                reason
+            ),
+            now,
+        )
+        .await;
+
+    let bundle = build_signed_lease_bundle(&state.signing_key, &updated, now)?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "old_device_id": device_id.trim(),
+        "new_device_id": new_id,
+        "reason": reason,
+        "lease": bundle
+    })))
+}
+
 

@@ -135,7 +135,7 @@ export function WholesalePage() {
               type="button"
               onClick={() => setFilter(key)}
               className={`rounded-full px-5 py-2 text-xs font-bold transition ${
-                filter === key ? 'bg-[#134E3E] text-white shadow' : 'bg-white text-gray-600'
+                filter === key ? 'bg-brand-primary text-white shadow' : 'bg-white text-gray-600'
               }`}
             >
               {label}
@@ -149,12 +149,12 @@ export function WholesalePage() {
               key={prod.id}
               type="button"
               onClick={() => openEditor(prod)}
-              className="kasmini-card flex w-full items-center justify-between gap-3 p-3.5 text-left hover:ring-2 hover:ring-[#134E3E]"
+              className="kasmini-card flex w-full items-center justify-between gap-3 p-3.5 text-left hover:ring-2 hover:ring-brand-primary"
             >
               <div className="flex flex-1 items-center gap-3.5 min-w-0">
-                <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-xl bg-[#134E3E] text-white">
+                <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-primary text-white">
                   <Camera className="h-4 w-4" />
-                  <span className="mt-0.5 rounded-full bg-white px-1.5 text-[9px] font-bold text-[#134E3E]">
+                  <span className="mt-0.5 rounded-full bg-white px-1.5 text-[9px] font-bold text-brand-primary">
                     photo
                   </span>
                 </div>
@@ -163,14 +163,14 @@ export function WholesalePage() {
                   <p className="text-xs tabular-nums text-gray-500">
                     Stok : {formatProductStockSummary(prod)}
                   </p>
-                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#1F7A5A]">
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-brand-emerald">
                     {formatProductPriceSummary(prod)}
                   </p>
                 </div>
               </div>
               <div className="text-right shrink-0">
                 {prod.wholesale_tiers.length > 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EF] px-3 py-1 text-xs font-bold text-[#134E3E]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-brand-mint px-3 py-1 text-xs font-bold text-brand-primary">
                     <Tag className="h-3.5 w-3.5" /> {prod.wholesale_tiers.length} Tier
                   </span>
                 ) : (
@@ -229,7 +229,7 @@ export function WholesalePage() {
           )}
           <p className="text-xs text-gray-500">
             Harga eceran standar:{' '}
-            <strong className="text-[#1F7A5A]">
+            <strong className="text-brand-emerald">
               {formatRp(
                 (selectedVariantId
                   ? editing?.variants.find((v) => v.id === selectedVariantId)?.sell_price
@@ -265,7 +265,7 @@ export function WholesalePage() {
                         prev.map((x, i) => (i === idx ? { ...x, wholesale_price: val } : x)),
                       )
                     }
-                    className="kasmini-input text-sm font-bold text-[#1F7A5A]"
+                    className="kasmini-input text-sm font-bold text-brand-emerald"
                   />
                 </div>
                 <button
@@ -294,12 +294,12 @@ export function WholesalePage() {
                 },
               ]);
             }}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#E6F4EF] px-3.5 py-2 text-xs font-bold text-[#134E3E]"
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-mint px-3.5 py-2 text-xs font-bold text-brand-primary"
           >
             <Plus className="h-4 w-4" /> Tambah Tier
           </button>
 
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Simpan Harga Grosir
           </button>
         </form>

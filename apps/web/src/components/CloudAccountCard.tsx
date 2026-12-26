@@ -140,7 +140,7 @@ export function CloudAccountCard() {
     <div className="kasmini-card space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
             <Cloud className="h-5 w-5" />
           </div>
           <div>
@@ -157,7 +157,7 @@ export function CloudAccountCard() {
             type="button"
             disabled={busy}
             onClick={() => void handleRefresh()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-[#134E3E] hover:bg-[#E6F4EF]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-brand-primary hover:bg-brand-mint"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
             Segarkan
@@ -199,7 +199,7 @@ export function CloudAccountCard() {
         <form onSubmit={handleSavePin} className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3.5">
           <div className="flex items-center justify-between">
             <label htmlFor="pro-offline-pin" className="flex items-center gap-1.5 text-xs font-bold text-gray-800">
-              <KeyRound className="h-3.5 w-3.5 text-[#134E3E]" />
+              <KeyRound className="h-3.5 w-3.5 text-brand-primary" />
               PIN Offline Pro (6 Angka)
             </label>
             {proStatus.hasPin && (
@@ -225,7 +225,7 @@ export function CloudAccountCard() {
             <button
               type="submit"
               disabled={pinInput.length !== 6}
-              className="rounded-xl bg-[#134E3E] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
             >
               Simpan PIN
             </button>
@@ -269,7 +269,7 @@ export function CloudAccountCard() {
         <button
           type="button"
           onClick={() => navigate('/login')}
-          className="w-full rounded-xl bg-[#134E3E] py-2.5 text-xs font-bold text-white hover:bg-[#0E3B2F]"
+          className="w-full rounded-xl bg-brand-primary py-2.5 text-xs font-bold text-white hover:bg-brand-dark"
         >
           Masuk / Daftar Akun Cloud GO PoS
         </button>
@@ -350,7 +350,7 @@ export function CloudAccountCard() {
           href="https://fiyya.cloud/privacy-policy.html"
           target="_blank"
           rel="noreferrer"
-          className="font-semibold text-[#134E3E] hover:underline"
+          className="font-semibold text-brand-primary hover:underline"
         >
           Kebijakan Privasi
         </a>
@@ -359,7 +359,7 @@ export function CloudAccountCard() {
           href="https://fiyya.cloud/terms.html"
           target="_blank"
           rel="noreferrer"
-          className="font-semibold text-[#134E3E] hover:underline"
+          className="font-semibold text-brand-primary hover:underline"
         >
           Syarat Layanan
         </a>

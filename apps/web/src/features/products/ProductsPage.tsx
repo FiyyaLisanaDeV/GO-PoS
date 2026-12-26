@@ -136,7 +136,7 @@ export function ProductsPage() {
                 else if (activeTab === 'kategori') setAddCatOpen(true);
                 else void openFavPicker();
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-brand-primary shadow-xs hover:bg-brand-mint transition"
             >
               <Plus className="h-4 w-4" />
               <span>
@@ -150,7 +150,7 @@ export function ProductsPage() {
           ) : undefined
         }
         bottomSlot={
-          <div className="grid grid-cols-3 rounded-full bg-[#0E3B2F] p-1">
+          <div className="grid grid-cols-3 rounded-full bg-brand-dark p-1">
             {(
               [
                 { id: 'produk', label: 'Produk', icon: Package },
@@ -166,7 +166,7 @@ export function ProductsPage() {
                   type="button"
                   onClick={() => setActiveTab(t.id)}
                   className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-bold transition sm:text-sm ${
-                    active ? 'bg-white text-[#134E3E] shadow-sm' : 'text-white/85 hover:text-white'
+                    active ? 'bg-white text-brand-primary shadow-sm' : 'text-white/85 hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -197,7 +197,7 @@ export function ProductsPage() {
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="flex flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-[#134E3E] hover:bg-white"
+                className="flex flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-brand-primary hover:bg-white"
               >
                 <ScanBarcode className="h-5 w-5" />
                 <span>Scan</span>
@@ -206,7 +206,7 @@ export function ProductsPage() {
                 type="button"
                 onClick={() => setFilterOpen(true)}
                 className={`flex flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold ${
-                  categoryId ? 'bg-[#134E3E] text-white' : 'text-[#134E3E] hover:bg-white'
+                  categoryId ? 'bg-brand-primary text-white' : 'text-brand-primary hover:bg-white'
                 }`}
               >
                 <Filter className="h-5 w-5" />
@@ -216,14 +216,14 @@ export function ProductsPage() {
                 <button
                   type="button"
                   onClick={() => setSortMenuOpen((v) => !v)}
-                  className="flex flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-[#134E3E] hover:bg-white"
+                  className="flex flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-brand-primary hover:bg-white"
                 >
                   <ArrowUpDown className="h-5 w-5" />
                   <span>Sort</span>
                 </button>
                 {/* Sort Popup Menu matching 1000018822.jpg */}
                 {sortMenuOpen && (
-                  <div className="absolute right-0 top-14 z-30 w-40 overflow-hidden rounded-2xl bg-[#134E3E] py-1.5 text-white shadow-xl">
+                  <div className="absolute right-0 top-14 z-30 w-40 overflow-hidden rounded-2xl bg-brand-primary py-1.5 text-white shadow-xl">
                     {(
                       [
                         ['name_asc', 'Nama A-Z'],
@@ -254,7 +254,7 @@ export function ProductsPage() {
         </search>
 
         {activeCategoryName && activeTab === 'produk' && (
-          <div className="flex items-center justify-between rounded-xl bg-[#E6F4EF] px-3.5 py-2 text-xs font-bold text-[#134E3E]">
+          <div className="flex items-center justify-between rounded-xl bg-brand-mint px-3.5 py-2 text-xs font-bold text-brand-primary">
             <span>Filter Kategori: {activeCategoryName}</span>
             <button type="button" onClick={() => setCategoryId(null)} className="underline">
               Reset
@@ -266,7 +266,7 @@ export function ProductsPage() {
         {activeTab !== 'kategori' ? (
           products.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 text-center">
-              <SearchX className="mb-3 h-16 w-16 text-[#134E3E]" strokeWidth={1.6} />
+              <SearchX className="mb-3 h-16 w-16 text-brand-primary" strokeWidth={1.6} />
               <p className="text-base font-bold text-gray-800">Data Tidak Di temukan</p>
             </div>
           ) : (
@@ -288,9 +288,9 @@ export function ProductsPage() {
                         className="h-14 w-14 shrink-0 rounded-xl object-cover border border-gray-100"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-[#134E3E] text-white">
+                      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-primary text-white">
                         <Camera className="h-4 w-4 opacity-90" />
-                        <span className="mt-0.5 rounded-full bg-white px-2 text-[9px] font-bold text-[#134E3E]">
+                        <span className="mt-0.5 rounded-full bg-white px-2 text-[9px] font-bold text-brand-primary">
                           photo
                         </span>
                       </div>
@@ -298,7 +298,7 @@ export function ProductsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {prod.sku_code && (
-                          <span className="rounded bg-[#E6F4EF] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">
+                          <span className="rounded bg-brand-mint px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-brand-primary">
                             {prod.sku_code}
                           </span>
                         )}
@@ -316,7 +316,7 @@ export function ProductsPage() {
                             BELUM DIBERI HARGA
                           </span>
                         ) : (
-                          <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#1F7A5A]">
+                          <p className="mt-0.5 text-sm font-extrabold tabular-nums text-brand-emerald">
                             {formatProductPriceSummary(prod)}
                           </p>
                         )
@@ -347,7 +347,7 @@ export function ProductsPage() {
 
                       {/* Overflow Menu matching 1000018824.jpg */}
                       {openMenuId === prod.id && (
-                        <div className="absolute right-0 top-10 z-30 w-40 overflow-hidden rounded-2xl bg-[#134E3E] py-1.5 text-white shadow-xl">
+                        <div className="absolute right-0 top-10 z-30 w-40 overflow-hidden rounded-2xl bg-brand-primary py-1.5 text-white shadow-xl">
                           <button
                             type="button"
                             onClick={async () => {
@@ -392,7 +392,7 @@ export function ProductsPage() {
             {categories.map((cat) => (
               <div key={cat.id} className="kasmini-card flex items-center justify-between px-4 py-3.5">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#134E3E] text-sm font-extrabold text-white">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary text-sm font-extrabold text-white">
                     {cat.initial_code}
                   </div>
                   <div>
@@ -411,7 +411,7 @@ export function ProductsPage() {
                         setEditCat(cat);
                         setEditCatName(cat.name);
                       }}
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-[#134E3E] hover:bg-[#E6F4EF]"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-brand-primary hover:bg-brand-mint"
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
@@ -456,7 +456,7 @@ export function ProductsPage() {
               setCategoryId(null);
               setFilterOpen(false);
             }}
-            className="flex w-full items-center justify-between rounded-xl bg-[#F4F6F8] px-4 py-3 text-sm font-bold text-[#134E3E]"
+            className="flex w-full items-center justify-between rounded-xl bg-[#F4F6F8] px-4 py-3 text-sm font-bold text-brand-primary"
           >
             <span>Semua Kategori</span>
           </button>
@@ -468,9 +468,9 @@ export function ProductsPage() {
                 setCategoryId(cat.id);
                 setFilterOpen(false);
               }}
-              className="flex w-full items-center gap-3 rounded-xl border border-gray-100 p-3 text-left hover:bg-[#E6F4EF]/50"
+              className="flex w-full items-center gap-3 rounded-xl border border-gray-100 p-3 text-left hover:bg-brand-mint/50"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#134E3E] text-xs font-extrabold text-white">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-primary text-xs font-extrabold text-white">
                 {cat.initial_code}
               </span>
               <div>
@@ -501,7 +501,7 @@ export function ProductsPage() {
           </div>
           <button
             type="submit"
-            className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white"
+            className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white"
           >
             Simpan Kategori
           </button>
@@ -528,7 +528,7 @@ export function ProductsPage() {
             className="kasmini-input"
             autoFocus
           /></div>
-          <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+          <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Simpan Perubahan
           </button>
         </form>
@@ -545,7 +545,7 @@ export function ProductsPage() {
               <div>
                 <p className="text-sm font-bold text-gray-900">{p.name}</p>
                 {canViewPrices ? (
-                  <p className="text-xs font-semibold text-[#1F7A5A]">{formatProductPriceSummary(p)}</p>
+                  <p className="text-xs font-semibold text-brand-emerald">{formatProductPriceSummary(p)}</p>
                 ) : (
                   <p className="text-xs text-gray-500">Harga diatur Pemilik Toko</p>
                 )}

@@ -1,10 +1,20 @@
-name: Build Play Store Release (Signed AAB — cloud.fiyya.gopos)
+name: Build Play Store Release (Signed AAB — Multi-Edition)
 
 on:
   push:
     tags: ['play-*']
   workflow_dispatch:
     inputs:
+      edition:
+        description: 'Edisi GO PoS dari config/editions.json (fnb, kelontong, retail, all)'
+        required: true
+        default: 'fnb'
+        type: choice
+        options:
+          - fnb
+          - kelontong
+          - retail
+          - all
       version_name:
         description: 'Version Name Play Store (contoh: 2.7.0, kosong = dari package.json)'
         required: false
@@ -29,6 +39,37 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Resolve Edition Metadata from config/editions.json
+        env:
+          INPUT_EDITION: ${{ github.event.inputs.edition }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_EDITION" ]; then
+            ED="$INPUT_EDITION"
+          elif [[ "$REF_NAME" == play-fnb-* ]]; then
+            ED="fnb"
+          elif [[ "$REF_NAME" == play-kelontong-* ]]; then
+            ED="kelontong"
+          elif [[ "$REF_NAME" == play-retail-* ]]; then
+            ED="retail"
+          elif [[ "$REF_NAME" == play-all-* ]]; then
+            ED="all"
+          else
+            ED="fnb"
+          fi
+
+          EXPECTED_PKG="$(jq -er --arg ed "$ED" '.editions[$ed].android.playStorePackageId' config/editions.json)"
+          EXPECTED_SCHEME="$(jq -er --arg ed "$ED" '.editions[$ed].android.oauthScheme' config/editions.json)"
+          APP_NAME="$(jq -er --arg ed "$ED" '.editions[$ed].appName' config/editions.json)"
+
+          echo "APP_EDITION=$ED" >> "$GITHUB_ENV"
+          echo "VITE_APP_EDITION=$ED" >> "$GITHUB_ENV"
+          echo "EXPECTED_PLAY_PKG=$EXPECTED_PKG" >> "$GITHUB_ENV"
+          echo "EXPECTED_OAUTH_SCHEME=$EXPECTED_SCHEME" >> "$GITHUB_ENV"
+          echo "EDITION_APP_NAME=$APP_NAME" >> "$GITHUB_ENV"
+          echo "Resolved edition: $ED ($APP_NAME | $EXPECTED_PKG | $EXPECTED_SCHEME://)"
 
       - name: Enforce Permanent Play Store Upload Keystore
         env:
@@ -89,20 +130,25 @@ jobs:
       - name: Install Linux deps for Tauri & ELF verification
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf zip unzip binutils
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf zip unzip binutils jq
 
       - run: pnpm install
+
       - name: Run web unit tests (sideload baseline)
         env:
           VITE_DISTRIBUTION_CHANNEL: sideload
+          VITE_APP_EDITION: all
         run: pnpm test:web
-      - run: pnpm build:web
+
+      - name: Build Play Store Web Bundle (${{ env.APP_EDITION }})
+        run: pnpm build:web
+
       - run: cargo test -p pos-core -p pos-db -p license-server
 
-      - name: Build Signed Play Store AAB (cloud.fiyya.gopos)
+      - name: Build Signed Play Store AAB (${{ env.EXPECTED_PLAY_PKG }})
         run: pnpm tauri android build --aab
 
-      - name: Verify AAB Signature, Stripped Permissions & 16 KB ELF Page Alignment
+      - name: Verify AAB Signature, Keystore SHA-256, Manifest Compliance & 16 KB ELF Alignment
         run: |
           set -euo pipefail
           mkdir -p playstore-out "$RUNNER_TEMP/aab-inspect"
@@ -112,15 +158,31 @@ jobs:
             echo "::error::Play Store AAB tidak ditemukan!"
             exit 1
           fi
-          echo "Found AAB: $AAB_SRC"
-          cp "$AAB_SRC" playstore-out/GO-PoS-playStore-release.aab
-          sha256sum playstore-out/GO-PoS-playStore-release.aab | awk '{print $1}' > playstore-out/GO-PoS-playStore-release.aab.sha256
+          OUT_AAB="playstore-out/GO-PoS-${APP_EDITION}-playStore-release.aab"
+          echo "Found AAB: $AAB_SRC -> $OUT_AAB"
+          cp "$AAB_SRC" "$OUT_AAB"
+          sha256sum "$OUT_AAB" | awk '{print $1}' > "${OUT_AAB}.sha256"
 
-          # 1. Verify JAR/AAB signature
-          jarsigner -verify -strict playstore-out/GO-PoS-playStore-release.aab
+          # 1. Verify JAR/AAB signature (without JDK 17 -strict AGP 8 metadata false-positive)
+          jarsigner -verify "$OUT_AAB"
+          if ! unzip -l "$OUT_AAB" | grep -Eq 'META-INF/.*\.(RSA|DSA|EC)$'; then
+            echo "::error::Tidak ditemukan file sertifikat penanda tangan (META-INF/*.RSA|DSA|EC) di dalam AAB!"
+            exit 1
+          fi
 
-          # 2. Unpack AAB & verify forbidden permissions / deferred services are absent
-          unzip -q playstore-out/GO-PoS-playStore-release.aab -d "$RUNNER_TEMP/aab-inspect"
+          # 2. Verify AAB signing certificate SHA-256 matches permanent upload keystore in CI secret
+          EXPECTED_SHA256="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk '/SHA256:/{print $2; exit}')"
+          ACTUAL_SHA256="$(keytool -printcert -jarfile "$OUT_AAB" | awk '/SHA256:/{print $2; exit}')"
+          echo "Keystore SHA-256: $EXPECTED_SHA256"
+          echo "AAB Cert SHA-256: $ACTUAL_SHA256"
+          if [ -z "$EXPECTED_SHA256" ] || [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
+            echo "::error::Fingerprint SHA-256 sertifikat AAB tidak cocok dengan upload keystore permanen!"
+            exit 1
+          fi
+          echo "Upload key SHA-256 fingerprint match PASSED."
+
+          # 3. Unpack AAB & verify edition applicationId, OAuth scheme, and stripped permissions
+          unzip -q "$OUT_AAB" -d "$RUNNER_TEMP/aab-inspect"
           MANIFEST_PROTO="$RUNNER_TEMP/aab-inspect/base/manifest/AndroidManifest.xml"
           if strings "$MANIFEST_PROTO" | grep -q "REQUEST_INSTALL_PACKAGES"; then
             echo "::error::REQUEST_INSTALL_PACKAGES masih ada di AndroidManifest Play Store AAB!"
@@ -130,13 +192,17 @@ jobs:
             echo "::error::QrisNotificationListenerService masih ada di AndroidManifest Play Store AAB!"
             exit 1
           fi
-          if ! strings "$MANIFEST_PROTO" | grep -q "cloud.fiyya.gopos"; then
-            echo "::error::applicationId cloud.fiyya.gopos tidak ditemukan di AndroidManifest AAB!"
+          if ! strings "$MANIFEST_PROTO" | grep -q "$EXPECTED_PLAY_PKG"; then
+            echo "::error::applicationId $EXPECTED_PLAY_PKG tidak ditemukan di AndroidManifest AAB!"
             exit 1
           fi
-          echo "Manifest compliance check PASSED (cloud.fiyya.gopos, no REQUEST_INSTALL_PACKAGES, no QrisNotificationListenerService)."
+          if ! strings "$MANIFEST_PROTO" | grep -q "$EXPECTED_OAUTH_SCHEME"; then
+            echo "::error::OAuth scheme $EXPECTED_OAUTH_SCHEME tidak ditemukan di AndroidManifest AAB!"
+            exit 1
+          fi
+          echo "Manifest compliance check PASSED ($EXPECTED_PLAY_PKG, scheme=$EXPECTED_OAUTH_SCHEME)."
 
-          # 3. Verify 16 KB ELF LOAD segment alignment on 64-bit .so libraries
+          # 4. Verify 16 KB ELF LOAD segment alignment on 64-bit .so libraries
           for arch in arm64-v8a x86_64; do
             LIB_DIR="$RUNNER_TEMP/aab-inspect/base/lib/$arch"
             if [ -d "$LIB_DIR" ]; then
@@ -156,10 +222,10 @@ jobs:
           done
           echo "16 KB ELF page alignment check PASSED."
 
-          # 4. Collect native debug symbols ZIP for Google Play Console crash symbolication
+          # 5. Collect native debug symbols ZIP for Google Play Console crash symbolication
           SYMBOLS_ZIP="$(find src-tauri/gen/android/app/build/outputs/native-debug-symbols -name '*.zip' 2>/dev/null | head -n 1 || true)"
           if [ -n "$SYMBOLS_ZIP" ]; then
-            cp "$SYMBOLS_ZIP" playstore-out/native-debug-symbols.zip
+            cp "$SYMBOLS_ZIP" "playstore-out/native-debug-symbols-${APP_EDITION}.zip"
             echo "Copied native debug symbols: $SYMBOLS_ZIP"
           else
             echo "::warning::native-debug-symbols.zip tidak ditemukan."
@@ -167,5 +233,5 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: gopos-playstore-aab
+          name: gopos-playstore-${{ env.APP_EDITION }}
           path: playstore-out/*

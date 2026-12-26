@@ -273,7 +273,7 @@ export function FraudAuditPage() {
                 type="button"
                 onClick={() => setTab('approvals')}
                 className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold ${
-                  tab === 'approvals' ? 'bg-white text-[#134E3E]' : 'text-white/90 hover:bg-white/10'
+                  tab === 'approvals' ? 'bg-white text-brand-primary' : 'text-white/90 hover:bg-white/10'
                 }`}
               >
                 <ClipboardCheck className="h-3.5 w-3.5" />
@@ -285,7 +285,7 @@ export function FraudAuditPage() {
                 type="button"
                 onClick={() => setTab('anomalies')}
                 className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold ${
-                  tab === 'anomalies' ? 'bg-white text-[#134E3E]' : 'text-white/90 hover:bg-white/10'
+                  tab === 'anomalies' ? 'bg-white text-brand-primary' : 'text-white/90 hover:bg-white/10'
                 }`}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
@@ -296,7 +296,7 @@ export function FraudAuditPage() {
               type="button"
               onClick={() => setTab('shifts')}
               className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold ${
-                tab === 'shifts' ? 'bg-white text-[#134E3E]' : 'text-white/90 hover:bg-white/10'
+                tab === 'shifts' ? 'bg-white text-brand-primary' : 'text-white/90 hover:bg-white/10'
               }`}
             >
               <Clock className="h-3.5 w-3.5" />
@@ -307,7 +307,7 @@ export function FraudAuditPage() {
                 type="button"
                 onClick={() => setTab('audit')}
                 className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold ${
-                  tab === 'audit' ? 'bg-white text-[#134E3E]' : 'text-white/90 hover:bg-white/10'
+                  tab === 'audit' ? 'bg-white text-brand-primary' : 'text-white/90 hover:bg-white/10'
                 }`}
               >
                 <FileCheck className="h-3.5 w-3.5" />
@@ -322,13 +322,13 @@ export function FraudAuditPage() {
         {/* TAB 1: PERSETUJUAN IZIN KASIR */}
         {tab === 'approvals' && isOwner && (
           <section className="space-y-3">
-            <div className="kasmini-card bg-[#E6F4EF]/60 px-4 py-3 text-xs text-[#134E3E]">
+            <div className="kasmini-card bg-brand-mint/60 px-4 py-3 text-xs text-brand-primary">
               Setiap kali kasir ingin memberikan <strong>potongan harga besar (&gt; 5%)</strong> atau <strong>membatalkan nota</strong> tanpa PIN langsung, permintaannya muncul di sini untuk Anda setujui atau tolak.
             </div>
 
             {approvals.length === 0 ? (
               <div className="kasmini-card p-10 text-center text-gray-500">
-                <ShieldCheck className="mx-auto mb-2 h-12 w-12 text-[#1F7A5A]/50" />
+                <ShieldCheck className="mx-auto mb-2 h-12 w-12 text-brand-emerald/50" />
                 <p className="font-bold text-gray-800">Tidak ada permintaan izin dari kasir saat ini.</p>
                 <p className="text-xs">Semua transaksi berjalan normal sesuai batas potongan harga toko.</p>
               </div>
@@ -338,7 +338,7 @@ export function FraudAuditPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#134E3E] px-3 py-0.5 text-[11px] font-extrabold text-white">
+                        <span className="rounded-full bg-brand-primary px-3 py-0.5 text-[11px] font-extrabold text-white">
                           {friendlyActionTitle(req.action_type)}
                         </span>
                         <span
@@ -377,7 +377,7 @@ export function FraudAuditPage() {
                           showToast('Permintaan kasir telah disetujui');
                           void load();
                         }}
-                        className="flex items-center gap-1.5 rounded-full bg-[#1F7A5A] px-4 py-2 text-xs font-bold text-white"
+                        className="flex items-center gap-1.5 rounded-full bg-brand-emerald px-4 py-2 text-xs font-bold text-white"
                       >
                         <CheckCircle2 className="h-4 w-4" /> Izinkan
                       </button>
@@ -419,7 +419,7 @@ export function FraudAuditPage() {
               <button
                 type="button"
                 onClick={() => void handleRunScan()}
-                className="inline-flex items-center gap-2 rounded-full bg-[#134E3E] px-4 py-2.5 text-xs font-bold text-white shadow"
+                className="inline-flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2.5 text-xs font-bold text-white shadow"
               >
                 <ScanSearch className="h-4 w-4" /> Periksa Sekarang
               </button>
@@ -427,7 +427,7 @@ export function FraudAuditPage() {
 
             {anomalies.length === 0 ? (
               <div className="kasmini-card p-10 text-center text-gray-500">
-                <ShieldCheck className="mx-auto mb-2 h-12 w-12 text-[#1F7A5A]/50" />
+                <ShieldCheck className="mx-auto mb-2 h-12 w-12 text-brand-emerald/50" />
                 <p className="font-bold text-gray-800">Tidak ada peringatan transaksi mencurigakan.</p>
                 <p className="text-xs">Uang laci kasir dan transaksi penjualan tercatat wajar.</p>
               </div>
@@ -534,7 +534,7 @@ export function FraudAuditPage() {
                         sh.discrepancy_status === 'SHORTAGE'
                           ? 'bg-red-100 text-[#E5484D]'
                           : sh.discrepancy_status === 'BALANCED'
-                            ? 'bg-emerald-100 text-[#1F7A5A]'
+                            ? 'bg-emerald-100 text-brand-emerald'
                             : sh.discrepancy_status === 'OVERAGE'
                               ? 'bg-amber-100 text-amber-800'
                               : 'bg-blue-100 text-blue-700'
@@ -564,7 +564,7 @@ export function FraudAuditPage() {
                       <span className="text-gray-500">Selisih Kas</span>
                       <p
                         className={`font-extrabold ${
-                          (sh.discrepancy_amount ?? 0) < 0 ? 'text-[#E5484D]' : 'text-[#1F7A5A]'
+                          (sh.discrepancy_amount ?? 0) < 0 ? 'text-[#E5484D]' : 'text-brand-emerald'
                         }`}
                       >
                         {sh.discrepancy_amount !== null ? formatRp(sh.discrepancy_amount) : 'Masih Buka'}
@@ -591,7 +591,7 @@ export function FraudAuditPage() {
                     type="button"
                     onClick={() => setModuleFilter(m)}
                     className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                      moduleFilter === m ? 'bg-[#134E3E] text-white' : 'bg-white text-gray-600'
+                      moduleFilter === m ? 'bg-brand-primary text-white' : 'bg-white text-gray-600'
                     }`}
                   >
                     {friendlyModuleLabel(m)}
@@ -601,7 +601,7 @@ export function FraudAuditPage() {
               <button
                 type="button"
                 onClick={() => void handleVerifyChain()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-4 py-2 text-xs font-extrabold text-white shadow"
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-4 py-2 text-xs font-extrabold text-white shadow"
               >
                 <ShieldCheck className="h-4 w-4 text-[#5CC98D]" /> Cek Keaslian Catatan
               </button>
@@ -611,12 +611,12 @@ export function FraudAuditPage() {
               <div
                 className={`flex items-center gap-3 rounded-2xl p-4 text-xs font-bold ${
                   chainReport.is_valid
-                    ? 'border border-emerald-200 bg-emerald-50 text-[#134E3E]'
+                    ? 'border border-emerald-200 bg-emerald-50 text-brand-primary'
                     : 'border border-red-200 bg-red-50 text-[#E5484D]'
                 }`}
               >
                 {chainReport.is_valid ? (
-                  <ShieldCheck className="h-6 w-6 shrink-0 text-[#1F7A5A]" />
+                  <ShieldCheck className="h-6 w-6 shrink-0 text-brand-emerald" />
                 ) : (
                   <ShieldAlert className="h-6 w-6 shrink-0 text-[#E5484D]" />
                 )}
@@ -633,7 +633,7 @@ export function FraudAuditPage() {
                 <div key={log.id} className="kasmini-card space-y-1 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                      <span className="rounded-full bg-brand-mint px-2.5 py-0.5 text-[10px] font-extrabold text-brand-primary">
                         {friendlyModuleLabel(log.module)}
                       </span>
                       <span className="text-xs font-extrabold text-gray-900">

@@ -749,9 +749,9 @@ export function StockPage() {
                     className="h-16 w-16 shrink-0 rounded-2xl border border-gray-200 object-cover"
                   />
                 ) : (
-                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#134E3E] text-white">
+                  <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-brand-primary text-white">
                     <Camera className="h-5 w-5" />
-                    <span className="mt-0.5 rounded-full bg-white px-2 text-[9px] font-bold text-[#134E3E]">
+                    <span className="mt-0.5 rounded-full bg-white px-2 text-[9px] font-bold text-brand-primary">
                       {hasVarList ? `${selectedProduct.variants.length} var` : selectedProduct.unit}
                     </span>
                   </div>
@@ -759,21 +759,21 @@ export function StockPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {selectedProduct.sku_code && (
-                      <span className="rounded bg-[#134E3E] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      <span className="rounded bg-brand-primary px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                         {selectedProduct.sku_code}
                       </span>
                     )}
                     <h2 className="text-base font-extrabold text-gray-900">{selectedProduct.name}</h2>
                   </div>
                   {canViewPrices ? (
-                    <p className="text-sm font-bold text-[#1F7A5A]">{formatProductPriceSummary(selectedProduct)}</p>
+                    <p className="text-sm font-bold text-brand-emerald">{formatProductPriceSummary(selectedProduct)}</p>
                   ) : (
                     <p className="text-xs font-bold text-gray-500">Harga jual diatur Pemilik Toko</p>
                   )}
                   {!hasVarList && (
                     <p className="mt-0.5 text-xs text-gray-500">
                       Sisa Stok Saat Ini:{' '}
-                      <strong className="text-[#134E3E]">
+                      <strong className="text-brand-primary">
                         {selectedProduct.stock_qty} {selectedProduct.unit}
                       </strong>
                     </p>
@@ -787,7 +787,7 @@ export function StockPage() {
                   onClick={() =>
                     hasVarList ? navigate(`/products/${selectedProduct.id}/edit`) : openItemCrudModal(selectedProduct)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E6F4EF] px-3.5 py-2 text-xs font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-mint px-3.5 py-2 text-xs font-bold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                 >
                   <Edit3 className="h-4 w-4" /> {hasVarList ? 'Atur Varian & Harga' : 'Ubah Info Barang'}
                 </button>
@@ -809,12 +809,12 @@ export function StockPage() {
                       <p className="font-extrabold text-gray-900">{v.variant_name}</p>
                       <p className="mt-0.5 text-gray-600">
                         Sisa:{' '}
-                        <strong className={vLow ? 'text-[#E5484D]' : 'text-[#134E3E]'}>
+                        <strong className={vLow ? 'text-[#E5484D]' : 'text-brand-primary'}>
                           {v.stock_qty} {vUnit}
                         </strong>
                       </p>
                       {canViewPrices && (
-                        <p className="text-[11px] font-bold text-[#1F7A5A]">{formatRp(v.sell_price)}</p>
+                        <p className="text-[11px] font-bold text-brand-emerald">{formatRp(v.sell_price)}</p>
                       )}
                     </div>
                   );
@@ -902,7 +902,7 @@ export function StockPage() {
                 onClick={() => setVariantMovementFilter('ALL')}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   variantMovementFilter === 'ALL'
-                    ? 'bg-[#134E3E] text-white'
+                    ? 'bg-brand-primary text-white'
                     : 'bg-white text-gray-600 shadow-2xs'
                 }`}
               >
@@ -915,7 +915,7 @@ export function StockPage() {
                   onClick={() => setVariantMovementFilter(v.id)}
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     variantMovementFilter === v.id
-                      ? 'bg-[#134E3E] text-white'
+                      ? 'bg-brand-primary text-white'
                       : 'bg-white text-gray-600 shadow-2xs'
                   }`}
                 >
@@ -927,7 +927,7 @@ export function StockPage() {
 
           {filteredMovements.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center">
-              <SearchX className="mb-3 h-14 w-14 text-[#134E3E]/70" strokeWidth={1.6} />
+              <SearchX className="mb-3 h-14 w-14 text-brand-primary/70" strokeWidth={1.6} />
               <p className="text-base font-bold text-gray-800">Belum ada catatan keluar-masuk</p>
               <p className="text-xs text-gray-400">Belum ada perubahan stok pada tanggal yang dipilih.</p>
             </div>
@@ -944,7 +944,7 @@ export function StockPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {varLabel && (
-                          <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                          <span className="rounded-full bg-brand-mint px-2 py-0.5 text-[10px] font-extrabold text-brand-primary">
                             {varLabel}
                           </span>
                         )}
@@ -959,7 +959,7 @@ export function StockPage() {
                     <div className="text-right shrink-0">
                       <p
                         className={`text-sm font-extrabold ${
-                          m.qty_delta >= 0 ? 'text-[#1F7A5A]' : 'text-[#E5484D]'
+                          m.qty_delta >= 0 ? 'text-brand-emerald' : 'text-[#E5484D]'
                         }`}
                       >
                         {m.qty_delta >= 0 ? `+${m.qty_delta}` : m.qty_delta} {unitLabel}
@@ -1023,7 +1023,7 @@ export function StockPage() {
               />
             </div>
             <div>
-              <label htmlFor="adj-reason" className="mb-1.5 block text-xs font-bold text-[#134E3E]">
+              <label htmlFor="adj-reason" className="mb-1.5 block text-xs font-bold text-brand-primary">
                 Alasan Perubahan Stok
               </label>
               <select
@@ -1054,7 +1054,7 @@ export function StockPage() {
                 className="kasmini-input"
               />
             </div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Perubahan Stok
             </button>
           </form>
@@ -1075,7 +1075,7 @@ export function StockPage() {
               <button
                 type="button"
                 onClick={() => openItemCrudModal()}
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#5CC98D] px-3 text-xs font-extrabold text-[#0E3B2F] shadow-xs hover:opacity-95"
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#5CC98D] px-3 text-xs font-extrabold text-brand-dark shadow-xs hover:opacity-95"
               >
                 <PackagePlus className="h-3.5 w-3.5" />
                 <span>Barang</span>
@@ -1097,7 +1097,7 @@ export function StockPage() {
           </div>
         }
         bottomSlot={
-          <div className={`grid gap-1 rounded-full bg-[#0E3B2F] p-1 ${isCafeMode ? 'grid-cols-4' : 'grid-cols-3'}`}>
+          <div className={`grid gap-1 rounded-full bg-brand-dark p-1 ${isCafeMode ? 'grid-cols-4' : 'grid-cols-3'}`}>
             {(
               isCafeMode
                 ? ([
@@ -1117,7 +1117,7 @@ export function StockPage() {
                 type="button"
                 onClick={() => setTab(k)}
                 className={`flex items-center justify-center gap-1 rounded-full px-2 py-2 text-[11px] font-bold transition sm:gap-1.5 sm:text-xs ${
-                  tab === k ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/85 hover:text-white'
+                  tab === k ? 'bg-white text-brand-primary shadow-xs' : 'text-white/85 hover:text-white'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -1186,7 +1186,7 @@ export function StockPage() {
                     stockFilter === k
                       ? k === 'low'
                         ? 'bg-[#E5484D] text-white'
-                        : 'bg-[#134E3E] text-white'
+                        : 'bg-brand-primary text-white'
                       : 'bg-white text-gray-600 shadow-2xs'
                   }`}
                 >
@@ -1225,9 +1225,9 @@ export function StockPage() {
                               className="h-12 w-12 shrink-0 rounded-xl border border-gray-100 object-cover"
                             />
                           ) : (
-                            <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-[#134E3E] text-white">
+                            <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-primary text-white">
                               <Camera className="h-4 w-4" />
-                              <span className="mt-0.5 rounded-full bg-white px-1.5 text-[8px] font-bold text-[#134E3E]">
+                              <span className="mt-0.5 rounded-full bg-white px-1.5 text-[8px] font-bold text-brand-primary">
                                 {hasVarList ? `${prod.variants.length} var` : prod.unit}
                               </span>
                             </div>
@@ -1235,7 +1235,7 @@ export function StockPage() {
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {prod.sku_code && (
-                                <span className="shrink-0 whitespace-nowrap rounded bg-[#E6F4EF] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#134E3E]">
+                                <span className="shrink-0 whitespace-nowrap rounded bg-brand-mint px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-brand-primary">
                                   {prod.sku_code}
                                 </span>
                               )}
@@ -1252,7 +1252,7 @@ export function StockPage() {
                               {prod.track_stock ? (
                                 <span className="whitespace-nowrap">
                                   Sisa Stok:{' '}
-                                  <strong className={isLow ? 'text-[#E5484D]' : 'text-[#1F7A5A]'}>
+                                  <strong className={isLow ? 'text-[#E5484D]' : 'text-brand-emerald'}>
                                     {formatProductStockSummary(prod)}
                                   </strong>
                                 </span>
@@ -1281,7 +1281,7 @@ export function StockPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleEnableStockTracking(prod)}
-                                className="whitespace-nowrap rounded-xl bg-[#E6F4EF] px-3 py-2 text-xs font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                                className="whitespace-nowrap rounded-xl bg-brand-mint px-3 py-2 text-xs font-extrabold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                               >
                                 Aktifkan Hitung Stok
                               </button>
@@ -1337,7 +1337,7 @@ export function StockPage() {
                               type="button"
                               title="Lihat Kartu Stok"
                               onClick={() => setSelectedProduct(prod)}
-                              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-gray-600 hover:bg-[#E6F4EF] hover:text-[#134E3E]"
+                              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-gray-600 hover:bg-brand-mint hover:text-brand-primary"
                             >
                               <Settings2 className="h-4 w-4" />
                             </button>
@@ -1348,7 +1348,7 @@ export function StockPage() {
                                 aria-label={`Ubah barang ${prod.name}`}
                                 title="Ubah info barang"
                                 onClick={() => openItemCrudModal(prod)}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-mint text-brand-primary hover:bg-brand-primary hover:text-white transition"
                               >
                                 <Edit3 className="h-4 w-4" />
                               </button>
@@ -1382,7 +1382,7 @@ export function StockPage() {
                               >
                                 <span className="font-bold text-gray-800">
                                   {v.variant_name} • Sisa:{' '}
-                                  <strong className="text-[#134E3E]">
+                                  <strong className="text-brand-primary">
                                     {v.stock_qty} {vUnit}
                                   </strong>
                                 </span>
@@ -1448,17 +1448,17 @@ export function StockPage() {
         {/* ── TAB 2: HITUNG FISIK (BLIND STOCK OPNAME — TANPA MENAMPILKAN STOK SISTEM!) ── */}
         {tab === 'opname' && (
           <div className="space-y-3">
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-[#134E3E] p-4">
+            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-primary p-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <EyeOff className="h-4 w-4 text-[#134E3E]" />
-                  <p className="text-sm font-extrabold text-[#134E3E]">
+                  <EyeOff className="h-4 w-4 text-brand-primary" />
+                  <p className="text-sm font-extrabold text-brand-primary">
                     Hitung Fisik Barang Nyata di Rak (Stock Opname Jujur)
                   </p>
                 </div>
                 <p className="text-xs text-gray-600">
                   Stok di komputer sengaja disembunyikan selama penghitungan agar jumlah yang diisi benar-benar sesuai barang fisik di rak/gudang. Sudah dihitung:{' '}
-                  <strong className="text-[#134E3E]">
+                  <strong className="text-brand-primary">
                     {countedItemCount} dari {opnameLines.length} barang
                   </strong>
                   .
@@ -1468,7 +1468,7 @@ export function StockPage() {
                 type="button"
                 disabled={opnameSaving || countedItemCount === 0}
                 onClick={() => void handleFinalizeBlindOpname()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-[#0E3B2F] disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-brand-dark disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {opnameSaving ? 'Menyimpan...' : 'Selesai & Simpan Hasil Opname'}
@@ -1515,9 +1515,9 @@ export function StockPage() {
                             },
                           })
                         }
-                        className="kasmini-input py-2 text-sm font-extrabold text-[#134E3E]"
+                        className="kasmini-input py-2 text-sm font-extrabold text-brand-primary"
                       />
-                      <span className="rounded-xl bg-[#E6F4EF] px-3 py-2 text-xs font-extrabold text-[#134E3E]">
+                      <span className="rounded-xl bg-brand-mint px-3 py-2 text-xs font-extrabold text-brand-primary">
                         {line.unit}
                       </span>
                     </div>
@@ -1581,7 +1581,7 @@ export function StockPage() {
                                 },
                               })
                             }
-                            className="w-36 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-right text-xs font-extrabold text-[#134E3E]"
+                            className="w-36 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-right text-xs font-extrabold text-brand-primary"
                           />
                           <span className="w-8 text-left text-[11px] font-semibold text-gray-500">
                             {line.unit}
@@ -1617,7 +1617,7 @@ export function StockPage() {
           <div className="space-y-4">
             {opnameRecords.length > 0 && (
               <div className="kasmini-card p-4 space-y-2.5">
-                <h2 className="text-xs font-extrabold uppercase text-[#134E3E]">
+                <h2 className="text-xs font-extrabold uppercase text-brand-primary">
                   Rekap Hasil Stock Opname Sebelumnya ({opnameRecords.length})
                 </h2>
                 <div className="divide-y divide-gray-100">
@@ -1631,7 +1631,7 @@ export function StockPage() {
                           {formatDateId(rec.created_at)} {formatTimeId(rec.created_at)} • Dihitung oleh: {rec.performed_by}
                         </p>
                       </div>
-                      <span className="rounded-full bg-[#E6F4EF] px-3 py-1 font-bold text-[#134E3E]">
+                      <span className="rounded-full bg-brand-mint px-3 py-1 font-bold text-brand-primary">
                         {rec.adjusted_count} barang disesuaikan (+{rec.surplus_count} lebih / -{rec.missing_count} kurang)
                       </span>
                     </div>
@@ -1662,7 +1662,7 @@ export function StockPage() {
                   const res = await posApi.exportStockExcel(null);
                   showToast(`Laporan stok berhasil diunduh (${res.rows} baris)`);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-4 py-2 text-xs font-bold text-white"
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-4 py-2 text-xs font-bold text-white"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" /> Unduh Excel / CSV
               </button>
@@ -1684,7 +1684,7 @@ export function StockPage() {
                             {m.product_name ?? m.product_id} • {formatMovementLabel(m.movement_type)}
                           </p>
                           {m.variant_name && !(m.product_name ?? '').includes(m.variant_name) && (
-                            <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                            <span className="rounded-full bg-brand-mint px-2 py-0.5 text-[10px] font-extrabold text-brand-primary">
                               {m.variant_name}
                             </span>
                           )}
@@ -1695,7 +1695,7 @@ export function StockPage() {
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className={`text-sm font-black ${m.qty_delta >= 0 ? 'text-[#1F7A5A]' : 'text-[#E5484D]'}`}>
+                        <p className={`text-sm font-black ${m.qty_delta >= 0 ? 'text-brand-emerald' : 'text-[#E5484D]'}`}>
                           {m.qty_delta >= 0 ? `+${m.qty_delta}` : m.qty_delta} {unitLabel}
                         </p>
                         <p className="text-[11px] text-gray-500">
@@ -1798,7 +1798,7 @@ export function StockPage() {
                   <button
                     type="button"
                     onClick={async () => setItemBarcode(await posApi.generateBarcode())}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-2.5 text-[11px] font-bold text-[#134E3E]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-mint px-2.5 text-[11px] font-bold text-brand-primary"
                   >
                     <Sparkles className="h-3.5 w-3.5" /> Buat
                   </button>
@@ -1809,17 +1809,17 @@ export function StockPage() {
                       setScannerOpen(true);
                     }}
                     aria-label="Scan barcode barang"
-                    className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
+                    className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary text-white"
                   >
                     <ScanBarcode className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#134E3E]/20 bg-[#E6F4EF]/50 p-3.5 space-y-2.5 text-xs">
+              <div className="rounded-2xl border border-brand-primary/20 bg-brand-mint/50 p-3.5 space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-extrabold text-[#134E3E]">
+                    <p className="font-extrabold text-brand-primary">
                       Produk Multi-Varian ({editingItem.variants.length} varian)
                     </p>
                     <p className="text-[11px] text-gray-600">
@@ -1833,7 +1833,7 @@ export function StockPage() {
                       setItemModalOpen(false);
                       navigate(`/products/${targetId}/edit`);
                     }}
-                    className="rounded-xl bg-[#134E3E] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#0E3B2F]"
+                    className="rounded-xl bg-brand-primary px-3 py-1.5 text-[11px] font-bold text-white hover:bg-brand-dark"
                   >
                     Atur Varian &amp; Harga →
                   </button>
@@ -1844,7 +1844,7 @@ export function StockPage() {
                       type="checkbox"
                       checked={itemTrackStock}
                       onChange={(e) => setItemTrackStock(e.target.checked)}
-                      className="h-4 w-4 rounded accent-[#134E3E]"
+                      className="h-4 w-4 rounded accent-brand-primary"
                     />
                     Hitung &amp; pantau stok varian
                   </label>
@@ -1896,7 +1896,7 @@ export function StockPage() {
                     <button
                       type="button"
                       onClick={async () => setItemBarcode(await posApi.generateBarcode())}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E6F4EF] px-2.5 text-[11px] font-bold text-[#134E3E]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-mint px-2.5 text-[11px] font-bold text-brand-primary"
                     >
                       <Sparkles className="h-3.5 w-3.5" /> Buat
                     </button>
@@ -1907,7 +1907,7 @@ export function StockPage() {
                         setScannerOpen(true);
                       }}
                       aria-label="Scan barcode barang"
-                      className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-[#134E3E] text-white"
+                      className="flex w-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary text-white"
                     >
                       <ScanBarcode className="h-4 w-4" />
                     </button>
@@ -1921,7 +1921,7 @@ export function StockPage() {
                     type="checkbox"
                     checked={itemTrackStock}
                     onChange={(e) => setItemTrackStock(e.target.checked)}
-                    className="h-4 w-4 rounded accent-[#134E3E]"
+                    className="h-4 w-4 rounded accent-brand-primary"
                   />
                   Hitung &amp; pantau sisa stok barang ini
                 </label>
@@ -1938,7 +1938,7 @@ export function StockPage() {
                         step="1"
                         value={itemStockQty}
                         onChange={(e) => setItemStockQty(e.target.value)}
-                        className="kasmini-input font-extrabold text-[#134E3E]"
+                        className="kasmini-input font-extrabold text-brand-primary"
                       />
                     </div>
                     <div>
@@ -1980,7 +1980,7 @@ export function StockPage() {
                       id="st-item-sell"
                       value={itemSellPrice}
                       onValueChange={setItemSellPrice}
-                      className="kasmini-input text-xs font-extrabold text-[#1F7A5A]"
+                      className="kasmini-input text-xs font-extrabold text-brand-emerald"
                     />
                   </div>
                 </div>
@@ -1995,7 +1995,7 @@ export function StockPage() {
           <button
             type="submit"
             disabled={itemSaving}
-            className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-extrabold text-white shadow hover:bg-[#0E3B2F] disabled:opacity-50"
+            className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white shadow hover:bg-brand-dark disabled:opacity-50"
           >
             {itemSaving ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan Barang' : 'Simpan Barang Baru'}
           </button>
@@ -2011,7 +2011,7 @@ export function StockPage() {
       >
         {completedOpnameSummary && (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-[#E6F4EF] p-3.5 text-xs text-[#134E3E]">
+            <div className="rounded-2xl bg-brand-mint p-3.5 text-xs text-brand-primary">
               <p className="font-extrabold">
                 Penghitungan selesai! {completedOpnameSummary.record.adjusted_count} barang telah disesuaikan dengan stok nyata di rak.
               </p>
@@ -2032,7 +2032,7 @@ export function StockPage() {
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
                       row.diff === 0
-                        ? 'bg-[#E6F4EF] text-[#134E3E]'
+                        ? 'bg-brand-mint text-brand-primary'
                         : row.diff > 0
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-red-100 text-[#E5484D]'
@@ -2046,7 +2046,7 @@ export function StockPage() {
             <button
               type="button"
               onClick={() => setCompletedOpnameSummary(null)}
-              className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white"
+              className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white"
             >
               Tutup Ringkasan
             </button>

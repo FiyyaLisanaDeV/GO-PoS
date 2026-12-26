@@ -326,7 +326,7 @@ export function DynamicQrisModal({
                 className="flex min-h-[240px] min-w-[240px] items-center justify-center rounded-2xl bg-white p-2 shadow-xs"
               />
               <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
-                <Clock className="h-3.5 w-3.5 text-[#134E3E]" />
+                <Clock className="h-3.5 w-3.5 text-brand-primary" />
                 <span>
                   {secondsLeft > 0 ? `Berlaku ${mins}:${secs}` : 'QR kadaluarsa — tekan Refresh'}
                 </span>
@@ -352,8 +352,8 @@ export function DynamicQrisModal({
                 </>
               ) : null}
               <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-[#134E3E]">Nominal Bayar Persis</span>
-                <span className="text-xl font-black text-[#134E3E]">{formatRp(result.payable_amount)}</span>
+                <span className="text-xs font-extrabold text-brand-primary">Nominal Bayar Persis</span>
+                <span className="text-xl font-black text-brand-primary">{formatRp(result.payable_amount)}</span>
               </div>
               <p className="text-[11px] text-gray-500">
                 Pelanggan cukup scan QR di atas — nominal otomatis terisi &amp; tidak bisa diubah.
@@ -378,7 +378,7 @@ export function DynamicQrisModal({
                   autoConfirmDoneRef.current = true;
                   onConfirmPaid(result, matchedNotif?.app_label);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#0E3C30] disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {matchedNotif ? 'Simpan Transaksi Sekarang' : 'Pembayaran Diterima & Simpan'}

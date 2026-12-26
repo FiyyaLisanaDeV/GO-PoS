@@ -1061,6 +1061,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/telemetry/download-click", post(telemetry_download_click))
         .route("/v1/licenses/trial", post(start_trial))
         .route("/v1/licenses/lease/refresh", post(refresh_lease))
+        .route("/v1/licenses/migrate-device", post(auth::migrate_device))
         .route("/v1/billing/invoices", post(create_billing_invoice))
         .route("/v1/billing/invoices/{id}", get(get_invoice))
         .route("/v1/admin/login", post(admin_login))
@@ -1072,6 +1073,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/v1/admin/licenses/{device_id}/revoke",
             post(admin_revoke_license),
+        )
+        .route(
+            "/v1/admin/licenses/{device_id}/unbind",
+            post(auth::admin_unbind_device),
         )
         .route(
             "/v1/admin/settings/qris",
@@ -1726,5 +1731,141 @@ mod tests {
         )
         .await
         .is_err());
+    }
+
+    #[tokio::test]
+    async fn multi_edition_oauth_schemes_strict_hw_id_isolation_migrate_and_unbind() {
+        // 1. Data-driven OAuth schemes loaded directly from config/editions.json
+        assert!(auth::is_allowed_oauth_redirect("gopos-fnb://auth/callback"));
+        assert!(auth::is_allowed_oauth_redirect("gopos-kelontong://auth/callback"));
+        assert!(auth::is_allowed_oauth_redirect("gopos-retail://auth/callback"));
+        assert!(auth::is_allowed_oauth_redirect("gopos://auth/callback"));
+        assert!(!auth::is_allowed_oauth_redirect("evil-phish://auth/callback"));
+
+        let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
+        let sk = Arc::new(SigningKey::from_bytes(&[19u8; 32]));
+        let state = AppState {
+            db,
+            signing_key: sk,
+            admin_token: "tok-hw-test".into(),
+            admin_username: "admin".into(),
+            admin_password: "pass".into(),
+            env_billing_static_qris: Some(SAMPLE_STATIC_QRIS.into()),
+            enable_test_sandbox_tier: true,
+            rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+            public_base_url: "https://exp.fiyya.cloud".into(),
+            google_oauth_client_id: None,
+            google_oauth_client_secret: None,
+            resend_api_key: None,
+            resend_from_email: None,
+        };
+
+        // 2. User signs up on legacy dev_old_fnb and upgrades to ProMonthly
+        let Json(signup) = auth::signup(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::SignUpRequest {
+                email: "cafe@fiyya.id".into(),
+                password: "StrongPassword123".into(),
+                full_name: "Owner Cafe".into(),
+                store_name: "Kopi Fiyya".into(),
+                business_mode: Some("CAFE_FNB".into()),
+                device_id: "dev_old_fnb_01".into(),
+                device_name: "Tab A9".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("signup");
+
+        let Json(inv) = create_billing_invoice(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(CreateInvoiceRequest {
+                device_id: "dev_old_fnb_01".into(),
+                tier: SubscriptionTier::ProMonthly,
+            }),
+        )
+        .await
+        .expect("invoice");
+
+        let mut admin_headers = HeaderMap::new();
+        admin_headers.insert("x-admin-token", "tok-hw-test".parse().unwrap());
+        let _ = admin_approve_invoice(
+            State(state.clone()),
+            admin_headers.clone(),
+            Path(inv.invoice_id),
+            Json(ApproveInvoiceRequest {
+                admin_name: "admin".into(),
+            }),
+        )
+        .await
+        .expect("approve");
+
+        // 3. One-time migration: dev_old_fnb_01 -> hw_fnb_device_a1b2c3 (preserves Pro!)
+        let mut bearer = HeaderMap::new();
+        bearer.insert(
+            header::AUTHORIZATION,
+            format!("Bearer {}", signup.session_token.as_deref().unwrap())
+                .parse()
+                .unwrap(),
+        );
+        let Json(mig) = auth::migrate_device(
+            State(state.clone()),
+            bearer.clone(),
+            Json(auth::MigrateDeviceRequest {
+                old_device_id: "dev_old_fnb_01".into(),
+                new_device_id: "hw_fnb_device_a1b2c3".into(),
+            }),
+        )
+        .await
+        .expect("migrate legacy dev_ to hw_");
+        assert_eq!(mig.license.tier, SubscriptionTier::ProMonthly);
+        assert_eq!(mig.license.state, LicenseState::Active);
+
+        // Second migration attempt from hw_ ID MUST fail!
+        assert!(auth::migrate_device(
+            State(state.clone()),
+            bearer,
+            Json(auth::MigrateDeviceRequest {
+                old_device_id: "hw_fnb_device_a1b2c3".into(),
+                new_device_id: "hw_stolen_device_999".into(),
+            }),
+        )
+        .await
+        .is_err());
+
+        // 4. Strict Hardware ID + Edition isolation: same account on 2nd phone / 2nd edition stays TRIAL!
+        let Json(second_dev) = auth::login(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::LoginRequest {
+                email: "cafe@fiyya.id".into(),
+                password: "StrongPassword123".into(),
+                device_id: "hw_kelontong_same_phone_xyz".into(),
+                device_name: "Tab A9".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("login on second edition/hw");
+        assert!(!second_dev.pro_offline_eligible);
+        assert!(second_dev.signed_pro_offline_auth.is_none());
+
+        // 5. Admin Unbind (factory reset / replacement phone) transfers Pro to replacement hardware ID
+        let Json(unbound) = auth::admin_unbind_device(
+            State(state.clone()),
+            admin_headers,
+            Path("hw_fnb_device_a1b2c3".into()),
+            Json(auth::AdminUnbindDeviceRequest {
+                new_device_id: "hw_fnb_replacement_777".into(),
+                reason: "Factory reset HP kasir".into(),
+            }),
+        )
+        .await
+        .expect("admin unbind");
+        assert_eq!(unbound["ok"], true);
+        assert_eq!(unbound["lease"]["license"]["tier"], "pro_monthly");
+        assert_eq!(unbound["lease"]["license"]["device_id"], "hw_fnb_replacement_777");
     }
 }

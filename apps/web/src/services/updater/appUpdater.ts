@@ -1,4 +1,5 @@
 import pkg from '../../../package.json';
+import { EDITION_META } from '../../config/appEdition';
 import { isTauriRuntime } from '../hardware/scanner';
 
 export const CURRENT_APP_VERSION: string = pkg.version || '2.6.4';
@@ -10,18 +11,18 @@ export const IS_EXPERIMENTAL_BUILD = APP_CHANNEL === 'experimental';
 export const DISTRIBUTION_CHANNEL: 'sideload' | 'playstore' =
   viteEnv.VITE_DISTRIBUTION_CHANNEL === 'playstore' ? 'playstore' : 'sideload';
 export const IS_PLAYSTORE_BUILD = DISTRIBUTION_CHANNEL === 'playstore';
-export const PLAYSTORE_LISTING_URL = 'https://play.google.com/store/apps/details?id=cloud.fiyya.gopos';
+export const PLAYSTORE_LISTING_URL = EDITION_META.distribution.playStoreUrl;
 export const LATEST_MANIFEST_URL =
   viteEnv.VITE_UPDATE_MANIFEST_URL?.trim() ||
   (IS_EXPERIMENTAL_BUILD
-    ? 'https://exp.fiyya.cloud/releases/exp/latest-exp.json'
+    ? EDITION_META.distribution.expManifestUrl
     : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.json`);
 export const RELEASES_PAGE_URL =
   viteEnv.VITE_RELEASES_PAGE_URL?.trim() ||
   (IS_PLAYSTORE_BUILD
     ? PLAYSTORE_LISTING_URL
     : IS_EXPERIMENTAL_BUILD
-      ? 'https://exp.fiyya.cloud/releases/exp/'
+      ? EDITION_META.distribution.expReleasesUrl
       : `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`);
 
 const AUTO_CHECK_PREF_KEY = 'gopos_auto_update_check_v1';

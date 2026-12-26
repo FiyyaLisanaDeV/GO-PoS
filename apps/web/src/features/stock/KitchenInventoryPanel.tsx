@@ -158,7 +158,7 @@ export function KitchenInventoryPanel({
             onClick={() => setSubTab(key)}
             className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
               subTab === key
-                ? 'bg-[#134E3E] text-white shadow-xs'
+                ? 'bg-brand-primary text-white shadow-xs'
                 : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
             }`}
           >
@@ -173,7 +173,7 @@ export function KitchenInventoryPanel({
             onSubmit={handleAddIngredient}
             className="rounded-2xl border border-gray-100 bg-white p-4 shadow-xs space-y-3"
           >
-            <div className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <ChefHat className="h-4 w-4" />
               <span>Tambah Bahan Baku Dapur</span>
             </div>
@@ -231,7 +231,7 @@ export function KitchenInventoryPanel({
               </div>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#134E3E] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0E3B2F]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2 text-xs font-extrabold text-white hover:bg-brand-dark"
               >
                 <Plus className="h-4 w-4" />
                 Simpan Bahan
@@ -264,7 +264,7 @@ export function KitchenInventoryPanel({
                         </div>
                         <p className="text-xs text-gray-500">
                           Stok:{' '}
-                          <strong className={isLow ? 'text-amber-700' : 'text-[#134E3E]'}>
+                          <strong className={isLow ? 'text-amber-700' : 'text-brand-primary'}>
                             {ing.stock_qty} {ing.unit}
                           </strong>{' '}
                           • Min: {ing.min_stock_qty} {ing.unit} • HPP: {formatRp(ing.cost_per_unit)}/
@@ -280,7 +280,7 @@ export function KitchenInventoryPanel({
                             setAdjustQty('');
                             setAdjustNote('');
                           }}
-                          className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-[#134E3E] hover:bg-emerald-100"
+                          className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-brand-primary hover:bg-emerald-100"
                         >
                           + Restock
                         </button>
@@ -331,7 +331,7 @@ export function KitchenInventoryPanel({
                         <button
                           type="button"
                           onClick={handleConfirmAdjust}
-                          className="rounded-lg bg-[#134E3E] px-3 py-2 text-xs font-bold text-white"
+                          className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-bold text-white"
                         >
                           Simpan
                         </button>
@@ -371,16 +371,16 @@ export function KitchenInventoryPanel({
                 ))}
               </select>
             </div>
-            <div className="flex items-center justify-between rounded-xl bg-[#E6F4EF] px-3.5 py-2.5 text-xs">
+            <div className="flex items-center justify-between rounded-xl bg-brand-mint px-3.5 py-2.5 text-xs">
               <div>
-                <p className="text-[11px] font-semibold text-[#134E3E]">Estimasi HPP Resep</p>
-                <p className="text-base font-extrabold text-[#134E3E]">
+                <p className="text-[11px] font-semibold text-brand-primary">Estimasi HPP Resep</p>
+                <p className="text-base font-extrabold text-brand-primary">
                   {formatRp(currentMetrics.estimatedHpp)}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-[11px] font-semibold text-[#134E3E]">Sisa Porsi</p>
-                <p className="text-base font-extrabold text-[#134E3E]">
+                <p className="text-[11px] font-semibold text-brand-primary">Sisa Porsi</p>
+                <p className="text-base font-extrabold text-brand-primary">
                   {currentMetrics.maxServings === null ? '-' : `${currentMetrics.maxServings} porsi`}
                 </p>
               </div>
@@ -412,7 +412,7 @@ export function KitchenInventoryPanel({
             <button
               type="button"
               onClick={handleAddRecipeLine}
-              className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-[#134E3E] hover:bg-emerald-100"
+              className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-brand-primary hover:bg-emerald-100"
             >
               + Tambah ke Resep
             </button>
@@ -449,7 +449,7 @@ export function KitchenInventoryPanel({
           <button
             type="button"
             onClick={handleSaveRecipe}
-            className="rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F]"
+            className="rounded-xl bg-brand-primary px-4 py-2.5 text-xs font-extrabold text-white hover:bg-brand-dark"
           >
             Simpan Resep Menu (Auto-Potong Saat Terjual)
           </button>

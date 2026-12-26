@@ -1,3 +1,4 @@
+import { EDITION_META } from '../../config/appEdition';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -75,7 +76,7 @@ type ReportView =
   | 'pengeluaran'
   | 'metode';
 
-const CHART_COLORS = ['#134E3E', '#1F7A5A', '#5CC98D', '#D99100', '#2563EB', '#E5484D', '#7C3AED'];
+const CHART_COLORS = [EDITION_META.theme.primary, EDITION_META.theme.accent, '#5CC98D', '#D99100', '#2563EB', '#E5484D', '#7C3AED'];
 
 const VIEW_TITLES: Record<Exclude<ReportView, 'hub'>, string> = {
   grafik: 'Laporan Grafik & Analitik',
@@ -653,7 +654,7 @@ export function ReportsPage() {
             <button
               type="button"
               onClick={() => setView('hub')}
-              className="text-xs font-extrabold text-[#134E3E] hover:underline"
+              className="text-xs font-extrabold text-brand-primary hover:underline"
             >
               ← Kembali ke Hub Laporan
             </button>
@@ -671,7 +672,7 @@ export function ReportsPage() {
                   key={p}
                   type="button"
                   onClick={() => applyPreset(p)}
-                  className="rounded-full bg-[#E6F4EF] px-3 py-1 text-[11px] font-bold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition"
+                  className="rounded-full bg-brand-mint px-3 py-1 text-[11px] font-bold text-brand-primary hover:bg-brand-primary hover:text-white transition"
                 >
                   {lbl}
                 </button>
@@ -702,12 +703,12 @@ export function ReportsPage() {
               <div className={`grid grid-cols-2 gap-3 ${canProfit ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
                 <div className="kasmini-card p-3.5 sm:p-4">
                   <p className="text-[11px] font-bold text-gray-500">Total Penjualan ({validPeriodTxs.length} Nota)</p>
-                  <p className="mt-1 truncate text-base font-black tabular-nums text-[#134E3E] sm:text-lg">{formatRp(bundle.total_sales)}</p>
+                  <p className="mt-1 truncate text-base font-black tabular-nums text-brand-primary sm:text-lg">{formatRp(bundle.total_sales)}</p>
                 </div>
                 {canProfit && (
                   <div className="kasmini-card p-3.5 sm:p-4">
                     <p className="text-[11px] font-bold text-gray-500">Laba Kotor ({pnlSummary.grossMarginPct.toFixed(1)}%)</p>
-                    <p className="mt-1 truncate text-base font-black tabular-nums text-[#1F7A5A] sm:text-lg">{formatRp(pnlSummary.grossProfit)}</p>
+                    <p className="mt-1 truncate text-base font-black tabular-nums text-brand-emerald sm:text-lg">{formatRp(pnlSummary.grossProfit)}</p>
                   </div>
                 )}
                 <div className="kasmini-card p-3.5 sm:p-4">
@@ -715,9 +716,9 @@ export function ReportsPage() {
                   <p className="mt-1 truncate text-base font-black tabular-nums text-[#E5484D] sm:text-lg">{formatRp(pnlSummary.totalExpenses)}</p>
                 </div>
                 {canProfit && (
-                  <div className="kasmini-card border-2 border-[#134E3E]/20 bg-[#E6F4EF]/40 p-3.5 sm:p-4">
-                    <p className="text-[11px] font-bold text-[#134E3E]">Laba Bersih ({pnlSummary.netMarginPct.toFixed(1)}%)</p>
-                    <p className={`mt-1 truncate text-base font-black tabular-nums sm:text-lg ${pnlSummary.netProfit >= 0 ? 'text-[#134E3E]' : 'text-[#E5484D]'}`}>
+                  <div className="kasmini-card border-2 border-brand-primary/20 bg-brand-mint/40 p-3.5 sm:p-4">
+                    <p className="text-[11px] font-bold text-brand-primary">Laba Bersih ({pnlSummary.netMarginPct.toFixed(1)}%)</p>
+                    <p className={`mt-1 truncate text-base font-black tabular-nums sm:text-lg ${pnlSummary.netProfit >= 0 ? 'text-brand-primary' : 'text-[#E5484D]'}`}>
                       {formatRp(pnlSummary.netProfit)}
                     </p>
                   </div>
@@ -735,7 +736,7 @@ export function ReportsPage() {
                       <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(v) => formatRp(Number(v ?? 0))} />
-                      <Area type="monotone" dataKey="sales" name="Penjualan" stroke="#134E3E" fill="#E6F4EF" strokeWidth={2.5} />
+                      <Area type="monotone" dataKey="sales" name="Penjualan" stroke={EDITION_META.theme.primary} fill={EDITION_META.theme.mint} strokeWidth={2.5} />
                       {canProfit && (
                         <Area type="monotone" dataKey="profit" name="Laba Kotor" stroke="#1F7A5A" fill="#5CC98D" fillOpacity={0.25} strokeWidth={2} />
                       )}
@@ -754,7 +755,7 @@ export function ReportsPage() {
                         <XAxis dataKey="hour" tick={{ fontSize: 10 }} />
                         <YAxis tick={{ fontSize: 10 }} />
                         <Tooltip formatter={(v) => formatRp(Number(v ?? 0))} />
-                        <Bar dataKey="sales" name="Omzet" fill="#134E3E" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="sales" name="Omzet" fill={EDITION_META.theme.primary} radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -787,7 +788,7 @@ export function ReportsPage() {
           )}
           {view === 'labarugi' && canProfit && (
             <div className="kasmini-card overflow-hidden">
-              <div className="border-b border-gray-100 bg-[#134E3E] px-5 py-4 text-white">
+              <div className="border-b border-gray-100 bg-brand-primary px-5 py-4 text-white">
                 <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
                   {dashboard?.store.name ?? 'GO PoS'}
                 </p>
@@ -825,7 +826,7 @@ export function ReportsPage() {
                     <span>Total Modal Barang Terjual</span>
                     <span className="font-bold">({formatRp(pnlSummary.totalCogs)})</span>
                   </div>
-                  <div className="flex justify-between rounded-xl bg-[#E6F4EF] px-3 py-2.5 font-extrabold text-[#134E3E]">
+                  <div className="flex justify-between rounded-xl bg-brand-mint px-3 py-2.5 font-extrabold text-brand-primary">
                     <span>LABA KOTOR (Gross Profit — Margin {pnlSummary.grossMarginPct.toFixed(1)}%)</span>
                     <span>{formatRp(pnlSummary.grossProfit)}</span>
                   </div>
@@ -850,7 +851,7 @@ export function ReportsPage() {
                 </div>
 
                 <div className="pt-4">
-                  <div className="flex items-center justify-between rounded-2xl bg-[#134E3E] px-4 py-4 text-white">
+                  <div className="flex items-center justify-between rounded-2xl bg-brand-primary px-4 py-4 text-white">
                     <div>
                       <p className="text-xs font-semibold text-white/80">LABA BERSIH SEBELUM PAJAK (NET INCOME)</p>
                       <p className="text-[11px] text-[#5CC98D]">Net Margin: {pnlSummary.netMarginPct.toFixed(1)}%</p>
@@ -868,11 +869,11 @@ export function ReportsPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Jumlah Nota</p>
-                  <p className="text-lg font-black text-[#134E3E]">{filteredTxs.length}</p>
+                  <p className="text-lg font-black text-brand-primary">{filteredTxs.length}</p>
                 </div>
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Total Omzet Terfilter</p>
-                  <p className="text-lg font-black text-[#1F7A5A]">
+                  <p className="text-lg font-black text-brand-emerald">
                     {formatRp(filteredTxs.filter((t) => t.status !== 'CANCELLED').reduce((s, t) => s + t.total_amount, 0))}
                   </p>
                 </div>
@@ -958,7 +959,7 @@ export function ReportsPage() {
                         return (
                           <tr key={tx.id} className="hover:bg-gray-50">
                             <td className="px-4 py-3">
-                              <p className="font-extrabold text-[#134E3E]">{tx.receipt_no}</p>
+                              <p className="font-extrabold text-brand-primary">{tx.receipt_no}</p>
                               <p className="text-[11px] text-gray-400">
                                 {formatDateId(tx.transacted_at)} • {formatTimeId(tx.transacted_at)}
                               </p>
@@ -969,13 +970,13 @@ export function ReportsPage() {
                             </td>
                             <td className="px-4 py-3 font-semibold text-gray-700">{tx.primary_payment}</td>
                             <td className="px-4 py-3 text-right text-amber-700">{tx.discount_amount > 0 ? formatRp(tx.discount_amount) : '-'}</td>
-                            <td className="px-4 py-3 text-right font-extrabold text-[#1F7A5A]">{formatRp(tx.total_amount)}</td>
+                            <td className="px-4 py-3 text-right font-extrabold text-brand-emerald">{formatRp(tx.total_amount)}</td>
                             <td className="px-4 py-3 text-right font-bold text-[#E5484D]">{due > 0 ? formatRp(due) : '-'}</td>
                             <td className="px-4 py-3">
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
                                   tx.status === 'COMPLETED'
-                                    ? 'bg-[#E6F4EF] text-[#134E3E]'
+                                    ? 'bg-brand-mint text-brand-primary'
                                     : tx.status === 'CANCELLED'
                                       ? 'bg-red-100 text-[#E5484D]'
                                       : 'bg-amber-100 text-amber-800'
@@ -1007,7 +1008,7 @@ export function ReportsPage() {
                         <XAxis type="number" tick={{ fontSize: 10 }} />
                         <YAxis dataKey="name" type="category" width={130} tick={{ fontSize: 10 }} />
                         <Tooltip formatter={(v) => formatRp(Number(v ?? 0))} />
-                        <Bar dataKey="revenue" name="Omzet" fill="#134E3E" radius={[0, 6, 6, 0]} />
+                        <Bar dataKey="revenue" name="Omzet" fill={EDITION_META.theme.primary} radius={[0, 6, 6, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1066,12 +1067,12 @@ export function ReportsPage() {
                           <td className="px-4 py-3 text-right font-bold">
                             {p.qty} {p.unit}
                           </td>
-                          <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(p.revenue)}</td>
+                          <td className="px-4 py-3 text-right font-extrabold text-brand-primary">{formatRp(p.revenue)}</td>
                           {canProfit && <td className="px-4 py-3 text-right text-gray-500">{formatRp(p.cogs)}</td>}
-                          {canProfit && <td className="px-4 py-3 text-right font-extrabold text-[#1F7A5A]">{formatRp(p.profit)}</td>}
+                          {canProfit && <td className="px-4 py-3 text-right font-extrabold text-brand-emerald">{formatRp(p.profit)}</td>}
                           {canProfit && (
                             <td className="px-4 py-3 text-right">
-                              <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 font-bold text-[#134E3E]">
+                              <span className="rounded-full bg-brand-mint px-2 py-0.5 font-bold text-brand-primary">
                                 {p.marginPct.toFixed(1)}%
                               </span>
                             </td>
@@ -1106,7 +1107,7 @@ export function ReportsPage() {
                     <tr key={c.cashier_id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 font-extrabold text-gray-900">{c.name}</td>
                       <td className="px-4 py-3 text-right font-bold">{c.tx_count}</td>
-                      <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(c.total_sales)}</td>
+                      <td className="px-4 py-3 text-right font-extrabold text-brand-primary">{formatRp(c.total_sales)}</td>
                       <td className="px-4 py-3 text-right text-gray-600">{formatRp(c.avg_basket)}</td>
                       <td className="px-4 py-3 text-right text-amber-700">{formatRp(c.total_discount)}</td>
                       <td className="px-4 py-3 text-right">
@@ -1121,7 +1122,7 @@ export function ReportsPage() {
                       <td className="px-4 py-3 text-right font-semibold">{c.shift_count}</td>
                       <td
                         className={`px-4 py-3 text-right font-extrabold ${
-                          c.shift_shortage_total < 0 ? 'text-[#E5484D]' : 'text-[#1F7A5A]'
+                          c.shift_shortage_total < 0 ? 'text-[#E5484D]' : 'text-brand-emerald'
                         }`}
                       >
                         {c.shift_shortage_total < 0 ? formatRp(c.shift_shortage_total) : 'Rp. 0 (Aman)'}
@@ -1139,7 +1140,7 @@ export function ReportsPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">SKU Terlacak Stok</p>
-                  <p className="text-lg font-black text-[#134E3E]">
+                  <p className="text-lg font-black text-brand-primary">
                     {allProducts.filter((p) => p.track_stock).length} SKU
                   </p>
                 </div>
@@ -1159,7 +1160,7 @@ export function ReportsPage() {
                 )}
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Potensi Omzet Jual</p>
-                  <p className="text-lg font-black text-[#1F7A5A]">
+                  <p className="text-lg font-black text-brand-emerald">
                     {formatRp(stockRows.reduce((s, r) => s + r.retailValue, 0))}
                   </p>
                 </div>
@@ -1189,7 +1190,7 @@ export function ReportsPage() {
                     type="button"
                     onClick={() => setStockFilter(k)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                      stockFilter === k ? 'bg-[#134E3E] text-white' : 'bg-[#F4F6F8] text-gray-600'
+                      stockFilter === k ? 'bg-brand-primary text-white' : 'bg-[#F4F6F8] text-gray-600'
                     }`}
                   >
                     {lbl}
@@ -1227,7 +1228,7 @@ export function ReportsPage() {
                           </td>
                           <td className="px-4 py-3 text-right text-gray-500">{s.min_stock_alert}</td>
                           {canProfit && <td className="px-4 py-3 text-right text-gray-600">{formatRp(s.cost_price ?? 0)}</td>}
-                          {canProfit && <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(s.assetValue)}</td>}
+                          {canProfit && <td className="px-4 py-3 text-right font-extrabold text-brand-primary">{formatRp(s.assetValue)}</td>}
                           <td className="px-4 py-3">
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
@@ -1235,7 +1236,7 @@ export function ReportsPage() {
                                   ? 'bg-red-100 text-[#E5484D]'
                                   : s.status === 'low'
                                     ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-[#E6F4EF] text-[#134E3E]'
+                                    : 'bg-brand-mint text-brand-primary'
                               }`}
                             >
                               {s.status !== 'healthy' && <AlertTriangle className="h-3 w-3" />}
@@ -1263,7 +1264,7 @@ export function ReportsPage() {
                       <XAxis dataKey="category_name" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip formatter={(v) => formatRp(Number(v ?? 0))} />
-                      <Bar dataKey="revenue" name="Omzet Penjualan" fill="#134E3E" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="revenue" name="Omzet Penjualan" fill={EDITION_META.theme.primary} radius={[6, 6, 0, 0]} />
                       {canProfit && <Bar dataKey="profit" name="Laba Kotor" fill="#5CC98D" radius={[6, 6, 0, 0]} />}
                     </BarChart>
                   </ResponsiveContainer>
@@ -1288,8 +1289,8 @@ export function ReportsPage() {
                         <td className="px-4 py-3 font-extrabold text-gray-900">{c.category_name}</td>
                         <td className="px-4 py-3 text-right">{c.sku_count} SKU</td>
                         <td className="px-4 py-3 text-right font-bold">{c.qty_sold}</td>
-                        <td className="px-4 py-3 text-right font-extrabold text-[#134E3E]">{formatRp(c.revenue)}</td>
-                        {canProfit && <td className="px-4 py-3 text-right font-bold text-[#1F7A5A]">{formatRp(c.profit)}</td>}
+                        <td className="px-4 py-3 text-right font-extrabold text-brand-primary">{formatRp(c.revenue)}</td>
+                        {canProfit && <td className="px-4 py-3 text-right font-bold text-brand-emerald">{formatRp(c.profit)}</td>}
                         {canProfit && <td className="px-4 py-3 text-right text-gray-600">{formatRp(c.stock_value)}</td>}
                       </tr>
                     ))}
@@ -1305,11 +1306,11 @@ export function ReportsPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Total Pelanggan Terdaftar</p>
-                  <p className="text-lg font-black text-[#134E3E]">{allCustomers.length}</p>
+                  <p className="text-lg font-black text-brand-primary">{allCustomers.length}</p>
                 </div>
                 <div className="kasmini-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Omzet Pelanggan Periode Ini</p>
-                  <p className="text-lg font-black text-[#1F7A5A]">
+                  <p className="text-lg font-black text-brand-emerald">
                     {formatRp(customerRows.reduce((s, c) => s + c.period_spent, 0))}
                   </p>
                 </div>
@@ -1336,7 +1337,7 @@ export function ReportsPage() {
                   type="button"
                   onClick={() => setCustFilter('all')}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    custFilter === 'all' ? 'bg-[#134E3E] text-white' : 'bg-[#F4F6F8] text-gray-600'
+                    custFilter === 'all' ? 'bg-brand-primary text-white' : 'bg-[#F4F6F8] text-gray-600'
                   }`}
                 >
                   Semua Pelanggan
@@ -1375,14 +1376,14 @@ export function ReportsPage() {
                       customerRows.map((c) => (
                         <tr key={c.id} className="hover:bg-gray-50">
                           <td className="px-4 py-3">
-                            <span className="mr-1.5 rounded bg-[#E6F4EF] px-1.5 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                            <span className="mr-1.5 rounded bg-brand-mint px-1.5 py-0.5 text-[10px] font-extrabold text-brand-primary">
                               {c.customer_code}
                             </span>
                             <span className="font-bold text-gray-900">{c.name}</span>
                           </td>
                           <td className="px-4 py-3 text-gray-500">{c.phone || '-'}</td>
                           <td className="px-4 py-3 text-right font-bold">{c.period_tx_count}</td>
-                          <td className="px-4 py-3 text-right font-extrabold text-[#1F7A5A]">{formatRp(c.period_spent)}</td>
+                          <td className="px-4 py-3 text-right font-extrabold text-brand-emerald">{formatRp(c.period_spent)}</td>
                           <td className="px-4 py-3 text-right font-extrabold text-[#E5484D]">
                             {c.unpaid_balance > 0 ? formatRp(c.unpaid_balance) : '-'}
                           </td>
@@ -1407,7 +1408,7 @@ export function ReportsPage() {
                   </p>
                   <p className="text-xs text-gray-500">
                     Biaya Resmi Operasional Toko:{' '}
-                    <strong className="text-[#134E3E]">
+                    <strong className="text-brand-primary">
                       {formatRp(
                         filteredExpenses
                           .filter((e) => e.is_tax_deductible !== false)
@@ -1491,7 +1492,7 @@ export function ReportsPage() {
                         <tr key={e.id} className="hover:bg-gray-50">
                           <td className="px-4 py-3 font-semibold text-gray-600">{formatDateId(e.expense_date)}</td>
                           <td className="px-4 py-3">
-                            <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[10px] font-bold text-[#134E3E]">
+                            <span className="rounded-full bg-brand-mint px-2.5 py-0.5 text-[10px] font-bold text-brand-primary">
                               {e.category ?? 'Operasional Toko'}
                             </span>
                           </td>
@@ -1555,9 +1556,9 @@ export function ReportsPage() {
                       <tr key={pm.method_name} className="hover:bg-gray-50">
                         <td className="px-4 py-3 font-extrabold text-gray-900">{pm.method_name}</td>
                         <td className="px-4 py-3 text-right font-bold">{pm.tx_count}</td>
-                        <td className="px-4 py-3 text-right font-extrabold text-[#1F7A5A]">{formatRp(pm.total_amount)}</td>
+                        <td className="px-4 py-3 text-right font-extrabold text-brand-emerald">{formatRp(pm.total_amount)}</td>
                         <td className="px-4 py-3 text-right">
-                          <span className="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 font-bold text-[#134E3E]">
+                          <span className="rounded-full bg-brand-mint px-2.5 py-0.5 font-bold text-brand-primary">
                             {pm.sharePct.toFixed(1)}%
                           </span>
                         </td>
@@ -1630,12 +1631,12 @@ export function ReportsPage() {
           <div className={`grid grid-cols-2 gap-3 ${canProfit ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
             <div className="kasmini-card p-3.5">
               <p className="text-[11px] font-bold text-gray-500">Omzet Periode</p>
-              <p className="mt-0.5 text-base font-black text-[#134E3E]">{formatRp(bundle.total_sales)}</p>
+              <p className="mt-0.5 text-base font-black text-brand-primary">{formatRp(bundle.total_sales)}</p>
             </div>
             {canProfit && (
               <div className="kasmini-card p-3.5">
                 <p className="text-[11px] font-bold text-gray-500">Laba Kotor</p>
-                <p className="mt-0.5 text-base font-black text-[#1F7A5A]">{formatRp(pnlSummary.grossProfit)}</p>
+                <p className="mt-0.5 text-base font-black text-brand-emerald">{formatRp(pnlSummary.grossProfit)}</p>
               </div>
             )}
             <div className="kasmini-card p-3.5">
@@ -1666,17 +1667,17 @@ export function ReportsPage() {
                     key={item.title}
                     type="button"
                     onClick={item.action}
-                    className="kasmini-card flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:ring-2 hover:ring-[#134E3E]"
+                    className="kasmini-card flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:ring-2 hover:ring-brand-primary"
                   >
                     <div className="flex items-center gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EF] text-[#134E3E]">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
                         <Icon className="h-5 w-5" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-bold text-gray-900">{item.title}</p>
                           {item.badge && (
-                            <span className="rounded-full bg-[#134E3E] px-2 py-0.5 text-[9px] font-extrabold text-white">
+                            <span className="rounded-full bg-brand-primary px-2 py-0.5 text-[9px] font-extrabold text-white">
                               {item.badge}
                             </span>
                           )}

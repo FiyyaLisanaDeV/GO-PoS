@@ -129,13 +129,13 @@ export function ExpensesPage() {
           <button
             type="button"
             onClick={() => setFormMode(false)}
-            className="text-xs font-bold text-[#134E3E] hover:underline"
+            className="text-xs font-bold text-brand-primary hover:underline"
           >
             ← Kembali ke List Pengeluaran
           </button>
 
           <div className="kasmini-card p-5 space-y-4">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <Edit3 className="h-4 w-4" /> Informasi Utama
             </h2>
             <div>
@@ -180,7 +180,7 @@ export function ExpensesPage() {
                   placeholder="Rp. 0"
                   value={amount}
                   onValueChange={(val) => setAmount(String(val))}
-                  className="kasmini-input font-extrabold text-[#134E3E]"
+                  className="kasmini-input font-extrabold text-brand-primary"
                 />
               </div>
             </div>
@@ -189,14 +189,14 @@ export function ExpensesPage() {
                 type="checkbox"
                 checked={isDeductible}
                 onChange={(e) => setIsDeductible(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#134E3E]"
+                className="h-4 w-4 rounded accent-brand-primary"
               />
               Biaya Resmi Operasional Toko (dapat menjadi pengurang laba pada laporan pajak)
             </label>
           </div>
 
           <div className="kasmini-card p-5 space-y-4">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <Info className="h-4 w-4" /> Detail Tambahan
             </h2>
             <div>
@@ -230,7 +230,7 @@ export function ExpensesPage() {
           <div className="pt-2">
             <button
               type="submit"
-              className="w-full rounded-full bg-[#134E3E] py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-[#0E3B2F] transition"
+              className="w-full rounded-full bg-brand-primary py-3.5 text-sm font-extrabold text-white shadow-md hover:bg-brand-dark transition"
             >
               Simpan Pengeluaran
             </button>
@@ -251,7 +251,7 @@ export function ExpensesPage() {
             <button
               type="button"
               onClick={() => openForm()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-brand-primary shadow-xs hover:bg-brand-mint transition"
             >
               + Tambah Pengeluaran
             </button>
@@ -309,7 +309,7 @@ export function ExpensesPage() {
                   setDateFrom('');
                   setDateTo('');
                 }}
-                className="pb-1.5 text-xs font-bold text-[#134E3E] underline"
+                className="pb-1.5 text-xs font-bold text-brand-primary underline"
               >
                 Reset
               </button>
@@ -334,7 +334,7 @@ export function ExpensesPage() {
             type="button"
             onClick={() => setCatFilter('ALL')}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-              catFilter === 'ALL' ? 'bg-[#134E3E] text-white' : 'bg-white text-gray-600'
+              catFilter === 'ALL' ? 'bg-brand-primary text-white' : 'bg-white text-gray-600'
             }`}
           >
             Semua
@@ -345,7 +345,7 @@ export function ExpensesPage() {
               type="button"
               onClick={() => setCatFilter(c)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                catFilter === c ? 'bg-[#134E3E] text-white' : 'bg-white text-gray-600'
+                catFilter === c ? 'bg-brand-primary text-white' : 'bg-white text-gray-600'
               }`}
             >
               {c}
@@ -357,7 +357,7 @@ export function ExpensesPage() {
           {filteredExpenses.map((exp) => (
             <div
               key={exp.id}
-              className="kasmini-card flex items-center justify-between gap-3 overflow-hidden border-l-4 border-[#134E3E] p-4"
+              className="kasmini-card flex items-center justify-between gap-3 overflow-hidden border-l-4 border-brand-primary p-4"
             >
               <button
                 type="button"
@@ -366,13 +366,13 @@ export function ExpensesPage() {
                 className="flex flex-1 items-center gap-3.5 text-left min-w-0 disabled:cursor-default"
               >
                 <div className="flex flex-col items-center text-gray-500">
-                  <FileText className="h-5 w-5 text-[#134E3E]" />
+                  <FileText className="h-5 w-5 text-brand-primary" />
                   <span className="text-[10px] font-semibold">Note</span>
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="truncate text-sm font-bold text-gray-900">{exp.name}</p>
-                    <span className="rounded-full bg-[#E6F4EF] px-2 py-0.5 text-[10px] font-bold text-[#134E3E]">
+                    <span className="rounded-full bg-brand-mint px-2 py-0.5 text-[10px] font-bold text-brand-primary">
                       {exp.category ?? 'Operasional Toko'}
                     </span>
                   </div>
@@ -380,7 +380,7 @@ export function ExpensesPage() {
                     <Calendar className="h-3 w-3" /> {formatDateId(exp.expense_date)}
                     {exp.note && <span>• {exp.note}</span>}
                   </p>
-                  <p className="mt-1 text-base font-extrabold tabular-nums text-[#134E3E]">{formatRp(exp.amount)}</p>
+                  <p className="mt-1 text-base font-extrabold tabular-nums text-brand-primary">{formatRp(exp.amount)}</p>
                 </div>
               </button>
               {!isReadOnly && (

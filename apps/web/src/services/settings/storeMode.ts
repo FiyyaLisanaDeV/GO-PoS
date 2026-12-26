@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { EDITION_META } from '../../config/appEdition';
 
-export type BusinessMode = 'RETAIL' | 'CAFE_FNB';
+export type BusinessMode = 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
 export type UiMode = 'SIMPLE' | 'FULL';
 export type TaxType = 'NONE' | 'PPN' | 'PB1';
 export type OrderType = 'DINE_IN' | 'TAKE_AWAY' | 'DELIVERY';
@@ -39,6 +40,18 @@ const MODE_STORAGE_PREFIX = 'gopos_store_mode_cfg_v1:';
 const ONBOARDING_COMPLETED_KEY = 'gopos_onboarding_completed_v2';
 const STORE_MODE_EVENT = 'gopos:store-mode-changed';
 
+export const DEFAULT_KELONTONG_CONFIG: StoreModeConfig = {
+  businessMode: 'KELONTONG',
+  uiMode: 'SIMPLE',
+  taxType: 'NONE',
+  taxRatePct: 0,
+  taxInclusive: false,
+  serviceChargePct: 0,
+  serviceChargeDineInOnly: false,
+  taxOnServiceCharge: true,
+  cupStickerSize: '50x30',
+};
+
 export const DEFAULT_RETAIL_CONFIG: StoreModeConfig = {
   businessMode: 'RETAIL',
   uiMode: 'FULL',
@@ -63,26 +76,56 @@ export const DEFAULT_CAFE_FNB_CONFIG: StoreModeConfig = {
   cupStickerSize: '50x30',
 };
 
+function defaultConfigForCurrentEdition(): StoreModeConfig {
+  const d = EDITION_META.defaults;
+  const base =
+    d.businessMode === 'CAFE_FNB'
+      ? DEFAULT_CAFE_FNB_CONFIG
+      : d.businessMode === 'KELONTONG'
+        ? DEFAULT_KELONTONG_CONFIG
+        : DEFAULT_RETAIL_CONFIG;
+  return {
+    ...base,
+    businessMode: d.businessMode,
+    uiMode: d.uiMode,
+    taxType: d.taxType,
+    taxRatePct: d.taxRatePct,
+    serviceChargePct: d.serviceChargePct,
+  };
+}
+
 function keyFor(storeId?: string | null): string {
   return `${MODE_STORAGE_PREFIX}${storeId?.trim() || 'default'}`;
 }
 
 export function loadStoreModeConfig(storeId?: string | null): StoreModeConfig {
-  if (typeof window === 'undefined') return { ...DEFAULT_RETAIL_CONFIG };
+  const editionDefault = defaultConfigForCurrentEdition();
+  const lockedMode = EDITION_META.defaults.lockedBusinessMode;
+  if (typeof window === 'undefined') return editionDefault;
   try {
     const raw = window.localStorage.getItem(keyFor(storeId));
-    if (!raw) return { ...DEFAULT_RETAIL_CONFIG };
+    if (!raw) return editionDefault;
     const parsed = JSON.parse(raw) as Partial<StoreModeConfig>;
+    const parsedMode: BusinessMode =
+      parsed.businessMode === 'CAFE_FNB'
+        ? 'CAFE_FNB'
+        : parsed.businessMode === 'KELONTONG'
+          ? 'KELONTONG'
+          : 'RETAIL';
+    const businessMode = lockedMode ?? parsedMode;
     return {
-      businessMode: parsed.businessMode === 'CAFE_FNB' ? 'CAFE_FNB' : 'RETAIL',
+      businessMode,
       uiMode: parsed.uiMode === 'SIMPLE' ? 'SIMPLE' : 'FULL',
       taxType:
         parsed.taxType === 'PPN' || parsed.taxType === 'PB1' || parsed.taxType === 'NONE'
           ? parsed.taxType
-          : 'NONE',
+          : editionDefault.taxType,
       taxRatePct: Math.min(Math.max(Number(parsed.taxRatePct) || 0, 0), 50),
       taxInclusive: Boolean(parsed.taxInclusive),
-      serviceChargePct: Math.min(Math.max(Number(parsed.serviceChargePct) || 0, 0), 25),
+      serviceChargePct:
+        businessMode === 'CAFE_FNB'
+          ? Math.min(Math.max(Number(parsed.serviceChargePct) || 0, 0), 25)
+          : 0,
       serviceChargeDineInOnly:
         typeof parsed.serviceChargeDineInOnly === 'boolean'
           ? parsed.serviceChargeDineInOnly
@@ -95,7 +138,7 @@ export function loadStoreModeConfig(storeId?: string | null): StoreModeConfig {
           : '50x30',
     };
   } catch {
-    return { ...DEFAULT_RETAIL_CONFIG };
+    return editionDefault;
   }
 }
 
@@ -103,11 +146,13 @@ export function saveStoreModeConfig(
   storeId: string | null | undefined,
   cfg: StoreModeConfig,
 ): StoreModeConfig {
+  const effectiveMode = EDITION_META.defaults.lockedBusinessMode ?? cfg.businessMode;
   const normalized: StoreModeConfig = {
     ...cfg,
+    businessMode: effectiveMode,
     taxRatePct: cfg.taxType === 'NONE' ? 0 : Math.min(Math.max(Number(cfg.taxRatePct) || 0, 0), 50),
     serviceChargePct:
-      cfg.businessMode === 'CAFE_FNB'
+      effectiveMode === 'CAFE_FNB'
         ? Math.min(Math.max(Number(cfg.serviceChargePct) || 0, 0), 25)
         : 0,
   };
@@ -128,6 +173,9 @@ export function createBusinessPreset(
 ): StoreModeConfig {
   if (businessMode === 'CAFE_FNB') {
     return { ...DEFAULT_CAFE_FNB_CONFIG, uiMode };
+  }
+  if (businessMode === 'KELONTONG') {
+    return { ...DEFAULT_KELONTONG_CONFIG, uiMode };
   }
   return { ...DEFAULT_RETAIL_CONFIG, uiMode };
 }

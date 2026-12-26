@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "defaultEdition": "all",
+  "editions": {
+    "fnb": {
+      "id": "fnb",
+      "appName": "GO PoS F&B",
+      "shortBadge": "F&B",
+      "tagline": "Kasir Kafe, Resto & Franchise • PB1, Stiker Gelas & BOM Dapur",
+      "description": "Aplikasi kasir offline-first khusus Kafe, Kedai Kopi, Restoran, dan Franchise F&B dengan PBJT (PB1), Service Charge, Tiket Dapur, Stiker Gelas, dan Resep Bahan Baku (BOM).",
+      "logoPath": "/logo-fnb.png",
+      "android": {
+        "playStorePackageId": "cloud.fiyya.gopos.fnb",
+        "sideloadPackageId": "com.fiyya.gopos.fnb",
+        "expPackageId": "com.fiyya.gopos.exp.fnb",
+        "oauthScheme": "gopos-fnb"
+      },
+      "theme": {
+        "primary": "#7C2D12",
+        "dark": "#5A1E0A",
+        "drawer": "#6B240E",
+        "accent": "#C2410C",
+        "mint": "#FFF1E6"
+      },
+      "defaults": {
+        "businessMode": "CAFE_FNB",
+        "lockedBusinessMode": "CAFE_FNB",
+        "uiMode": "SIMPLE",
+        "taxType": "PB1",
+        "taxRatePct": 10,
+        "serviceChargePct": 5
+      },
+      "features": {
+        "fnb": true,
+        "wholesale": false,
+        "shipping": false,
+        "advancedAudit": true,
+        "taxAssistant": true,
+        "kasbonHighlight": false
+      },
+      "distribution": {
+        "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos.fnb",
+        "expManifestUrl": "https://exp.fiyya.cloud/releases/exp/fnb/latest-exp.json",
+        "expReleasesUrl": "https://exp.fiyya.cloud/releases/exp/fnb/"
+      }
+    },
+    "kelontong": {
+      "id": "kelontong",
+      "appName": "GO PoS Kelontong",
+      "shortBadge": "WARUNG",
+      "tagline": "Kasir Cepat Warung, Sembako, Grosir & Kasbon Harian",
+      "description": "Aplikasi kasir offline-first khusus Warung Sembako, Toko Kelontong, dan Agen Harian dengan harga grosir bertingkat, kasbon/piutang, stok cepat, dan cetak struk thermal.",
+      "logoPath": "/logo-kelontong.png",
+      "android": {
+        "playStorePackageId": "cloud.fiyya.gopos.kelontong",
+        "sideloadPackageId": "com.fiyya.gopos.kelontong",
+        "expPackageId": "com.fiyya.gopos.exp.kelontong",
+        "oauthScheme": "gopos-kelontong"
+      },
+      "theme": {
+        "primary": "#134E3E",
+        "dark": "#0E3B2F",
+        "drawer": "#155142",
+        "accent": "#1F7A5A",
+        "mint": "#E6F4EF"
+      },
+      "defaults": {
+        "businessMode": "KELONTONG",
+        "lockedBusinessMode": "KELONTONG",
+        "uiMode": "SIMPLE",
+        "taxType": "NONE",
+        "taxRatePct": 0,
+        "serviceChargePct": 0
+      },
+      "features": {
+        "fnb": false,
+        "wholesale": true,
+        "shipping": false,
+        "advancedAudit": false,
+        "taxAssistant": false,
+        "kasbonHighlight": true
+      },
+      "distribution": {
+        "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos.kelontong",
+        "expManifestUrl": "https://exp.fiyya.cloud/releases/exp/kelontong/latest-exp.json",
+        "expReleasesUrl": "https://exp.fiyya.cloud/releases/exp/kelontong/"
+      }
+    },
+    "retail": {
+      "id": "retail",
+      "appName": "GO PoS Retail",
+      "shortBadge": "RETAIL",
+      "tagline": "Kasir Minimarket, Multi-Varian, PPN & Multi-Cabang",
+      "description": "Aplikasi kasir offline-first khusus Minimarket, Toko Fashion, Elektronik, dan Retail Multi-Cabang dengan barcode, multi-varian, PPN, ekspedisi, dan audit fraud.",
+      "logoPath": "/logo-retail.png",
+      "android": {
+        "playStorePackageId": "cloud.fiyya.gopos.retail",
+        "sideloadPackageId": "com.fiyya.gopos.retail",
+        "expPackageId": "com.fiyya.gopos.exp.retail",
+        "oauthScheme": "gopos-retail"
+      },
+      "theme": {
+        "primary": "#1E3A5F",
+        "dark": "#132642",
+        "drawer": "#1A3354",
+        "accent": "#2563EB",
+        "mint": "#E8F1FC"
+      },
+      "defaults": {
+        "businessMode": "RETAIL",
+        "lockedBusinessMode": "RETAIL",
+        "uiMode": "FULL",
+        "taxType": "NONE",
+        "taxRatePct": 0,
+        "serviceChargePct": 0
+      },
+      "features": {
+        "fnb": false,
+        "wholesale": true,
+        "shipping": true,
+        "advancedAudit": true,
+        "taxAssistant": true,
+        "kasbonHighlight": false
+      },
+      "distribution": {
+        "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos.retail",
+        "expManifestUrl": "https://exp.fiyya.cloud/releases/exp/retail/latest-exp.json",
+        "expReleasesUrl": "https://exp.fiyya.cloud/releases/exp/retail/"
+      }
+    },
+    "all": {
+      "id": "all",
+      "appName": "GO PoS",
+      "shortBadge": "PoS",
+      "tagline": "Kasir Multi-Cabang, F&B & Retail • Cloud Terpusat & Pro Offline",
+      "description": "Aplikasi kasir GO PoS lengkap untuk Kelontong, Retail, dan Cafe/F&B.",
+      "logoPath": "/logo.png",
+      "android": {
+        "playStorePackageId": "cloud.fiyya.gopos",
+        "sideloadPackageId": "com.ariscaplastik.kasmini.pos",
+        "expPackageId": "com.ariscaplastik.kasmini.pos.exp",
+        "oauthScheme": "gopos"
+      },
+      "theme": {
+        "primary": "#134E3E",
+        "dark": "#0E3B2F",
+        "drawer": "#155142",
+        "accent": "#1F7A5A",
+        "mint": "#E6F4EF"
+      },
+      "defaults": {
+        "businessMode": "RETAIL",
+        "lockedBusinessMode": null,
+        "uiMode": "FULL",
+        "taxType": "NONE",
+        "taxRatePct": 0,
+        "serviceChargePct": 0
+      },
+      "features": {
+        "fnb": true,
+        "wholesale": true,
+        "shipping": true,
+        "advancedAudit": true,
+        "taxAssistant": true,
+        "kasbonHighlight": true
+      },
+      "distribution": {
+        "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos",
+        "expManifestUrl": "https://exp.fiyya.cloud/releases/exp/latest-exp.json",
+        "expReleasesUrl": "https://exp.fiyya.cloud/releases/exp/"
+      }
+    }
+  }
+}

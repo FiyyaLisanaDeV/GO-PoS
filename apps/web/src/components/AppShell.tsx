@@ -37,6 +37,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ModalDialog } from './ModalDialog';
 import { ReleaseNotesList } from './ReleaseNotesList';
+import { EDITION_META } from '../config/appEdition';
 import { logCenter } from '../services/diagnostics/logCenter';
 import { useStoreModeConfig } from '../services/settings/storeMode';
 import { posApi } from '../services/transport';
@@ -448,6 +449,10 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
   });
 
   const visibleNav = NAV_ITEMS.filter((item) => {
+    if (item.to === '/wholesale' && !EDITION_META.features.wholesale) return false;
+    if (item.to === '/shipping' && !EDITION_META.features.shipping) return false;
+    if (item.to === '/tax' && !EDITION_META.features.taxAssistant) return false;
+    if (item.to === '/fraud-audit' && !EDITION_META.features.advancedAudit) return false;
     if (isCafeMode && item.retailOnly) return false;
     if (isSimpleUi && !item.core && user?.role !== 'DEV') return false;
     if (!item.perm) return true;
@@ -513,7 +518,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           collapsed ? 'justify-center px-2' : 'justify-between px-3'
         } ${
           active
-            ? 'bg-white text-[#134E3E] font-extrabold shadow-xs'
+            ? 'bg-white text-brand-primary font-extrabold shadow-xs'
             : 'text-white/90 hover:bg-white/12'
         }`}
       >
@@ -535,7 +540,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
   };
 
   const renderSidebarContent = ({ isMobile, collapsed }: { isMobile: boolean; collapsed: boolean }) => (
-    <div className="flex h-full flex-col bg-[#155142] text-white select-none overflow-hidden">
+    <div className="flex h-full flex-col bg-brand-drawer text-white select-none overflow-hidden">
       {/* Header Profile & Explicit Toggle Icon */}
       <div
         className={`flex items-center bg-[#1F5E4E] border-b border-white/10 ${
@@ -545,7 +550,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         <div className={`flex items-center min-w-0 ${collapsed ? 'justify-center' : 'gap-3'}`}>
           <div
             title={`${user?.full_name ?? 'Pemilik Toko'} (${formatRoleLabel(user?.role)})`}
-            className={`flex shrink-0 items-center justify-center rounded-full bg-white font-extrabold text-[#134E3E] ${
+            className={`flex shrink-0 items-center justify-center rounded-full bg-white font-extrabold text-brand-primary ${
               collapsed ? 'h-9 w-9 text-xs' : 'h-10 w-10 text-sm'
             }`}
           >
@@ -602,13 +607,13 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
 
       {/* Quick Simple <-> Full UI Switcher (OWNER / MANAGER) */}
       {!collapsed && (user?.role === 'OWNER' || user?.role === 'MANAGER') && (
-        <div className="border-b border-white/10 bg-[#134E3E]/60 px-3 py-2">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#0E3B2F] p-0.5 text-[11px] font-bold">
+        <div className="border-b border-white/10 bg-brand-primary/60 px-3 py-2">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-brand-dark p-0.5 text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setStoreMode({ ...storeMode, uiMode: 'SIMPLE' })}
               className={`rounded-lg py-1.5 transition ${
-                isSimpleUi ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/75 hover:text-white'
+                isSimpleUi ? 'bg-white text-brand-primary shadow-xs' : 'text-white/75 hover:text-white'
               }`}
             >
               Mode Simple
@@ -617,7 +622,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
               type="button"
               onClick={() => setStoreMode({ ...storeMode, uiMode: 'FULL' })}
               className={`rounded-lg py-1.5 transition ${
-                !isSimpleUi ? 'bg-white text-[#134E3E] shadow-xs' : 'text-white/75 hover:text-white'
+                !isSimpleUi ? 'bg-white text-brand-primary shadow-xs' : 'text-white/75 hover:text-white'
               }`}
             >
               Mode Penuh
@@ -856,7 +861,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
       {/* M3 Tablet Navigation Rail (Medium Breakpoint: 768px – 1023px) */}
       <aside
         aria-label="Navigasi Tablet"
-        className="hidden md:flex lg:hidden md:w-[78px] md:shrink-0 md:sticky md:top-0 md:h-dvh flex-col items-center justify-between bg-[#155142] py-3 text-white shadow-lg"
+        className="hidden md:flex lg:hidden md:w-[78px] md:shrink-0 md:sticky md:top-0 md:h-dvh flex-col items-center justify-between bg-brand-drawer py-3 text-white shadow-lg"
       >
         <div className="flex w-full flex-col items-center gap-2">
           <button
@@ -888,7 +893,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                 >
                   <span
                     className={`flex h-8 w-14 items-center justify-center rounded-full transition ${
-                      active ? 'bg-[#5CC98D] text-[#0E3B2F] shadow-xs' : 'text-white/80 hover:bg-white/10'
+                      active ? 'bg-[#5CC98D] text-brand-dark shadow-xs' : 'text-white/80 hover:bg-white/10'
                     }`}
                   >
                     <Icon className={`h-5 w-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
@@ -926,7 +931,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
       {!isSidebarExpanded && floatingTip && (
         <div
           style={{ top: `${floatingTip.top}px` }}
-          className="pointer-events-none fixed left-[5.25rem] z-50 hidden -translate-y-1/2 rounded-xl bg-[#0E3B2F] px-3 py-1.5 text-xs font-bold text-white shadow-xl lg:block"
+          className="pointer-events-none fixed left-[5.25rem] z-50 hidden -translate-y-1/2 rounded-xl bg-brand-dark px-3 py-1.5 text-xs font-bold text-white shadow-xl lg:block"
         >
           {floatingTip.label}
         </div>
@@ -952,7 +957,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           <div
             role="region"
             aria-label="Notifikasi pembaruan aplikasi"
-            className="flex flex-wrap items-center justify-between gap-2 bg-[#134E3E] px-4 py-2 text-xs text-white shadow-xs"
+            className="flex flex-wrap items-center justify-between gap-2 bg-brand-primary px-4 py-2 text-xs text-white shadow-xs"
           >
             <div className="flex items-center gap-2 min-w-0">
               <ArrowUpCircle className="h-4 w-4 shrink-0 text-[#5CC98D]" />
@@ -965,7 +970,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
               <button
                 type="button"
                 onClick={() => setUpdateModalOpen(true)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#5CC98D] px-3 py-1 text-[11px] font-extrabold text-[#0E3B2F] hover:bg-[#72d8a0] transition"
+                className="inline-flex items-center gap-1 rounded-full bg-[#5CC98D] px-3 py-1 text-[11px] font-extrabold text-brand-dark hover:bg-[#72d8a0] transition"
               >
                 <Sparkles className="h-3 w-3" /> Lihat Keterangan & Pasang
               </button>
@@ -1011,14 +1016,14 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
               >
                 <span
                   className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
-                    active ? 'bg-[#E6F4EF] text-[#134E3E]' : 'text-gray-500'
+                    active ? 'bg-brand-mint text-brand-primary' : 'text-gray-500'
                   }`}
                 >
                   <Icon className={`h-5 w-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
                 </span>
                 <span
                   className={`text-[11px] leading-none ${
-                    active ? 'font-extrabold text-[#134E3E]' : 'font-semibold text-gray-500'
+                    active ? 'font-extrabold text-brand-primary' : 'font-semibold text-gray-500'
                   }`}
                 >
                   {tab.label}
@@ -1056,8 +1061,8 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
               toast.kind === 'error'
                 ? 'bg-[#E5484D]'
                 : toast.kind === 'info'
-                  ? 'bg-[#0E3B2F]'
-                  : 'bg-[#1F7A5A]'
+                  ? 'bg-brand-dark'
+                  : 'bg-brand-emerald'
             }`}
           >
             {toast.text}
@@ -1123,11 +1128,11 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                       navigate(item.to);
                     }}
                     className={`flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold transition ${
-                      idx === cmdIdx ? 'bg-[#E6F4EF] text-[#134E3E]' : 'text-gray-700 hover:bg-gray-50'
+                      idx === cmdIdx ? 'bg-brand-mint text-brand-primary' : 'text-gray-700 hover:bg-gray-50'
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon className="h-4 w-4 text-[#134E3E]" />
+                      <Icon className="h-4 w-4 text-brand-primary" />
                       <span>{lbl}</span>
                     </span>
                     <span className="font-mono text-[10px] text-gray-400">{item.to}</span>
@@ -1161,7 +1166,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
             ].map(([key, desc]) => (
               <div key={key} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                 <span className="text-gray-700 font-medium">{desc}</span>
-                <kbd className="shrink-0 rounded-lg border border-gray-200 bg-[#F4F6F8] px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#134E3E]">
+                <kbd className="shrink-0 rounded-lg border border-gray-200 bg-[#F4F6F8] px-2 py-0.5 font-mono text-[11px] font-extrabold text-brand-primary">
                   {key}
                 </kbd>
               </div>
@@ -1170,7 +1175,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
           <button
             type="button"
             onClick={() => setShortcutsOpen(false)}
-            className="w-full rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white"
+            className="w-full rounded-full bg-brand-primary py-2.5 text-xs font-extrabold text-white"
           >
             Mengerti
           </button>
@@ -1192,13 +1197,13 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                 <div className="flex items-center gap-1.5">
                   <p className="text-[11px] font-bold text-gray-500">Versi Aplikasi</p>
                   {updateInfo.updateKind === 'web_patch' && (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-brand-primary">
                       Patch Ringan (&lt; 2 detik)
                     </span>
                   )}
                 </div>
                 <p className="text-sm font-extrabold text-gray-900">
-                  v{updateInfo.currentVersion} <span className="text-[#1F7A5A]">→ v{updateInfo.latestVersion}</span>
+                  v{updateInfo.currentVersion} <span className="text-brand-emerald">→ v{updateInfo.latestVersion}</span>
                 </p>
               </div>
               <div className="text-right text-[11px] text-gray-500">
@@ -1242,14 +1247,14 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
 
             {updateProgress && (
               <div className="space-y-1.5 rounded-xl border border-emerald-100 bg-white p-3">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[#134E3E]">
+                <div className="flex items-center justify-between text-[11px] font-bold text-brand-primary">
                   <span>{updateProgress.message}</span>
                   <span>{Math.max(0, Math.min(100, updateProgress.percent))}%</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
                   <div
                     className={`h-full rounded-full transition-all duration-200 ${
-                      updateProgress.stage === 'error' ? 'bg-rose-500' : 'bg-[#1F7A5A]'
+                      updateProgress.stage === 'error' ? 'bg-rose-500' : 'bg-brand-emerald'
                     }`}
                     style={{ width: `${Math.max(4, Math.min(100, updateProgress.percent))}%` }}
                   />
@@ -1263,7 +1268,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                   type="button"
                   disabled={installingUpdate}
                   onClick={() => void handleScheduleNextLaunch()}
-                  className="flex-1 rounded-full border border-[#134E3E]/30 bg-[#F4FAF7] py-2.5 text-xs font-extrabold text-[#134E3E] hover:bg-[#E6F4EF] disabled:opacity-50"
+                  className="flex-1 rounded-full border border-brand-primary/30 bg-[#F4FAF7] py-2.5 text-xs font-extrabold text-brand-primary hover:bg-brand-mint disabled:opacity-50"
                 >
                   Terapkan Saat Buka Ulang
                 </button>
@@ -1281,7 +1286,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                 type="button"
                 disabled={installingUpdate || cart.length > 0}
                 onClick={() => void handleInstallUpdate()}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-primary py-2.5 text-xs font-extrabold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 {installingUpdate
@@ -1323,7 +1328,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                 markPostUpdateNoticeSeen(postUpdateNotice.version);
                 setPostUpdateNotice(null);
               }}
-              className="w-full rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F]"
+              className="w-full rounded-full bg-brand-primary py-2.5 text-xs font-extrabold text-white hover:bg-brand-dark"
             >
               Mulai Menggunakan
             </button>

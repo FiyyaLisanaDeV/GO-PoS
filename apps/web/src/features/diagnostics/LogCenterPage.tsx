@@ -246,7 +246,7 @@ export function LogCenterPage() {
           <button
             type="button"
             onClick={handleExportBundle}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0E3B2F]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-dark"
           >
             <Download className="h-3.5 w-3.5" />
             Ekspor Paket Diagnostik
@@ -268,7 +268,7 @@ export function LogCenterPage() {
         <div className="rounded-2xl bg-white p-4 shadow-xs">
           <div className="flex items-center justify-between text-xs font-semibold text-gray-500">
             <span>Total Aktivitas</span>
-            <Activity className="h-4 w-4 text-[#134E3E]" />
+            <Activity className="h-4 w-4 text-brand-primary" />
           </div>
           <p className="mt-2 text-2xl font-extrabold text-gray-900">{summary.total_logs}</p>
           <p className="mt-0.5 text-[11px] text-gray-500">
@@ -325,7 +325,7 @@ export function LogCenterPage() {
             type="button"
             onClick={() => void handleRunHealthCheck()}
             disabled={runningHealth}
-            className="inline-flex items-center gap-2 rounded-full bg-[#134E3E] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-xs font-extrabold text-white hover:bg-brand-dark disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {runningHealth ? 'Menjalankan...' : 'Jalankan Self-Test Backend'}
@@ -390,7 +390,7 @@ export function LogCenterPage() {
               onClick={() => setQuickFilter(f.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                 quickFilter === f.id
-                  ? 'bg-[#134E3E] text-white'
+                  ? 'bg-brand-primary text-white'
                   : 'bg-[#F2F4F5] text-gray-600 hover:bg-gray-200'
               }`}
             >
@@ -433,7 +433,7 @@ export function LogCenterPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari action, trace_id, error..."
-              className="w-full rounded-xl border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-xs text-gray-800 placeholder:text-gray-400 focus:border-[#134E3E] focus:outline-none"
+              className="w-full rounded-xl border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-xs text-gray-800 placeholder:text-gray-400 focus:border-brand-primary focus:outline-none"
             />
           </div>
         </div>
@@ -523,7 +523,7 @@ export function LogCenterPage() {
               <button
                 type="button"
                 onClick={() => void handleCopyJson(selectedLog)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#134E3E] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0E3B2F]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-brand-primary px-3.5 py-1.5 text-xs font-bold text-white hover:bg-brand-dark"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {copiedId === selectedLog.id ? 'Tersalin!' : 'Copy JSON'}

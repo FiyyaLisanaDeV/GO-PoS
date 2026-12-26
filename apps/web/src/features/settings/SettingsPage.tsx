@@ -277,7 +277,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         <PageHeader title="Pengaturan Identitas Toko" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <form onSubmit={(e) => void saveStore(e)} className="mx-auto w-full max-w-2xl space-y-4 p-4">
           {initialSection === 'hub' && (
-            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
               ← Kembali ke Pengaturan
             </button>
           )}
@@ -294,7 +294,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               <label htmlFor="st-phone" className="mb-1 block text-xs font-bold text-gray-700">Nomor Telepon / WhatsApp</label>
               <input id="st-phone" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} className="kasmini-input" />
             </div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Identitas Toko
             </button>
           </div>
@@ -317,7 +317,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         <PageHeader title="Pengaturan Stok & Inventaris" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <div className="mx-auto w-full max-w-2xl space-y-4 p-4">
           {initialSection === 'hub' && (
-            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
               ← Kembali ke Pengaturan
             </button>
           )}
@@ -331,7 +331,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
                       blockZeroStock
-                        ? 'bg-[#E6F4EF] text-[#134E3E]'
+                        ? 'bg-brand-mint text-brand-primary'
                         : 'bg-amber-100 text-amber-800'
                     }`}
                   >
@@ -352,7 +352,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 disabled={savingZeroStockToggle}
                 onClick={() => setPendingBlockZeroStock(!blockZeroStock)}
                 className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-60 ${
-                  blockZeroStock ? 'bg-[#134E3E]' : 'bg-gray-300'
+                  blockZeroStock ? 'bg-brand-primary' : 'bg-gray-300'
                 }`}
               >
                 <span
@@ -362,7 +362,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 />
               </button>
             </div>
-            <div className="rounded-xl bg-[#E6F4EF]/60 p-3.5 text-xs text-[#134E3E]">
+            <div className="rounded-xl bg-brand-mint/60 p-3.5 text-xs text-brand-primary">
               <strong>Pencatatan Stok Otomatis Aktif:</strong> Setiap perubahan stok manual wajib disertai keterangan alasan dan tercatat permanen di menu Pengawasan Toko.
             </div>
           </div>
@@ -467,7 +467,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       <div className="flex min-h-dvh flex-col pb-12">
         <PageHeader title="Desain Struk Belanja" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <form onSubmit={(e) => void saveStore(e, 'Desain struk disimpan')} className="mx-auto w-full max-w-3xl space-y-4 p-4">
-          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
             ← Kembali ke Pengaturan
           </button>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -497,7 +497,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   className="kasmini-input"
                 />
               </div>
-              <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+              <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
                 Simpan Tampilan Struk
               </button>
             </div>
@@ -520,7 +520,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       <div className="flex min-h-dvh flex-col pb-12">
         <PageHeader title="Keuangan & Pajak Kasir" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <form onSubmit={(e) => void saveStore(e, 'Tarif pajak kasir diperbarui')} className="mx-auto w-full max-w-2xl space-y-4 p-4">
-          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
             ← Kembali ke Pengaturan
           </button>
           <div className="kasmini-card space-y-4 p-5">
@@ -542,7 +542,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 Isi <strong>0</strong> untuk toko UMKM Non-PKP, atau <strong>11</strong> untuk toko PKP (efektif PMK 131/2024: 12% × DPP 11/12).
               </p>
             </div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Tarif PPN Kasir
             </button>
           </div>
@@ -550,20 +550,20 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           <button
             type="button"
             onClick={() => navigate('/tax')}
-            className="kasmini-card flex w-full items-center justify-between border-2 border-[#134E3E]/20 bg-[#E6F4EF]/50 p-4 text-left hover:bg-[#E6F4EF]"
+            className="kasmini-card flex w-full items-center justify-between border-2 border-brand-primary/20 bg-brand-mint/50 p-4 text-left hover:bg-brand-mint"
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#134E3E] text-white">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-primary text-white">
                 <Landmark className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm font-extrabold text-[#134E3E]">Buka Asisten Pelaporan Pajak Toko</p>
+                <p className="text-sm font-extrabold text-brand-primary">Buka Asisten Pelaporan Pajak Toko</p>
                 <p className="text-xs text-gray-600">
                   Rekap PPh Final UMKM 0,5% (PP 55/2022), PPN PMK 131/2024, NTPN &amp; Export Lampiran SPT
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-5 w-5 text-[#134E3E]" />
+            <ChevronRight className="h-5 w-5 text-brand-primary" />
           </button>
         </form>
       </div>
@@ -576,7 +576,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       <div className="flex min-h-dvh flex-col pb-12">
         <PageHeader title="Perangkat & Printer Thermal" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
-          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
             ← Kembali ke Pengaturan
           </button>
           <div className="kasmini-card space-y-4 p-5">
@@ -591,7 +591,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     showToast(`Printer aktif: ${p.name}`);
                   }}
                   className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left ${
-                    printerName === p.name ? 'border-[#134E3E] bg-[#E6F4EF]' : 'border-gray-200'
+                    printerName === p.name ? 'border-brand-primary bg-brand-mint' : 'border-gray-200'
                   }`}
                 >
                   <div>
@@ -599,7 +599,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     <p className="text-xs uppercase text-gray-500">{p.interface_type}</p>
                   </div>
                   {printerName === p.name && (
-                    <span className="rounded-full bg-[#134E3E] px-2.5 py-0.5 text-[10px] font-bold text-white">Aktif</span>
+                    <span className="rounded-full bg-brand-primary px-2.5 py-0.5 text-[10px] font-bold text-white">Aktif</span>
                   )}
                 </button>
               ))}
@@ -613,7 +613,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     type="button"
                     onClick={() => setPrinterConfig(printerName, w)}
                     className={`rounded-xl py-2.5 text-xs font-bold ${
-                      paperWidth === w ? 'bg-[#134E3E] text-white' : 'bg-[#F2F4F5] text-gray-700'
+                      paperWidth === w ? 'bg-brand-primary text-white' : 'bg-[#F2F4F5] text-gray-700'
                     }`}
                   >
                     Kertas {w}mm
@@ -632,7 +632,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 setPrinters(found);
                 showToast(`Ditemukan ${found.length} perangkat printer`);
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-[#134E3E] bg-[#E6F4EF] py-2.5 text-xs font-extrabold text-[#134E3E]"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-brand-primary bg-brand-mint py-2.5 text-xs font-extrabold text-brand-primary"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Pindai Ulang Printer Bluetooth / USB
             </button>
@@ -647,7 +647,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 );
                 showToast('Test print dikirim ke printer');
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-xs font-extrabold text-white"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-primary py-3 text-xs font-extrabold text-white"
             >
               <Printer className="h-4 w-4" /> Test Print Struk
             </button>
@@ -663,12 +663,12 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
       <div className="flex min-h-dvh flex-col pb-12">
         <PageHeader title="Backup, Restore & Sinkronisasi" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
-          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+          <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
             ← Kembali ke Pengaturan
           </button>
 
           <div className="kasmini-card space-y-3 p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <Cloud className="h-4 w-4" /> Konfigurasi Sync Server LAN (Multi-Kasir)
             </h2>
             <div className="space-y-2">
@@ -697,7 +697,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     showToast(err instanceof Error ? err.message : 'URL tidak valid', 'error');
                   }
                 }}
-                className="rounded-xl bg-[#E6F4EF] py-2.5 text-xs font-bold text-[#134E3E]"
+                className="rounded-xl bg-brand-mint py-2.5 text-xs font-bold text-brand-primary"
               >
                 Simpan Server
               </button>
@@ -712,7 +712,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     res.online ? 'success' : 'info',
                   );
                 }}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#134E3E] py-2.5 text-xs font-bold text-white"
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-primary py-2.5 text-xs font-bold text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Sinkronkan Sekarang
               </button>
@@ -725,7 +725,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
 
           <div className="kasmini-card space-y-3 p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
-              <Database className="h-4 w-4 text-[#134E3E]" /> Backup &amp; Restore Database Lengkap
+              <Database className="h-4 w-4 text-brand-primary" /> Backup &amp; Restore Database Lengkap
             </h2>
             <p className="text-xs text-gray-500">
               {posApi.mode === 'tauri-native'
@@ -743,12 +743,12 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     showToast(err instanceof Error ? err.message : 'Backup dibatalkan', 'error');
                   }
                 }}
-                className="flex items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-xs font-bold text-white"
+                className="flex items-center justify-center gap-2 rounded-full bg-brand-primary py-3 text-xs font-bold text-white"
               >
                 <Download className="h-4 w-4" />{' '}
                 {posApi.mode === 'tauri-native' ? 'Simpan Backup (.db)' : 'Unduh Backup (.json)'}
               </button>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#134E3E] bg-[#E6F4EF] py-3 text-xs font-extrabold text-[#134E3E] hover:bg-[#134E3E] hover:text-white transition">
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-brand-primary bg-brand-mint py-3 text-xs font-extrabold text-brand-primary hover:bg-brand-primary hover:text-white transition">
                 <Upload className="h-4 w-4" />
                 <span>Restore dari File Backup</span>
                 <input
@@ -882,7 +882,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             <button
               type="button"
               onClick={() => setAddUserOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#134E3E] shadow-xs hover:bg-[#E6F4EF] transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-brand-primary shadow-xs hover:bg-brand-mint transition"
             >
               <UserPlus className="h-3.5 w-3.5" /> Tambah Akun Staff
             </button>
@@ -890,7 +890,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         />
         <main className="mx-auto w-full max-w-3xl space-y-3 p-4">
           {initialSection === 'hub' && (
-            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
               ← Kembali ke Pengaturan
             </button>
           )}
@@ -911,12 +911,12 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-extrabold ${
                     u.role === 'OWNER'
-                      ? 'bg-[#134E3E] text-white'
+                      ? 'bg-brand-primary text-white'
                       : u.role === 'ADMIN_KEUANGAN'
                         ? 'bg-blue-100 text-blue-800'
                         : u.role === 'ADMIN_STOK'
                           ? 'bg-amber-100 text-amber-800'
-                          : 'bg-[#E6F4EF] text-[#134E3E]'
+                          : 'bg-brand-mint text-brand-primary'
                   }`}
                 >
                   {formatRoleLabel(u.role)}
@@ -932,7 +932,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                       setEditActive(u.is_active);
                       setEditPin('');
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-600 hover:bg-[#E6F4EF] hover:text-[#134E3E]"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-600 hover:bg-brand-mint hover:text-brand-primary"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
@@ -977,7 +977,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             </select></div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password (min. 6 karakter)</label><input required minLength={6} type="password" placeholder="Password (min. 6 karakter)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="kasmini-input" /></div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">PIN Cepat 6 Digit (Opsional)</label><input type="text" inputMode="numeric" placeholder="PIN Cepat 6 Digit (Opsional)" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="kasmini-input" /></div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Staff
             </button>
           </form>
@@ -1013,10 +1013,10 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             </select></div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Reset PIN 6 Digit (kosongkan jika tidak diubah)</label><input type="text" inputMode="numeric" placeholder="Reset PIN 6 Digit (Kosongkan jika tidak ubah)" value={editPin} onChange={(e) => setEditPin(e.target.value)} className="kasmini-input" /></div>
             <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
-              <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} className="h-4 w-4 rounded accent-[#134E3E]" />
+              <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} className="h-4 w-4 rounded accent-brand-primary" />
               Akun Aktif (dapat login)
             </label>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Perubahan Staff
             </button>
           </form>
@@ -1032,7 +1032,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         <PageHeader title="Metode Bayar" onBack={initialSection === 'hub' ? () => setSection('hub') : undefined} />
         <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
           {initialSection === 'hub' && (
-            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
               ← Kembali ke Pengaturan
             </button>
           )}
@@ -1060,7 +1060,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     }
                   }}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
-                    m.is_active ? 'bg-[#E6F4EF] text-[#134E3E]' : 'bg-gray-200 text-gray-500'
+                    m.is_active ? 'bg-brand-mint text-brand-primary' : 'bg-gray-200 text-gray-500'
                   }`}
                 >
                   {m.is_active ? 'Aktif' : 'Nonaktif'}
@@ -1096,7 +1096,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               <option value="TRANSFER">TRANSFER</option>
               <option value="EWALLET">EWALLET</option>
             </select></div>
-            <button type="submit" className="flex items-center gap-1 rounded-xl bg-[#134E3E] px-4 text-xs font-bold text-white">
+            <button type="submit" className="flex items-center gap-1 rounded-xl bg-brand-primary px-4 text-xs font-bold text-white">
               <Plus className="h-4 w-4" /> Tambah
             </button>
           </form>
@@ -1129,12 +1129,12 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           className="mx-auto w-full max-w-md space-y-4 p-4"
         >
           <div className="kasmini-card space-y-4 p-5">
-            <div className="flex items-center gap-2 text-sm font-extrabold text-[#134E3E]">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <KeyRound className="h-4 w-4" /> Perbarui Password Akun
             </div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password Lama</label><input type="password" required placeholder="Password Lama" value={oldPw} onChange={(e) => setOldPw(e.target.value)} className="kasmini-input" /></div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password Baru (min. 6 karakter)</label><input type="password" required minLength={6} placeholder="Password Baru (min. 6 karakter)" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="kasmini-input" /></div>
-            <button type="submit" className="w-full rounded-full bg-[#134E3E] py-3 text-sm font-bold text-white">
+            <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Password Baru
             </button>
           </div>
@@ -1155,7 +1155,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           />
           <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
             {initialSection === 'hub' && (
-              <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+              <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
                 ← Kembali ke Pengaturan
               </button>
             )}
@@ -1176,7 +1176,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 href={PLAYSTORE_LISTING_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#134E3E] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3C30]"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-xs font-extrabold text-white hover:bg-brand-dark"
               >
                 <ExternalLink className="h-4 w-4" />
                 Cek Pembaruan di Google Play Store
@@ -1319,7 +1319,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
         />
         <main className="mx-auto w-full max-w-2xl space-y-4 p-4">
           {initialSection === 'hub' && (
-            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-[#134E3E]">
+            <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
               ← Kembali ke Pengaturan
             </button>
           )}
@@ -1336,7 +1336,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     GO PoS v{activePatchVersion || installedVersion}
                   </p>
                   {activePatchVersion && (
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-brand-primary">
                       Patch Aktif (Core v{installedVersion})
                     </span>
                   )}
@@ -1354,7 +1354,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   </p>
                 )}
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F4EF] px-3 py-1 text-[11px] font-extrabold text-[#134E3E]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-mint px-3 py-1 text-[11px] font-extrabold text-brand-primary">
                 <ArrowUpCircle className="h-3.5 w-3.5" /> 2-Tier Patch
               </span>
             </div>
@@ -1385,7 +1385,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     setAutoUpdateCheckEnabled(next);
                     showToast(next ? 'Cek pembaruan otomatis diaktifkan' : 'Cek pembaruan otomatis dimatikan', 'info');
                   }}
-                  className="mt-0.5 h-5 w-5 rounded accent-[#134E3E]"
+                  className="mt-0.5 h-5 w-5 rounded accent-brand-primary"
                 />
               </label>
 
@@ -1410,7 +1410,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                       'info',
                     );
                   }}
-                  className="mt-0.5 h-5 w-5 rounded accent-[#134E3E]"
+                  className="mt-0.5 h-5 w-5 rounded accent-brand-primary"
                 />
               </label>
             </div>
@@ -1420,7 +1420,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 type="button"
                 disabled={checkingUpdate || installingUpdate}
                 onClick={() => void handleCheckNow()}
-                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#134E3E] px-4 py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand-primary px-4 py-3 text-xs font-extrabold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 <RefreshCw className={`h-4 w-4 ${checkingUpdate ? 'animate-spin' : ''}`} />
                 {checkingUpdate ? 'Memeriksa Pembaruan...' : 'Cek Pembaruan Sekarang'}
@@ -1430,7 +1430,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 onClick={() => setCurrentNotesOpen(true)}
                 className="inline-flex items-center justify-center gap-1.5 rounded-full border border-gray-200 bg-white px-4 py-3 text-xs font-bold text-gray-700 hover:bg-gray-50"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#134E3E]" /> Lihat Keterangan Versi Ini
+                <Sparkles className="h-3.5 w-3.5 text-brand-primary" /> Lihat Keterangan Versi Ini
               </button>
             </div>
 
@@ -1455,14 +1455,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             <div className="kasmini-card space-y-3 border-2 border-emerald-200 bg-[#F4FAF7] p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A5A]">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-emerald">
                     Patch Ringan Siap Dipasang
                   </p>
                   <p className="text-base font-black text-gray-900">
                     GO PoS v{patchStatus.staged_version}
                   </p>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#134E3E] shadow-xs">
+                <span className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-brand-primary shadow-xs">
                   {patchStatus.apply_on_next_launch ? 'Aktif otomatis saat buka ulang' : 'Menunggu pemasangan'}
                 </span>
               </div>
@@ -1474,7 +1474,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   type="button"
                   disabled={installingUpdate || cart.length > 0}
                   onClick={() => void handleApplyStagedNow()}
-                  className="flex-1 rounded-full bg-[#134E3E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+                  className="flex-1 rounded-full bg-brand-primary py-2.5 text-xs font-extrabold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
                   Terapkan Sekarang (&lt; 2 detik)
                 </button>
@@ -1490,7 +1490,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                       'info',
                     );
                   }}
-                  className="flex-1 rounded-full border border-[#134E3E]/30 bg-white py-2.5 text-xs font-bold text-[#134E3E] hover:bg-[#E6F4EF]"
+                  className="flex-1 rounded-full border border-brand-primary/30 bg-white py-2.5 text-xs font-bold text-brand-primary hover:bg-brand-mint"
                 >
                   {patchStatus.apply_on_next_launch ? 'Terjadwal Saat Buka Ulang ✓' : 'Jadwalkan Saat Buka Ulang'}
                 </button>
@@ -1531,7 +1531,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 href={RELEASES_PAGE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-bold text-[#134E3E] underline"
+                className="inline-flex items-center gap-1 font-bold text-brand-primary underline"
               >
                 Buka Halaman Rilis GitHub <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -1539,15 +1539,15 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           )}
 
           {updateResult && updateResult.status === 'update_available' && (
-            <div className="kasmini-card space-y-4 border-2 border-[#1F7A5A]/40 p-5">
+            <div className="kasmini-card space-y-4 border-2 border-brand-emerald/40 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#1F7A5A]">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-emerald">
                       {updateResult.updateKind === 'web_patch' ? 'Patch Ringan Tersedia' : 'Pembaruan Tersedia'}
                     </p>
                     {updateResult.updateKind === 'web_patch' && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#134E3E]">
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-brand-primary">
                         Hot-Patch (&lt; 2 dtk)
                       </span>
                     )}
@@ -1597,14 +1597,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
 
               {updateProgress && (
                 <div className="space-y-1.5 rounded-xl border border-emerald-100 bg-white p-3">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[#134E3E]">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-brand-primary">
                     <span>{updateProgress.message}</span>
                     <span>{Math.max(0, Math.min(100, updateProgress.percent))}%</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
                     <div
                       className={`h-full rounded-full transition-all duration-200 ${
-                        updateProgress.stage === 'error' ? 'bg-rose-500' : 'bg-[#1F7A5A]'
+                        updateProgress.stage === 'error' ? 'bg-rose-500' : 'bg-brand-emerald'
                       }`}
                       style={{ width: `${Math.max(4, Math.min(100, updateProgress.percent))}%` }}
                     />
@@ -1618,7 +1618,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                     type="button"
                     disabled={installingUpdate}
                     onClick={() => void handleSchedulePatch()}
-                    className="flex-1 rounded-full border border-[#134E3E]/30 bg-[#F4FAF7] py-3 text-xs font-extrabold text-[#134E3E] hover:bg-[#E6F4EF] disabled:opacity-50"
+                    className="flex-1 rounded-full border border-brand-primary/30 bg-[#F4FAF7] py-3 text-xs font-extrabold text-brand-primary hover:bg-brand-mint disabled:opacity-50"
                   >
                     Unduh &amp; Terapkan Saat Buka Ulang
                   </button>
@@ -1627,7 +1627,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   type="button"
                   disabled={installingUpdate || cart.length > 0}
                   onClick={() => void handleInstallNow()}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#134E3E] py-3 text-xs font-extrabold text-white hover:bg-[#0E3B2F] disabled:opacity-50"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand-primary py-3 text-xs font-extrabold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
                   <Download className="h-4 w-4" />
                   {installingUpdate
@@ -1659,14 +1659,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 href={RELEASES_PAGE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-bold text-[#134E3E] hover:underline"
+                className="inline-flex items-center gap-1 font-bold text-brand-primary hover:underline"
               >
                 Riwayat Rilis GitHub <ExternalLink className="h-3.5 w-3.5" />
               </a>
               <button
                 type="button"
                 onClick={() => setCurrentNotesOpen(false)}
-                className="rounded-full bg-[#134E3E] px-5 py-2 text-xs font-extrabold text-white"
+                className="rounded-full bg-brand-primary px-5 py-2 text-xs font-extrabold text-white"
               >
                 Tutup
               </button>
@@ -1696,7 +1696,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
   /* PENGATURAN HUB — Setiap item kini membuka modul khusus yang fungsional penuh */
   const installedVersion = getInstalledAppVersion();
   const groups = [
-    { group: 'PANDUAN AWAL', label: 'Panduan Pemakaian & Persiapan Toko (Onboarding)', icon: BookOpenCheck, bg: 'bg-[#1F7A5A]', onClick: () => setOnboardingOpen(true) },
+    { group: 'PANDUAN AWAL', label: 'Panduan Pemakaian & Persiapan Toko (Onboarding)', icon: BookOpenCheck, bg: 'bg-brand-emerald', onClick: () => setOnboardingOpen(true) },
     { group: 'LANGGANAN & LISENSI', label: 'Langganan & Lisensi GO PoS (Bayar via QRIS Dinamis)', icon: Crown, bg: 'bg-amber-600', onClick: () => setSection('langganan') },
     { group: 'TOKO', label: 'Identitas Toko (Nama, Alamat, No. HP)', icon: Store, bg: 'bg-amber-500', onClick: () => setSection('toko') },
     { group: 'PERANGKAT', label: 'Printer Struk Thermal & Coba Cetak', icon: Printer, bg: 'bg-blue-500', onClick: () => setSection('printer') },
@@ -1706,7 +1706,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
     { group: 'STRUK BELANJA', label: 'Tampilan Struk & Contoh Cetakan 58mm/80mm', icon: FileText, bg: 'bg-purple-600', onClick: () => setSection('struk') },
     { group: 'CADANGAN DATA', label: 'Simpan Cadangan Data (Backup) & Sinkronisasi', icon: Database, bg: 'bg-gray-600', onClick: () => setSection('backup') },
     ...(canUser(user?.role, user?.permissions, 'manage_users')
-      ? [{ group: 'KARYAWAN & AKSES', label: 'Kelola Akun Karyawan & PIN Toko', icon: Shield, bg: 'bg-[#134E3E]', onClick: () => setSection('staff') }]
+      ? [{ group: 'KARYAWAN & AKSES', label: 'Kelola Akun Karyawan & PIN Toko', icon: Shield, bg: 'bg-brand-primary', onClick: () => setSection('staff') }]
       : []),
     { group: 'KEAMANAN AKUN', label: 'Ganti Password Akun Saya', icon: KeyRound, bg: 'bg-slate-700', onClick: () => setSection('password') },
     { group: 'PEMBARUAN APLIKASI', label: `Pembaruan Aplikasi & Info Versi (GO PoS v${installedVersion})`, icon: ArrowUpCircle, bg: 'bg-emerald-600', onClick: () => setSection('update') },
@@ -1738,7 +1738,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className="kasmini-card flex w-full items-center justify-between px-4 py-3.5 text-left hover:ring-2 hover:ring-[#134E3E]"
+                  className="kasmini-card flex w-full items-center justify-between px-4 py-3.5 text-left hover:ring-2 hover:ring-brand-primary"
                 >
                   <span className="flex items-center gap-3.5">
                     <span className={`flex h-10 w-10 items-center justify-center rounded-xl text-white ${item.bg}`}>

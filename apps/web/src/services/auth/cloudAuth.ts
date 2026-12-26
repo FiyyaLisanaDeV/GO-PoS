@@ -9,6 +9,7 @@
  *   & lolos cek anti-rollback jam yang diizinkan Login Offline.
  */
 
+import { EDITION_META } from '../../config/appEdition';
 import {
   LICENSE_API_BASE_URL,
   saveCachedLicenseBundle,
@@ -22,7 +23,7 @@ export interface CloudAccountView {
   email: string;
   full_name: string;
   store_name: string;
-  business_mode: 'RETAIL' | 'CAFE_FNB' | string;
+  business_mode: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | string;
   tenant_id: string;
   has_password: boolean;
   has_google: boolean;
@@ -362,7 +363,7 @@ export async function cloudSignUp(input: {
   password: string;
   full_name: string;
   store_name: string;
-  business_mode?: 'RETAIL' | 'CAFE_FNB';
+  business_mode?: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
 }): Promise<StoredCloudSession> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('Pendaftaran akun baru membutuhkan koneksi internet.');
@@ -486,13 +487,14 @@ export function buildGoogleOAuthStartUrl(redirectUri?: string): string {
   const isTauri =
     typeof window !== 'undefined' &&
     Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__);
+  const nativeCallback = `${EDITION_META.android.oauthScheme}://auth/callback`;
   const targetRedirect =
     redirectUri ||
     (isTauri
-      ? 'gopos://auth/callback'
+      ? nativeCallback
       : typeof window !== 'undefined'
         ? `${window.location.origin}/login`
-        : 'gopos://auth/callback');
+        : nativeCallback);
   return `${LICENSE_API_BASE_URL}/auth/google/start?device_id=${encodeURIComponent(
     deviceId,
   )}&redirect_uri=${encodeURIComponent(targetRedirect)}`;
@@ -566,7 +568,7 @@ export async function refreshCloudSessionOnline(): Promise<StoredCloudSession | 
 export async function syncCloudProfile(input: {
   full_name?: string;
   store_name?: string;
-  business_mode?: 'RETAIL' | 'CAFE_FNB';
+  business_mode?: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
 }): Promise<void> {
   const current = loadCloudSession();
   if (!current || !current.session_token || current.session_token === 'offline-pro-session') return;

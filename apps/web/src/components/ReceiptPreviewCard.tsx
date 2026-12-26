@@ -31,7 +31,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
       }`}
     >
       {/* Emerald Store Header */}
-      <div className="bg-gradient-to-br from-[#0E3B2F] to-[#1A624B] px-4 py-3.5 text-center text-white">
+      <div className="bg-gradient-to-br from-brand-dark to-[#1A624B] px-4 py-3.5 text-center text-white">
         <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-200">
           STRUK BELANJA RESMI
         </span>
@@ -49,7 +49,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
       <div className="flex items-center justify-between border-b border-gray-100 bg-[#F7FAF9] px-4 py-2.5">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Nomor Antrian</p>
-          <p className="font-mono text-lg font-black tabular-nums text-[#134E3E]">#{tx.queue_number}</p>
+          <p className="font-mono text-lg font-black tabular-nums text-brand-primary">#{tx.queue_number}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${statusBadgeClass}`}>
           {statusLabel}
@@ -82,7 +82,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
 
       {/* Itemized List */}
       <div className="px-4 py-3">
-        <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#134E3E]">
+        <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-brand-primary">
           <span>Rincian Belanja ({tx.total_items} item)</span>
           <span>Subtotal</span>
         </div>
@@ -98,7 +98,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
                   <span className="min-w-0 tabular-nums text-gray-500">
                     {qtyClean} {item.unit} &times; {formatRp(item.unit_price)}
                     {item.is_wholesale && (
-                      <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-[#134E3E]">
+                      <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-primary">
                         Grosir
                       </span>
                     )}
@@ -137,7 +137,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
           </div>
         )}
 
-        <div className="flex items-baseline justify-between border-t border-dashed border-[#A7D7C5] pt-2 text-[#134E3E]">
+        <div className="flex items-baseline justify-between border-t border-dashed border-[#A7D7C5] pt-2 text-brand-primary">
           <span className="text-sm font-black">TOTAL</span>
           <span className="text-lg font-black tabular-nums">{formatRp(tx.total_amount)}</span>
         </div>
@@ -163,7 +163,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
               <span className="tabular-nums">{formatRp(remainingDue)}</span>
             </div>
           ) : (
-            <div className="flex justify-between font-extrabold text-[#1F7A5A]">
+            <div className="flex justify-between font-extrabold text-brand-emerald">
               <span>Kembalian</span>
               <span className="tabular-nums">{formatRp(tx.change_amount)}</span>
             </div>
@@ -173,7 +173,7 @@ export function ReceiptPreviewCard({ store, tx, compact = false }: ReceiptPrevie
 
       {/* Footer */}
       <div className="border-t border-dashed border-gray-200 px-4 py-3 text-center">
-        <p className="text-xs font-extrabold text-[#134E3E]">
+        <p className="text-xs font-extrabold text-brand-primary">
           {store?.receipt_footer?.trim() || 'Terima kasih telah berbelanja!'}
         </p>
         <p className="mt-0.5 text-[10px] text-gray-500">

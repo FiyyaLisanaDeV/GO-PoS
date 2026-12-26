@@ -1008,6 +1008,150 @@ WHERE l.device_id = $1 AND bi.status = 'PENDING' AND bi.expires_at_unix >= $2
         Ok(affected > 0)
     }
 
+    /// One-time migration from legacy `dev_...` device ID to native hardware ID (`hw_...`).
+    /// Rejects if `old_device_id` already starts with `hw_` or does not belong to `tenant_id`.
+    pub async fn migrate_license_device_id(
+        &self,
+        tenant_id: &str,
+        old_device_id: &str,
+        new_device_id: &str,
+        now_unix: i64,
+    ) -> DomainResult<LicenseRecord> {
+        if old_device_id.starts_with("hw_") {
+            return Err(DomainError::Forbidden(
+                "Perangkat ini sudah menggunakan Hardware ID dan tidak dapat dimigrasikan ulang."
+                    .into(),
+            ));
+        }
+        if !new_device_id.starts_with("hw_") || new_device_id.len() < 12 {
+            return Err(DomainError::Validation(
+                "new_device_id harus berupa Hardware ID valid (awalan hw_).".into(),
+            ));
+        }
+        let existing_old = self
+            .find_license_by_device(old_device_id)
+            .await?
+            .ok_or_else(|| {
+                DomainError::NotFound("Lisensi perangkat lama tidak ditemukan.".into())
+            })?;
+        if existing_old.tenant_id != tenant_id {
+            return Err(DomainError::Forbidden(
+                "Lisensi perangkat lama bukan milik akun Anda.".into(),
+            ));
+        }
+        if let Some(existing_new) = self.find_license_by_device(new_device_id).await? {
+            if existing_new.license_id != existing_old.license_id {
+                // Remove freshly auto-created trial row for new_device_id only if it's still Trial
+                if existing_new.tier == SubscriptionTier::Trial {
+                    let del_sql = "DELETE FROM licenses WHERE license_id = $1";
+                    match self {
+                        LicenseDb::Postgres(pool) => {
+                            sqlx::query(del_sql)
+                                .bind(&existing_new.license_id)
+                                .execute(pool)
+                                .await
+                                .map_err(|e| DomainError::Database(e.to_string()))?;
+                        }
+                        LicenseDb::Sqlite(pool) => {
+                            sqlx::query(del_sql)
+                                .bind(&existing_new.license_id)
+                                .execute(pool)
+                                .await
+                                .map_err(|e| DomainError::Database(e.to_string()))?;
+                        }
+                    }
+                } else {
+                    return Err(DomainError::Conflict(
+                        "Hardware ID tujuan sudah memiliki lisensi berbayar aktif.".into(),
+                    ));
+                }
+            }
+        }
+
+        let upd_sql = "UPDATE licenses SET device_id = $1, updated_at_unix = $2 WHERE license_id = $3";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(upd_sql)
+                    .bind(new_device_id)
+                    .bind(now_unix)
+                    .bind(&existing_old.license_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(upd_sql)
+                    .bind(new_device_id)
+                    .bind(now_unix)
+                    .bind(&existing_old.license_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        self.find_license_by_device(new_device_id)
+            .await?
+            .ok_or_else(|| DomainError::Database("Gagal membaca lisensi setelah migrasi.".into()))
+    }
+
+    /// Admin-only device unbind/replacement (e.g., after factory reset or broken phone).
+    pub async fn unbind_device_license(
+        &self,
+        old_device_id: &str,
+        new_device_id: &str,
+        now_unix: i64,
+    ) -> DomainResult<LicenseRecord> {
+        let existing_old = self
+            .find_license_by_device(old_device_id)
+            .await?
+            .ok_or_else(|| DomainError::NotFound("Lisensi perangkat tidak ditemukan.".into()))?;
+        if let Some(existing_new) = self.find_license_by_device(new_device_id).await? {
+            if existing_new.license_id != existing_old.license_id {
+                let del_sql = "DELETE FROM licenses WHERE license_id = $1";
+                match self {
+                    LicenseDb::Postgres(pool) => {
+                        sqlx::query(del_sql)
+                            .bind(&existing_new.license_id)
+                            .execute(pool)
+                            .await
+                            .map_err(|e| DomainError::Database(e.to_string()))?;
+                    }
+                    LicenseDb::Sqlite(pool) => {
+                        sqlx::query(del_sql)
+                            .bind(&existing_new.license_id)
+                            .execute(pool)
+                            .await
+                            .map_err(|e| DomainError::Database(e.to_string()))?;
+                    }
+                }
+            }
+        }
+        let upd_sql = "UPDATE licenses SET device_id = $1, updated_at_unix = $2 WHERE license_id = $3";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(upd_sql)
+                    .bind(new_device_id)
+                    .bind(now_unix)
+                    .bind(&existing_old.license_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(upd_sql)
+                    .bind(new_device_id)
+                    .bind(now_unix)
+                    .bind(&existing_old.license_id)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        self.find_license_by_device(new_device_id)
+            .await?
+            .ok_or_else(|| DomainError::Database("Gagal membaca lisensi setelah unbind.".into()))
+    }
+
     pub async fn record_security_event(
         &self,
         event_id: &str,

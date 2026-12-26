@@ -167,7 +167,7 @@ textarea:user-invalid {
   }
 
   .kasmini-header-curve {
-    background: linear-gradient(180deg, #134E3E 0%, #0E3B2F 100%);
+    background: linear-gradient(180deg, var(--color-brand-primary) 0%, var(--color-brand-dark) 100%);
     border-bottom-left-radius: 26px;
     border-bottom-right-radius: 26px;
   }
