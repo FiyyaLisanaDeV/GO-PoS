@@ -136,6 +136,24 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+    // Pin 16 KB ELF page-size aligned versions for Android 15/16 & Google Play compliance
+    constraints {
+        implementation("androidx.camera:camera-core:1.4.2") {
+            because("16 KB ELF page alignment for libimage_processing_util_jni.so & libsurface_util_jni.so")
+        }
+        implementation("androidx.camera:camera-camera2:1.4.2") {
+            because("Match CameraX 1.4.2 16 KB alignment")
+        }
+        implementation("androidx.camera:camera-lifecycle:1.4.2") {
+            because("Match CameraX 1.4.2 16 KB alignment")
+        }
+        implementation("androidx.camera:camera-view:1.4.2") {
+            because("Match CameraX 1.4.2 16 KB alignment")
+        }
+        implementation("com.google.mlkit:barcode-scanning:17.3.0") {
+            because("16 KB ELF page alignment for libbarhopper_v3.so on arm64-v8a & x86_64")
+        }
+    }
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

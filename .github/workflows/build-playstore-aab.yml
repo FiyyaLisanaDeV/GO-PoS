@@ -98,6 +98,12 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018'
@@ -202,24 +208,34 @@ jobs:
           fi
           echo "Manifest compliance check PASSED ($EXPECTED_PLAY_PKG, scheme=$EXPECTED_OAUTH_SCHEME)."
 
-          # 4. Verify 16 KB ELF LOAD segment alignment on 64-bit .so libraries
+          # 4. Verify 16 KB ELF LOAD segment alignment on ALL 64-bit .so libraries (full summary table)
+          ALIGN_FAIL=0
           for arch in arm64-v8a x86_64; do
             LIB_DIR="$RUNNER_TEMP/aab-inspect/base/lib/$arch"
             if [ -d "$LIB_DIR" ]; then
               for so in "$LIB_DIR"/*.so; do
                 [ -e "$so" ] || continue
-                ALIGNS="$(readelf -lW "$so" | awk '/^\s*LOAD\s/{print $NF}')"
-                echo "Checking 16KB alignment ($arch): $(basename "$so") -> $ALIGNS"
+                ALIGNS="$(readelf -lW "$so" | awk '/^[[:space:]]*LOAD[[:space:]]/{print $NF}')"
+                BAD=""
                 for a in $ALIGNS; do
                   VAL=$((a))
                   if [ "$VAL" -lt 16384 ]; then
-                    echo "::error::Library $so memiliki LOAD alignment $a (< 16384 / 16 KB)!"
-                    exit 1
+                    BAD="$BAD $a"
                   fi
                 done
+                if [ -n "$BAD" ]; then
+                  echo "::error::[FAIL <16KB] $arch/$(basename "$so") -> LOAD aligns:$BAD"
+                  ALIGN_FAIL=1
+                else
+                  echo "[OK >=16KB] $arch/$(basename "$so") -> $(echo "$ALIGNS" | tr '\n' ' ')"
+                fi
               done
             fi
           done
+          if [ "$ALIGN_FAIL" -ne 0 ]; then
+            echo "::error::Satu atau lebih library 64-bit belum 16 KB aligned!"
+            exit 1
+          fi
           echo "16 KB ELF page alignment check PASSED."
 
           # 5. Collect native debug symbols ZIP for Google Play Console crash symbolication
