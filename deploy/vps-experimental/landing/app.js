@@ -115,25 +115,10 @@
     reveals.forEach((el) => el.classList.add('visible'));
   }
 
-  /* 6. Lightweight APK Download Click Funnel Tracking */
-  document.querySelectorAll('a[href$=".apk"]').forEach((link) => {
-    link.addEventListener('click', () => {
-      try {
-        const source = 'fiyya.cloud/' + (link.id || 'download');
-        const payload = JSON.stringify({ source, platform: 'android' });
-        if (navigator.sendBeacon) {
-          navigator.sendBeacon('/v1/telemetry/download-click', payload);
-        } else {
-          fetch('/v1/telemetry/download-click', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: payload,
-            keepalive: true,
-          }).catch(() => {});
-        }
-      } catch (_e) {
-        // never block download
-      }
+  /* 6. Coming Soon on Google Play Store Notification */
+  document.querySelectorAll('.playstore-soon-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      showToast('GO PoS akan segera hadir resmi di Google Play Store! Pantau terus fiyya.cloud.');
     });
   });
 })();
