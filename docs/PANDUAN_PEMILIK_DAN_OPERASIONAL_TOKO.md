@@ -155,3 +155,29 @@ Buka menu **Pajak Toko**:
 - **Tombol Kembali (`←`) & Menu Samping**: Anda bebas berpindah menu lewat menu samping (*Sidebar*); menekan tombol panah kiri (`←`) di pojok kiri atas selalu membawa Anda kembali tepat ke halaman sebelumnya. Klik ikon lipat di bagian atas menu samping jika ingin mengecilkan atau melebarkan tampilan menu.
 - **Printer Struk 58mm / 80mm**: Buka **Pengaturan Toko → Printer Struk Thermal & Coba Cetak** untuk memilih ukuran kertas dan mencoba cetakan.
 - **Simpan Cadangan Data Rutin**: Buka **Pengaturan Toko → Simpan Cadangan Data (Backup) & Sinkronisasi**, lalu klik **`Unduh Backup (.json)`** secara berkala agar seluruh data barang, stok, dan nota toko Anda memiliki salinan cadangan yang aman.
+
+---
+
+## 11. Panduan Khusus Edisi `GO UMKM` (PPOB, Tunai & Agen BRILink)
+
+Edisi **`GO UMKM`** (`GO UMKM EXP`) dirancang khusus untuk konter **PPOB, Transaksi Tunai, dan Agen BRILink** dengan dukungan multi-merchant & multi-HP.
+
+### 11.1. Wajib Sinkronisasi Online Saat Pertama Membuka Aplikasi
+- Setiap kali aplikasi dibuka, pastikan HP terhubung ke internet agar profil akun terdaftar, status lisensi, dan data merchant terbaru tersinkronisasi terlebih dahulu.
+- Setelah sinkronisasi awal berhasil: jika sinyal putus di tengah jam kerja, akun **Pro/Bisnis Aktif** tetap bisa lanjut mencatat transaksi secara lokal dan otomatis tersinkronisasi kembali begitu sinyal pulih.
+
+### 11.2. Alur Kerja Harian (6 Langkah Utama)
+1. **Buka Kasir (Modal Awal):** Di menu **Kasir UMKM**, masukkan modal awal *Kas Tunai Laci*, *Rekening Bank/BRILink*, dan *Deposit Server PPOB*, lalu klik **Buka Kasir Sekarang**.
+2. **Catat Dana Masuk (`PPOB`, `Tunai`, `BRILink Transfer`, `Tarik Tunai`):**
+   - Pilih layanan PPOB dari katalog (atau ketik manual), isi No. HP/ID Pelanggan & opsional SN Token PLN 20 digit.
+   - Untuk **BRILink Transfer / Tarik Tunai**, biaya admin otomatis terisi mengikuti tier nominal (tetap bisa diedit). Pada **Tarik Tunai**, pilih mode biaya admin: *Admin Tunai*, *Transfer Sekalian*, atau *Potong Dalam*.
+   - Pilih metode pembayaran masuk: **Tunai**, **QRIS Statis** (klik *Tampilkan QRIS* untuk layar penuh), **Transfer Rekening Merchant** (dengan tombol *Salin No. Rek*), atau **Kasbon**.
+   - **Lampiran Foto Bukti Ber-Timestamp:** Klik **Kamera** atau **Galeri** untuk memotret bukti transfer/QRIS/struk — sistem otomatis membubuhkan cap tanggal-jam, nominal, outlet, dan perangkat pada foto.
+3. **Dana Keluar & Mutasi Internal:** Gunakan tab **Dana Keluar / Mutasi** untuk mencatat setoran kas tunai ke ATM atau top-up deposit PPOB (*Mutasi Kantong*, laba Rp 0), serta biaya operasional harian.
+4. **Pengaturan Katalog, QRIS Statis, Rekening & Staf (`PPOB & Bayar`):**
+   - Atur produk PPOB/barang beserta Harga Modal & Harga Jual.
+   - Unggah gambar **QRIS Statis** toko & tambahkan daftar **Rekening Bank Merchant** (BRI/BCA/Mandiri/BNI/BSI/DANA).
+   - Atur **Target Laba Harian / Mingguan / Bulanan**, nama label HP ini, dan buat akun **Staf / Kasir** (bisa dikunci hanya untuk 1 merchant tertentu).
+5. **Rekap Harian / Mingguan / Bulanan (`Rekap & Tutup`):** Pantau **Keuntungan Bersih** terpisah dari **Total Dana Masuk/Keluar**, klik tombol **Bukti** untuk melihat foto ber-timestamp lintas HP, lakukan **Void** bila salah input, ekspor **CSV**, atau pilih **Semua Merchant** untuk rekap gabungan Owner.
+6. **Tutup Kasir:** Klik **6. Tutup Kasir & Rekonsiliasi**, masukkan saldo fisik laci & saldo aktual aplikasi bank/PPOB → sistem otomatis menampilkan status **PAS / KURANG / LEBIH** per kantong.
+

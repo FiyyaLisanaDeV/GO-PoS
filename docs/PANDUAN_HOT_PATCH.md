@@ -87,6 +87,9 @@ git push origin v2.6.2-patch
 
 Workflow `publish-web-patch.yml` otomatis berjalan dan menerbitkan paket patch beserta `latest.json` terbaru.
 
+> [!NOTE]
+> **Channel Experimental Multi-Edisi (`exp.fiyya.cloud`):** Untuk build experimental per edisi (mis. tag `exp-umkm-2.7.0-1` atau `exp-fnb-*`), workflow `.github/workflows/build-experimental.yml` menerbitkan manifest `latest-exp.json` dan `web-patch-<edition>-exp-<ver>.zip` terpisah di `https://exp.fiyya.cloud/releases/exp/<edition>/` sesuai `config/editions.json`.
+
 ---
 
 ## 5. Pemecahan Masalah Singkat

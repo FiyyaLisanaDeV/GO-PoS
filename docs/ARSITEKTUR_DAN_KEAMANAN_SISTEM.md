@@ -101,21 +101,57 @@ flowchart TB
 
 ### Menjalankan Seluruh Suite Pengujian
 ```bash
-# Backend Rust: 24 pengujian (RBAC, Argon2id, Costing multi-dimensi, Pajak PP 55/PMK 131, SHA-256 Chain, SQLite Triggers, Sync)
-cargo test --workspace
+# Backend Rust: 39 pengujian (pos-core 22, pos-db 11, license-server 6 termasuk E2E Account Management & UMKM Multi-HP Sync)
+cargo test -p pos-core -p pos-db -p license-server
 
-# Frontend Web: Vitest (CurrencyInput Rp. 1,000,000, Navigation Stack, Item Code Lookup, Tax Engine, Wholesale Tiers)
-pnpm test:web
+# Frontend Web: 86 pengujian Vitest (17 file test termasuk appEdition, cloudAuth, umkmLedgerAndSync & ui.umkmAgent)
+VITE_APP_EDITION=all VITE_DISTRIBUTION_CHANNEL=sideload pnpm test:web
 ```
 
-### Build Produksi Lintas Platform
+### Build Produksi Lintas Platform & Multi-Edisi
 ```bash
-# 1. Web / PWA Static Bundle (output: apps/web/dist)
-pnpm build:web
+# 1. Web / PWA Static Bundle per edisi (output: apps/web/dist)
+VITE_APP_EDITION=umkm VITE_APP_CHANNEL=experimental pnpm build:web
+VITE_APP_EDITION=fnb VITE_DISTRIBUTION_CHANNEL=playstore pnpm build:web
 
 # 2. Desktop Windows (.msi / .exe) atau macOS (.dmg) via Tauri v2
 pnpm build:desktop
 
-# 3. Android APK / AAB via Tauri v2 Mobile
-pnpm build:android
+# 3. Android APK / AAB via Tauri v2 Mobile (side-by-side Experimental atau Play Store 16 KB)
+pnpm tauri android build --apk --config src-tauri/tauri.experimental.conf.json
 ```
+
+---
+
+## 7. Arsitektur Multi-Edisi Zero-Hardcoded (`config/editions.json`)
+
+- Seluruh 5 edisi (`fnb`, `kelontong`, `retail`, `umkm`, `all`) didefinisikan terpusat di `config/editions.json`: `appName`, `android.*PackageId`, `oauthScheme`, `theme` CSS variables, `defaults.lockedBusinessMode`, `features`, dan URL distribusi.
+- Gradle (`build.gradle.kts`) membaca `config/editions.json` via `JsonSlurper` dan menimpa mipmap ikon Android per edisi dari `src/<edition>/res` (dihasilkan oleh `scripts/generate-edition-icons.py`).
+- Lisensi perangkat terisolasi per **Hardware-ID + Package/Edition** (`hw_<sha256(ANDROID_ID|packageName)>`), sehingga 1 lisensi tidak bisa dipakai lintas edisi tanpa izin.
+
+---
+
+## 8. Centralized Account Management & Mekanisme Wajib Online Data Sync Awal
+
+### 8.1. Hierarki Akun & Kuota (`services/license-server`)
+- Tabel `cloud_accounts` menyimpan `role` (`OWNER` / `SUPERVISOR` / `CASHIER`), `assigned_outlet_id`, `edition_id`, kuota `max_outlets`, kuota `max_devices`, dan `admin_notes` (migrasi idempoten kompatibel PostgreSQL 16 & SQLite).
+- Panel Admin terpusat di `/admin` (`account_admin.rs` + `admin_ui.rs`) menyediakan kontrol penuh atas seluruh user lintas edisi (buat akun, edit kuota, grant/perpanjang lisensi langsung, cabut sesi 1 HP, unbind HW-ID, reset password, blokir/hapus akun permanen, dengan audit trail di `security_events`).
+
+### 8.2. Penutupan Celah Unlimited Offline (`OnlineProfileGate.tsx` & `cloudAuth.ts`)
+1. **Wajib Online pada Setiap Akses Pertama (*Cold Start*):** Sebelum layar kasir terbuka, aplikasi menjalankan `syncProfileOnStartup()` (`GET /v1/auth/me`) + sinkronisasi delta merchant (`syncUmkmOutletNow()`). Jika perangkat sedang offline saat baru dibuka, layar terkunci di `OnlineProfileGate` dengan tombol *Coba Sinkronisasi Lagi*.
+2. **Ketahanan Offline di Tengah Sesi (Khusus Pro/Bisnis `ACTIVE`):** Setelah initial online sync lolos, bila sinyal putus di tengah shift, `evaluateOfflineAccessGate()` hanya mengizinkan lanjut offline jika:
+   - `pro_offline_eligible === true` dengan bundle **`signed_pro_offline_auth` Ed25519** yang cocok `account_id` & `device_id`.
+   - Lolos **Anti-Clock-Rollback** (`now_unix >= last_seen_monotonic_unix - 300`).
+   - Belum melewati `lease_expires_at_unix` (maks 14 hari sejak sync online terakhir).
+   - Akun Free / Trial / Expired / Grace / Read-Only selalu dikunci jika offline.
+
+---
+
+## 9. Arsitektur Sync Multi-Merchant & Multi-HP (`GO UMKM`)
+
+- **Append-Only Idempotent ULID Ledger (`umkm_ledger_entries`):** Saldo setiap kantong (*Kas Tunai*, *Rekening BRILink*, *Deposit PPOB*, dll.) tidak pernah ditimpa angka statis, melainkan diturunkan dari rumus:
+  $$\text{Saldo}(w) = \text{Baseline}(w) + \sum \text{Inflow}(w) - \sum \text{Outflow}(w)$$
+  (mengecualikan entri `is_voided = true`).
+- **Sinkronisasi Delta Monoton (`server_seq`):** Setiap HP mengirim entri baru ke `POST /v1/umkm/sync/push` (`ON CONFLICT (entry_id) DO NOTHING`) dan menarik delta `GET /v1/umkm/sync/pull?since_seq=...` sehingga 2+ HP yang bertransaksi bersamaan menghasilkan saldo 100% identik.
+- **Native Android Camera & Foto Bukti Ber-Timestamp:** `MainActivity.kt` menyediakan `@JavascriptInterface captureProofPhoto()` (`FileProvider` + downscale ≤ `1280px` JPEG q78) → `umkmProofStore.ts` membubuhkan watermark timestamp permanen di `<canvas>` → disimpan di IndexedDB lokal (`gopos_umkm_proofs_idb_v1`) & disinkronkan lewat `/v1/umkm/proofs` (limit 1 MB).
+

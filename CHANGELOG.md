@@ -1,6 +1,35 @@
 # Changelog & Riwayat Build GO PoS
 
-Seluruh riwayat rilis, hasil build (Windows Desktop, Android APK, Web Hot-Patch), fitur baru, dan perbaikan bug GO PoS tercatat di sini.
+Seluruh riwayat rilis, hasil build (Windows Desktop, Android APK/AAB, Web Hot-Patch, & License Server), fitur baru, dan perbaikan bug GO PoS & GO UMKM tercatat di sini.
+
+---
+
+## `exp-umkm-2.7.0-1` — 2026-12-28 *(Experimental Android — GO UMKM & Centralized Account Management)*
+
+### Fitur Utama Baru
+- **Edisi Baru `GO UMKM` (`APP_EDITION=umkm`, `com.fiyya.goumkm.exp`, `goumkm://`)**:
+  - Dirancang khusus untuk **Agen PPOB, Transaksi Tunai, dan Agen BRILink** dalam 1 outlet maupun multi-outlet, dapat dipasang berdampingan (*side-by-side*) dengan aplikasi GO PoS.
+  - **Alur Operasional Lengkap**: Buka Kasir (modal awal multi-kantong), Dana Masuk (`PPOB_SALE`, `CASH_SALE`, `BRILINK_TRANSFER`, `BRILINK_TARIK_TUNAI` 3 mode admin, `KASBON_SETTLEMENT`), Dana Keluar & Mutasi Internal Antar-Kantong (laba Rp 0), Katalog PPOB/Barang + Tier Admin Otomatis, Rekap Harian/Mingguan/Bulanan (per merchant & konsolidasi semua merchant), Tutup Kasir rekonsiliasi saldo fisik, serta Target Laba & Transaksi.
+  - **Metode Bayar & Foto Bukti Ber-Timestamp**: Tunai, **QRIS Statis Merchant** (modal layar penuh), **Transfer Rekening Bank Merchant Customizable** (+ tombol salin no. rek), Kasbon, dan **Lampiran Foto Bukti Transaksi Masuk ber-Watermark Timestamp** (kamera native Android `MainActivity.captureProofPhoto()` + galeri → watermark canvas permanen → IndexedDB lokal + sinkronisasi cloud).
+- **Sync Engine Multi-Merchant & Multi-HP (`services/license-server/src/umkm_sync.rs` + `umkmSyncClient.ts`)**:
+  - Saldo kantong selalu diturunkan dari **Append-Only Idempotent ULID Ledger** (`server_seq` monoton) sehingga 2+ HP yang bertransaksi bersamaan di 1 merchant selalu memiliki saldo 100% identik tanpa saling menimpa.
+- **Centralized Account Management (`services/license-server/src/account_admin.rs` + `/admin`)**:
+  - Hierarki role (`OWNER` / `SUPERVISOR` / `CASHIER` + penguncian `assigned_outlet_id`), kuota `max_outlets` & `max_devices`, serta `edition_id` & `admin_notes` (migrasi idempoten PostgreSQL & SQLite).
+  - **Panel Admin Terpusat `/admin`**: search & filter lintas edisi/status, buat akun user baru, edit profil & kuota, grant/perpanjang lisensi langsung tanpa invoice manual, cabut sesi 1 HP, unbind HW-ID, pantau outlet UMKM, reset password admin, hapus akun permanen, lengkap dengan audit trail `security_events`.
+  - **Manajemen Staf Mandiri oleh Owner (`/v1/auth/staff*`)** langsung dari menu Pengaturan `GO UMKM`.
+- **Mekanisme Wajib Online Data Sync Awal & Anti-Bypass Offline (`OnlineProfileGate.tsx` + `cloudAuth.ts`)**:
+  - Setiap pertama kali membuka aplikasi (*cold start*), wajib online untuk sinkronisasi profil, role, status lisensi (`GET /v1/auth/me`), dan delta data merchant terlebih dahulu.
+  - Setelah lolos initial sync, ketahanan offline di tengah sesi hanya diizinkan untuk akun **Pro/Bisnis `ACTIVE`** yang lolos Ed25519 signed lease + cek anti-rollback jam perangkat.
+- **CI/CD & Dockerfile**:
+  - Modernisasi `.github/workflows/build-experimental.yml` (deteksi edisi otomatis dari tag `exp-<edition>-*`, `config/editions.json`, cache Gradle + Rust, output per edisi di VPS) dan perbaikan `COPY config ./config` di `services/license-server/Dockerfile`.
+
+---
+
+## `play-fnb-2.7.0-4` — 2026-12-26 *(Google Play Store AAB — Multi-Edition & Landing Page)*
+
+- **Arsitektur Multi-Edisi Zero-Hardcoded (`config/editions.json`)**: `fnb`, `kelontong`, `retail`, `all` dengan tema warna CSS dinamis, ikon Android/web otomatis (`scripts/generate-edition-icons.py`), serta isolasi lisensi per **Hardware-ID + Edition**.
+- **Kepatuhan Google Play 16 KB Page-Size & Signing**: Pin CameraX `1.4.2` & MLKit `17.3.0`, verifikasi `readelf -lW` pada seluruh `.so` 64-bit, Google Maven Mirror + cache Gradle/Rust di `build-playstore-aab.yml`.
+- **Landing Page `fiyya.cloud`**: Penghapusan link APK sideload (*Coming Soon on Google Play*), perbaikan responsif mobile CSS, dan favicon baru filosofi **Fiyya & Lisa (`F+L`)**.
 
 ---
 

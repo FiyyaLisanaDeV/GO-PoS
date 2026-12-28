@@ -26,9 +26,31 @@ Buka **GitHub → `FiyyaLisanaDeV/GO-PoS` → Settings → Secrets and variables
 - `VPS_EXP_USER` = `gopos-deploy`
 - `VPS_EXP_SSH_KEY` = *(tempel seluruh isi private key dari output `setup-vps.sh`)*
 
-## Langkah 4 — Verifikasi Server
+## Langkah 4 — Verifikasi Server & Jalankan `license-server`
 ```bash
-curl -s https://exp.fiyya.cloud/health
-# Expected: {"status":"ok","channel":"experimental","host":"exp.fiyya.cloud"}
+# Cek kesehatan Control Plane (Centralized Account Management + UMKM Sync)
+curl -s https://exp.fiyya.cloud/v1/health
+
+# Cek manifest rilis GO UMKM Experimental
+curl -s https://exp.fiyya.cloud/releases/exp/umkm/latest-exp.json
 ```
-Setelah itu, setiap push tag **`exp-*`** (mis. `exp-2.7.0-1`) atau jalankan manual workflow **`Build & Publish Experimental (Android + VPS)`** di GitHub Actions akan otomatis membangun **GO PoS EXP** dan mengunggahnya ke `https://exp.fiyya.cloud/releases/exp/`.
+
+### Struktur Direktori Rilis Multi-Edisi di VPS
+- `https://exp.fiyya.cloud/releases/exp/umkm/` → **GO UMKM EXP** (`app-umkm-experimental.apk` + `latest-exp.json`)
+- `https://exp.fiyya.cloud/releases/exp/fnb/` → **GO PoS F&B EXP**
+- `https://exp.fiyya.cloud/releases/exp/kelontong/` → **GO PoS Kelontong EXP**
+- `https://exp.fiyya.cloud/releases/exp/retail/` → **GO PoS Retail EXP**
+- `https://exp.fiyya.cloud/releases/exp/` → **GO PoS All EXP**
+- `https://fiyya.cloud/` → Landing page resmi (auto-deploy via `.github/workflows/deploy-vps-landing.yml`)
+- `https://exp.fiyya.cloud/admin` → **Centralized Account Management Console** (kelola user, lisensi, kuota outlet/HP, unbind HW-ID, reset password, QRIS billing, & log keamanan)
+
+### Memperbarui `license-server` di VPS
+Setiap ada perubahan pada `services/license-server/` atau `config/editions.json` (Dockerfile sudah menyertakan `COPY config ./config`):
+```bash
+cd <folder-repo-GO-PoS-di-VPS>
+git pull origin experimental
+cd deploy/vps-experimental
+docker compose up -d --build license-server
+```
+Workflow `.github/workflows/build-experimental.yml` juga akan otomatis mem-build & restart `license-server` bila repo VPS berada di salah satu path standar (`/srv/gopos`, `/opt/gopos-exp`, `/root/GO-PoS`, atau `$HOME/GO-PoS`).
+

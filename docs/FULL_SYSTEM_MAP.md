@@ -242,7 +242,31 @@ Prioritas scope: `VARIANT (600) > PRODUCT (500) > CATEGORY_UNIT (400) > CATEGORY
 | :--- | :--- | :--- |
 | **Rust Core & Domain** | `crates/core_domain/src/lib.rs`, `crates/pos-core/src/lib.rs`, `crates/shared_audit/src/lib.rs` | Pricing, Costing, Tax, HLC, RBAC, SHA-256 Audit Chain, Anomaly |
 | **Rust SQLite Integration** | `crates/pos-db/tests/offline_pos_integration.rs`, `crates/infra_sqlite/tests/security_antifraud.rs` | Checkout atomik, RBAC stripping, Shift/Split/Tax, Log Center + 8 Health Checks, Negative Stock & Delete Guard, Serde JSON contract |
-| **Rust Sync Server** | `crates/pos-sync-server/src/lib.rs` | Push idempotent & cursor pull |
-| **Web Core & Parity** | `apps/web/src/test/posCore.test.ts` | 17 tes inti transport, RBAC, anti price-wipe, Log Center mismatch, paritas offline |
-| **Web Business Logic** | `apps/web/src/test/logic.enginesAndRbac.test.ts` | Wholesale multi-tier/varian, Costing 3 model, Tax PP 55 & PMK 131, Net Payment Report, Matriks RBAC 6 role |
-| **Web UI Suite 1–5** | `ui.authDashboardShell.test.tsx`, `ui.cashierTransactions.test.tsx`, `ui.productsStockWholesaleCosting.test.tsx`, `ui.reportsTaxExpensesCustomersShipping.test.tsx`, `ui.settingsFraudLogs.test.tsx` | Interaksi tombol, validasi input, `ConfirmModal`, `CurrencyInput`, & RBAC UI pada seluruh 17 halaman |
+| **Rust Sync & License Control Plane** | `services/license-server/src/main.rs` (6 E2E tests) | Cloud Auth, Pro Offline, HW-ID Unbind, **Centralized Account Management + Staff Roles**, & **GO UMKM Multi-Merchant Multi-HP Sync + Proof Photos** |
+| **Web Core & Parity** | `apps/web/src/test/posCore.test.ts`, `appEdition.test.ts`, `cloudAuth.test.ts` | Transport, RBAC, Multi-Edition registry 5 edisi, Cloud Auth & Offline Gate |
+| **Web Business Logic** | `apps/web/src/test/logic.enginesAndRbac.test.ts`, `umkmLedgerAndSync.test.ts` | Wholesale/Costing/Tax, **GO UMKM Ledger (PPOB, Tunai, BRILink 3 mode admin, Mutasi, Kasbon, Tutup Kasir, Multi-HP Merge, Proof Store & Mandatory Cold-Start Gate)** |
+| **Web UI Suite 1–6** | `ui.authDashboardShell.test.tsx`, `ui.cashierTransactions.test.tsx`, `ui.productsStockWholesaleCosting.test.tsx`, `ui.reportsTaxExpensesCustomersShipping.test.tsx`, `ui.settingsFraudLogs.test.tsx`, `ui.umkmAgent.test.tsx` | Interaksi tombol, validasi input, `ConfirmModal`, `OnlineProfileGate`, & halaman `GO UMKM` |
+
+---
+
+## 6. Peta Modul Khusus Edisi `GO UMKM` (`EDITION_META.features.umkmAgent === true`)
+
+### 6.1. Rute & Navigasi (`App.tsx` + `AppShell.tsx`)
+Seluruh rute dibungkus `<OnlineProfileGate>` (wajib initial online sync saat buka aplikasi):
+
+| Rute | Halaman | Menu Navigasi | Fungsi Utama |
+| :--- | :--- | :--- | :--- |
+| `/` | `UmkmDeskPage.tsx` | **Kasir UMKM** | Pilih Merchant, Sync Multi-HP, Buka Kasir (Modal Awal), Chip Saldo + Alert Min, Target Progress, Tab Cepat (`PPOB`, `Tunai`, `BRILink Transfer`, `Tarik Tunai`, `Dana Keluar/Mutasi`, `Kasbon`), Metode Bayar (`Tunai`, `QRIS Statis` modal penuh, `Transfer Rekening Merchant`, `Kasbon`), Foto Bukti Ber-Timestamp, & Kirim Struk WA |
+| `/umkm-recap` | `UmkmRecapShiftPage.tsx` | **Rekap & Tutup** | Mode Merchant Aktif vs Konsolidasi Semua Merchant, Periode Harian/Mingguan/Bulanan, Breakdown Metode Bayar, Viewer Foto Bukti (IndexedDB + Cloud Fallback), Void Berkonfirmasi, Unduh CSV, & Tutup Kasir Rekonsiliasi (Pas/Kurang/Lebih) |
+| `/umkm-catalog` | `UmkmSettingsPage.tsx` | **PPOB & Bayar** | 4 Sub-Tab: Katalog PPOB/Barang (Modal & Untung), Upload QRIS Statis & CRUD Rekening Bank Merchant, Batas Alert Saldo Kantong, serta Target Laba, Label HP & Kelola Staf/Kasir (`/v1/auth/staff*`) |
+| `/settings` | `SettingsPage.tsx` | **Pengaturan** | Akun Cloud, Langganan & Lisensi, Printer Bluetooth 58mm, & Pembaruan Aplikasi |
+
+### 6.2. Rumus Akuntansi Multi-Kantong (`apps/web/src/services/umkm/umkmLedger.ts`)
+- **`PPOB_SALE`:** Outflow Deposit PPOB = `costPrice`; Inflow kantong tujuan (Tunai/QRIS/Rekening) = `sellPrice` (`0` bila `KASBON`); `netProfit = sellPrice - costPrice`.
+- **`BRILINK_TRANSFER`:** Outflow Rekening BRILink = `principal + bankCost`; Inflow kantong tujuan = `principal + adminFee`; `netProfit = adminFee - bankCost`.
+- **`BRILINK_TARIK_TUNAI` (3 Mode Admin):**
+  - `CASH_SEPARATE` / `DEDUCTED_FROM_CASH`: Inflow Bank/QRIS = `principal`, Outflow Kas Tunai = `principal - adminFee`.
+  - `ADDED_TO_TRANSFER`: Inflow Bank/QRIS = `principal + adminFee`, Outflow Kas Tunai = `principal`.
+  - Di ketiga mode: `netProfit = adminFee - bankCost`.
+- **`WALLET_MUTATION`:** Outflow sumber = `amount + bankCost`, Inflow tujuan = `amount`, `netProfit = -bankCost` (`0` jika bebas biaya).
+

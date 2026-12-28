@@ -103,6 +103,8 @@ Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 
 | Versi | Tanggal | Tipe Build | Ringkasan Perubahan & Perbaikan |
 | :--- | :---: | :---: | :--- |
+| **`exp-umkm-2.7.0-1`** | 2026-12-28 | Experimental Android | **Edisi Baru `GO UMKM`** (`com.fiyya.goumkm.exp`): kasir PPOB, Transaksi Tunai & Agen BRILink (3 mode admin), QRIS Statis, Rekening Bank Merchant, Foto Bukti Ber-Timestamp, Multi-Merchant & Multi-HP Sync, **Centralized Account Management** (`/admin` + Role Staf), & **Wajib Online Data Sync Awal** |
+| **`play-fnb-2.7.0-4`** | 2026-12-26 | Play Store AAB | **Edisi `GO PoS F&B`** (`cloud.fiyya.gopos.fnb`) — Play Store 16 KB page-size compliant, multi-edisi registry (`config/editions.json`), Hardware-ID + Edition isolation, & landing page `fiyya.cloud` |
 | **`v2.6.4`** | 2026-12-24 | Full Build | **Fix fatal harga varian & grosir** (isolasi ketat `variant_id`, pagar `grosir < eceran`, sinkronisasi keranjang ↔ struk), **toggle proteksi stok 0** (konfirmasi 2 arah), **konfirmasi operasi penting** (stok, keranjang, checkout), & **fix Back virtual Android** |
 | **`v2.6.3`** | 2026-12-24 | Full Build | Bersihkan layout bawah Android & Windows (hapus tombol bayar/scan/footer duplikat), fix Web Hot-Patch via Rust `fetch_update_manifest` (bebas CORS) & `reqwest 0.12` webpki-roots Android |
 | **`v2.6.2_Hotfix`** | 2026-12-24 | Full Build | Permanent Android Release Keystore (upgrade menimpa tanpa uninstall), fix crash startup Windows updater tanpa `pubkey`, fix rollback 404 & Master Setup upgrade |
@@ -115,14 +117,28 @@ Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 
 ---
 
+## Edisi Aplikasi (`config/editions.json` — Zero Hardcoded Data)
+
+| Edisi (`APP_EDITION`) | Nama Aplikasi | Play Store Package | Experimental Package | Fokus Operasional |
+| :--- | :--- | :--- | :--- | :--- |
+| **`fnb`** | **GO PoS F&B** | `cloud.fiyya.gopos.fnb` | `com.fiyya.gopos.exp.fnb` | Kafe, Resto, PB1, Service Charge, Stiker Gelas & BOM Dapur |
+| **`kelontong`** | **GO PoS Kelontong** | `cloud.fiyya.gopos.kelontong` | `com.fiyya.gopos.exp.kelontong` | Warung Sembako, Harga Grosir Bertingkat & Kasbon Harian |
+| **`retail`** | **GO PoS Retail** | `cloud.fiyya.gopos.retail` | `com.fiyya.gopos.exp.retail` | Minimarket, Multi-Varian, PPN, Ekspedisi & Audit Fraud |
+| **`umkm`** | **GO UMKM** | `cloud.fiyya.goumkm` | `com.fiyya.goumkm.exp` | Agen PPOB, Transaksi Tunai & BRILink, QRIS Statis, Multi-Merchant & Multi-HP Sync |
+| **`all`** | **GO PoS** | `cloud.fiyya.gopos` | `com.ariscaplastik.kasmini.pos.exp` | Edisi lengkap gabungan semua vertikal |
+
+---
+
 ## Dokumentasi Lengkap
 
 - 📋 [**Riwayat Build, Perubahan & Perbaikan (CHANGELOG)**](CHANGELOG.md)
+- 🔌 [**Referensi REST API & Control Plane (`license-server`)**](docs/API_REFERENCE.md)
 - ⚡ [**Panduan Install & Rilis Web Hot-Patch**](docs/PANDUAN_HOT_PATCH.md)
-- 📘 [**Panduan Pemilik & Operasional Toko**](docs/PANDUAN_PEMILIK_DAN_OPERASIONAL_TOKO.md)
+- 📘 [**Panduan Pemilik & Operasional Toko (GO PoS & GO UMKM)**](docs/PANDUAN_PEMILIK_DAN_OPERASIONAL_TOKO.md)
 - 🗺️ [**Peta Lengkap Sistem (Rute, Tombol, & Business Logic)**](docs/FULL_SYSTEM_MAP.md)
 - 🏗️ [**Arsitektur & Keamanan Sistem**](docs/ARSITEKTUR_DAN_KEAMANAN_SISTEM.md)
 - 🚀 [**Roadmap SaaS & Ekosistem**](docs/SAAS_ROADMAP.md)
+- 🖥️ [**Panduan Deploy VPS Experimental (`exp.fiyya.cloud`)**](deploy/vps-experimental/README.md)
 
 ---
 
@@ -131,20 +147,21 @@ Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 
 ### Perintah Pengembangan & Build
 ```bash
-pnpm install             # Instal dependensi (Node >= 22 + pnpm >= 10)
-cargo test --workspace   # Jalankan test backend Rust (22 tests)
-pnpm test:web            # Jalankan test frontend Vitest (57 tests)
-pnpm build:web           # Build frontend produksi (apps/web/dist)
-pnpm dev:web             # Jalankan mode pengembangan web
-./scripts/build-android.sh                      # Build Signed Android APK
-.\installers\windows\build-master-installer.ps1 # Build Windows Master Installer
+pnpm install                                              # Instal dependensi (Node >= 22 + pnpm >= 10)
+cargo test -p pos-core -p pos-db -p license-server        # Jalankan test backend Rust (39 tests)
+pnpm test:web                                             # Jalankan test frontend Vitest (86 tests)
+VITE_APP_EDITION=umkm VITE_APP_CHANNEL=experimental pnpm build:web # Build frontend GO UMKM Experimental
+VITE_APP_EDITION=fnb VITE_DISTRIBUTION_CHANNEL=playstore pnpm build:web # Build frontend F&B Play Store
+python3 scripts/generate-edition-icons.py                 # Generate logo web & mipmap Android semua edisi
+./scripts/build-android.sh                                # Build Signed Android APK
+.\installers\windows\build-master-installer.ps1           # Build Windows Master Installer
 ```
 
-### Alur Rilis Otomatis
-- **Rilis Penuh (Windows + Android + Web Patch)**: push tag `vX.Y.Z` → menjalankan `.github/workflows/build-release.yml`.
-- **Rilis Web Hot-Patch Cepat (tanpa build native)**: jalankan `.github/workflows/publish-web-patch.yml` lewat tab **Actions** (`workflow_dispatch`) atau push tag `vX.Y.Z-patch`.
-- **GitHub Secrets Opsional (Signing)**:
-  - Windows: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PUBLIC_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-  - Android: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
+### Alur Rilis Otomatis (GitHub Actions)
+- **Experimental Android Multi-Edisi (termasuk `GO UMKM`)**: push tag `exp-umkm-X.Y.Z-N` (atau `exp-fnb-*`, `exp-kelontong-*`, `exp-retail-*`) → `.github/workflows/build-experimental.yml` (upload ke VPS `/srv/gopos-releases/exp/<edition>/`, GitHub Artifact, & Pre-Release).
+- **Play Store AAB (16 KB Page-Size Compliant)**: push tag `play-fnb-X.Y.Z-N` (atau `workflow_dispatch` pilih edisi) → `.github/workflows/build-playstore-aab.yml`.
+- **Rilis Penuh (Windows + Android + Web Patch)**: push tag `vX.Y.Z` → `.github/workflows/build-release.yml`.
+- **Landing Page (`fiyya.cloud`)**: push ke `deploy/vps-experimental/landing/**` → `.github/workflows/deploy-vps-landing.yml`.
+- **Rilis Web Hot-Patch Cepat (tanpa build native)**: `.github/workflows/publish-web-patch.yml` (`workflow_dispatch` atau tag `vX.Y.Z-patch`).
 
 </details>

@@ -138,14 +138,27 @@ flowchart TD
 
 ---
 
-## 4. Roadmap Eksekusi 4 Fase (12 Bulan)
+## 4. Status Realisasi & Roadmap Eksekusi (Pembaruan Desember 2026)
 
-1. **Fase 1 (Bulan 1–2) — Fondasi Multi-Vertikal, Supplier/PO Lokal & MVP Import RAB** *(Offline-Ready)*:
-   - Migrasi SQLite `0010`: `suppliers`, `product_suppliers`, `purchase_orders`, `unit_conversions`, `rab_projects`, `rab_items`, `store_vertical`, `brand`, `equivalent_group`.
-   - UI `SuppliersPage`, `PurchaseOrderPage` (kirim PO via WA + Goods Receipt), `RabImportPage` (import CSV/Excel + Smart Substitution), Multi-Satuan, & Vertical Preset Switcher.
-2. **Fase 2 (Bulan 3–5) — Cloud Control Plane, Multi-Tenant SaaS & Billing**:
-   - Evolusi `pos-sync-server` menjadi GO PoS Cloud API (PostgreSQL + Multi-Cabang + Subscription Gateway Midtrans/Xendit).
-3. **Fase 3 (Bulan 6–9) — Peluncuran "GO Sales Channel" & Pilot BPR Bahteramas**:
+### ✅ Sudah Terealisasi (Live di `experimental` & `exp.fiyya.cloud`)
+- **Multi-Edition Registry Zero-Hardcoded (`config/editions.json`)**: 5 edisi terisolasi (`fnb`, `kelontong`, `retail`, `umkm`, `all`) dengan generator ikon otomatis, tema warna dinamis, dan isolasi lisensi **Hardware-ID + Edition**.
+- **SaaS License Control Plane & Centralized Account Management (`services/license-server`)**:
+  - Rust Axum + PostgreSQL 16 (`https://exp.fiyya.cloud`), Ed25519 Signed Offline Lease, QRIS Dinamis EMVCo Diskon Unik, dan Panel Admin `/admin` terpusat (CRUD user lintas edisi, kuota `max_outlets` & `max_devices`, grant/perpanjang lisensi langsung, cabut sesi HP, unbind HW-ID, reset password, audit trail `security_events`).
+  - Hierarki Role (`OWNER` / `SUPERVISOR` / `CASHIER` + `assigned_outlet_id`) & Owner Self-Service Staff API (`/v1/auth/staff*`).
+  - **Mandatory Cold-Start Online Data Sync Gate (`OnlineProfileGate`)** untuk menutup celah penggunaan offline tanpa batas bagi akun Free/Trial/Expired.
+- **GO UMKM Experimental (`exp-umkm-2.7.0-1`, `com.fiyya.goumkm.exp`)**:
+  - Vertikal khusus **Agen PPOB, Transaksi Tunai & Agen BRILink** dengan Append-Only ULID Multi-Merchant Multi-HP Sync (`/v1/umkm/*`), QRIS Statis, Rekening Bank Merchant Customizable, dan Foto Bukti Ber-Timestamp.
+- **Google Play Store Readiness (`play-fnb-2.7.0-4`)**:
+  - Build AAB 16 KB page-size compliant (`cloud.fiyya.gopos.fnb`), in-app account deletion (`DELETE /v1/auth/account`), & landing page `fiyya.cloud` siap publikasi Play Store.
+
+### 🔜 Roadmap Berikutnya (Fase Lanjutan)
+1. **Fase 1 — Publikasi Google Play Store Multi-Edisi & Penyempurnaan `GO UMKM`**:
+   - Publikasi `GO PoS F&B`, `GO PoS Kelontong`, `GO PoS Retail`, dan `GO UMKM` di Google Play Console.
+   - Penambahan cetak struk Bluetooth 58mm langsung dari `UmkmDeskPage` & `UmkmRecapShiftPage` (termasuk QRIS & struk rekonsiliasi Tutup Kasir).
+2. **Fase 2 — Supplier/PO Lokal & MVP Import RAB (`pos-db` migrasi `0010`)**:
+   - Modul `SuppliersPage`, `PurchaseOrderPage` (kirim PO via WA + Goods Receipt), `RabImportPage` (import CSV/Excel + Smart Substitution), dan Multi-Satuan Toko Bangunan.
+3. **Fase 3 — Peluncuran "GO Sales Channel" & Pilot BPR Bahteramas**:
    - Portal Sales & Distributor (`sales.gopos.id`), Opt-In Brand Linking, Real-Time Low-Stock Push Alert, In-App PO, Trade Promo Engine, & pilot *Verified Credit Pack* dengan BPR Bahteramas Kendari.
-4. **Fase 4 (Bulan 10–12) — Vertikal Penuh (F&B/Bangunan), `GO GovProject` & Sales Insights**:
-   - Modul F&B (Meja, Open Bill, Modifiers, Kitchen Printer, BOM), Modul Toko Bangunan Penuh (Surat Jalan Parsial & Termin), Portal terpisah **GO GovProject**, Brand Insights Dashboard, & QRIS Dinamis.
+4. **Fase 4 — `GO GovProject` & Market Intelligence**:
+   - Modul Toko Bangunan Penuh (Surat Jalan Parsial & Termin), Portal terpisah **GO GovProject**, dan Brand Sell-Out Insights Dashboard.
+
