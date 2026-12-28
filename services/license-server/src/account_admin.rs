@@ -789,3 +789,260 @@ pub async fn admin_delete_cloud_account(
 
     Ok(Json(json!({ "ok": true, "deleted_account_id": account_id })))
 }
+
+// ───────────────────────── Real-Time Executive Analytics (`/v1/admin/analytics/overview`) ─────────────────────────
+
+macro_rules! fetch_rows_map {
+    ($db:expr, $sql:expr, [$($bind:expr),*], |$row:ident| $map:expr) => {{
+        match $db {
+            crate::db::LicenseDb::Postgres(p) => {
+                let rows = sqlx::query($sql)$(.bind($bind))*.fetch_all(p).await
+                    .map_err(|e| ApiError(DomainError::Database(e.to_string())))?;
+                rows.iter().map(|$row| $map).collect::<Vec<_>>()
+            }
+            crate::db::LicenseDb::Sqlite(p) => {
+                let rows = sqlx::query($sql)$(.bind($bind))*.fetch_all(p).await
+                    .map_err(|e| ApiError(DomainError::Database(e.to_string())))?;
+                rows.iter().map(|$row| $map).collect::<Vec<_>>()
+            }
+        }
+    }};
+}
+
+pub async fn admin_analytics_overview(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    use sqlx::Row;
+    require_admin(&state, &headers)?;
+    let now = now_unix();
+    let day_secs: i64 = 86_400;
+    let since_7d = now - 7 * day_secs;
+    let since_30d = now - 30 * day_secs;
+    let today_start = now - (now.rem_euclid(day_secs));
+    let series_days: i64 = 14;
+    let series_start = today_start - (series_days - 1) * day_secs;
+
+    // 1. Accounts & Editions & Roles
+    let accounts = state.db.list_cloud_accounts().await?;
+    let total_accounts = accounts.len() as i64;
+    let mut active_accounts = 0i64;
+    let mut disabled_accounts = 0i64;
+    let mut by_edition: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+    let mut by_role: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+    let mut daily_new_accounts = vec![0i64; series_days as usize];
+
+    for a in &accounts {
+        if a.is_disabled {
+            disabled_accounts += 1;
+        } else {
+            active_accounts += 1;
+        }
+        *by_edition.entry(a.edition_id.to_ascii_lowercase()).or_insert(0) += 1;
+        *by_role.entry(a.role.to_ascii_uppercase()).or_insert(0) += 1;
+        if a.created_at_unix >= series_start {
+            let idx = ((a.created_at_unix - series_start) / day_secs).clamp(0, series_days - 1) as usize;
+            daily_new_accounts[idx] += 1;
+        }
+    }
+
+    // 2. Active sessions now
+    let active_sessions_now = fetch_rows_map!(
+        &state.db,
+        "SELECT COUNT(*) AS c FROM cloud_sessions WHERE revoked_at_unix IS NULL AND expires_at_unix > $1",
+        [now],
+        |r| r.get::<i64, _>("c")
+    )
+    .into_iter()
+    .next()
+    .unwrap_or(0);
+
+    // 3. Licenses breakdown (real from licenses table)
+    let lic_rows = fetch_rows_map!(
+        &state.db,
+        "SELECT tier, state, subscription_ends_at_unix, grace_ends_at_unix FROM licenses",
+        [],
+        |r| (
+            r.get::<String, _>("tier"),
+            r.get::<String, _>("state"),
+            r.get::<i64, _>("subscription_ends_at_unix"),
+            r.get::<i64, _>("grace_ends_at_unix"),
+        )
+    );
+    let (mut active_pro, mut active_bisnis, mut trial_active, mut expiring_7d, mut revoked_or_readonly) =
+        (0i64, 0i64, 0i64, 0i64, 0i64);
+    for (tier, st, sub_end, grace_end) in lic_rows {
+        let is_revoked = st.eq_ignore_ascii_case("REVOKED");
+        let is_paid_tier = tier.starts_with("pro_") || tier.starts_with("bisnis_");
+        if is_revoked || now > grace_end {
+            revoked_or_readonly += 1;
+            continue;
+        }
+        if is_paid_tier && now <= sub_end {
+            if tier.starts_with("bisnis_") {
+                active_bisnis += 1;
+            } else {
+                active_pro += 1;
+            }
+            if sub_end <= now + 7 * day_secs {
+                expiring_7d += 1;
+            }
+        } else if tier == "trial" && now <= sub_end {
+            trial_active += 1;
+        }
+    }
+    let active_paid_total = active_pro + active_bisnis;
+
+    // 4. Billing Invoices & Revenue (real from billing_invoices)
+    let inv_rows = fetch_rows_map!(
+        &state.db,
+        "SELECT status, payable_amount_idr, paid_at_unix, created_at_unix FROM billing_invoices",
+        [],
+        |r| (
+            r.get::<String, _>("status"),
+            r.get::<i64, _>("payable_amount_idr"),
+            r.get::<Option<i64>, _>("paid_at_unix"),
+            r.get::<i64, _>("created_at_unix"),
+        )
+    );
+    let (mut total_paid_revenue_idr, mut revenue_30d_idr, mut paid_invoices_count, mut pending_invoices_count, mut pending_invoices_idr) =
+        (0i64, 0i64, 0i64, 0i64, 0i64);
+    let mut daily_revenue_idr = vec![0i64; series_days as usize];
+    for (st, amt, paid_at, created_at) in inv_rows {
+        if st.eq_ignore_ascii_case("PAID") {
+            paid_invoices_count += 1;
+            total_paid_revenue_idr += amt;
+            let ts = paid_at.unwrap_or(created_at);
+            if ts >= since_30d {
+                revenue_30d_idr += amt;
+            }
+            if ts >= series_start {
+                let idx = ((ts - series_start) / day_secs).clamp(0, series_days - 1) as usize;
+                daily_revenue_idr[idx] += amt;
+            }
+        } else if st.eq_ignore_ascii_case("PENDING") {
+            pending_invoices_count += 1;
+            pending_invoices_idr += amt;
+        }
+    }
+
+    // 5. Installations 14-day trend (real from app_installations)
+    let install_rows = fetch_rows_map!(
+        &state.db,
+        "SELECT first_seen_unix FROM app_installations WHERE first_seen_unix >= $1",
+        [series_start],
+        |r| r.get::<i64, _>("first_seen_unix")
+    );
+    let mut daily_new_installs = vec![0i64; series_days as usize];
+    for ts in install_rows {
+        let idx = ((ts - series_start) / day_secs).clamp(0, series_days - 1) as usize;
+        daily_new_installs[idx] += 1;
+    }
+
+    // 6. GO UMKM Ecosystem Metrics (real from umkm_outlets & umkm_ledger_entries)
+    let total_umkm_outlets = fetch_rows_map!(
+        &state.db,
+        "SELECT COUNT(*) AS c FROM umkm_outlets",
+        [],
+        |r| r.get::<i64, _>("c")
+    )
+    .into_iter()
+    .next()
+    .unwrap_or(0);
+
+    let umkm_rows = fetch_rows_map!(
+        &state.db,
+        "SELECT occurred_at_unix, payload_json FROM umkm_ledger_entries WHERE is_voided = 0",
+        [],
+        |r| (r.get::<i64, _>("occurred_at_unix"), r.get::<String, _>("payload_json"))
+    );
+    let total_umkm_entries = umkm_rows.len() as i64;
+    let (mut umkm_entries_7d, mut umkm_total_net_profit_idr, mut umkm_total_volume_idr) = (0i64, 0i64, 0i64);
+    let mut daily_umkm_tx = vec![0i64; series_days as usize];
+    for (ts, payload) in umkm_rows {
+        if ts >= since_7d {
+            umkm_entries_7d += 1;
+        }
+        if ts >= series_start {
+            let idx = ((ts - series_start) / day_secs).clamp(0, series_days - 1) as usize;
+            daily_umkm_tx[idx] += 1;
+        }
+        if let Ok(v) = serde_json::from_str::<Value>(&payload) {
+            umkm_total_net_profit_idr += v.get("netProfit").and_then(Value::as_i64).unwrap_or(0);
+            umkm_total_volume_idr += v.get("inflowAmount").and_then(Value::as_i64).unwrap_or(0);
+        }
+    }
+
+    // 7. Security events 7d (real from security_events)
+    let sec_rows = fetch_rows_map!(
+        &state.db,
+        "SELECT severity FROM security_events WHERE created_at_unix >= $1",
+        [since_7d],
+        |r| r.get::<String, _>("severity")
+    );
+    let security_events_7d = sec_rows.len() as i64;
+    let security_high_7d = sec_rows
+        .iter()
+        .filter(|s| s.eq_ignore_ascii_case("HIGH"))
+        .count() as i64;
+
+    // Build 14-day series
+    let mut daily_series = Vec::with_capacity(series_days as usize);
+    for i in 0..(series_days as usize) {
+        let day_unix = series_start + (i as i64) * day_secs;
+        daily_series.push(json!({
+            "day_unix": day_unix,
+            "new_installs": daily_new_installs[i],
+            "new_accounts": daily_new_accounts[i],
+            "paid_revenue_idr": daily_revenue_idr[i],
+            "umkm_tx_count": daily_umkm_tx[i],
+        }));
+    }
+
+    let conversion_rate_pct = if total_accounts > 0 {
+        ((active_paid_total as f64 / total_accounts as f64) * 1000.0).round() / 10.0
+    } else {
+        0.0
+    };
+
+    Ok(Json(json!({
+        "generated_at_unix": now,
+        "revenue": {
+            "total_paid_idr": total_paid_revenue_idr,
+            "revenue_30d_idr": revenue_30d_idr,
+            "paid_invoices_count": paid_invoices_count,
+            "pending_invoices_count": pending_invoices_count,
+            "pending_invoices_idr": pending_invoices_idr,
+        },
+        "accounts": {
+            "total": total_accounts,
+            "active": active_accounts,
+            "disabled": disabled_accounts,
+            "active_sessions_now": active_sessions_now,
+            "by_edition": by_edition,
+            "by_role": by_role,
+        },
+        "licenses": {
+            "active_paid_total": active_paid_total,
+            "active_pro": active_pro,
+            "active_bisnis": active_bisnis,
+            "trial_active": trial_active,
+            "expiring_7d": expiring_7d,
+            "revoked_or_readonly": revoked_or_readonly,
+            "conversion_rate_pct": conversion_rate_pct,
+        },
+        "umkm": {
+            "total_outlets": total_umkm_outlets,
+            "total_entries": total_umkm_entries,
+            "entries_7d": umkm_entries_7d,
+            "total_net_profit_idr": umkm_total_net_profit_idr,
+            "total_volume_idr": umkm_total_volume_idr,
+        },
+        "security": {
+            "events_7d": security_events_7d,
+            "high_7d": security_high_7d,
+        },
+        "daily_series": daily_series,
+    })))
+}
+

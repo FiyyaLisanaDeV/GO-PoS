@@ -1087,6 +1087,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/admin/invoices", get(admin_list_invoices))
         .route("/v1/admin/invoices/{id}/approve", post(admin_approve_invoice))
         .route(
+            "/v1/admin/analytics/overview",
+            get(account_admin::admin_analytics_overview),
+        )
+        .route(
             "/v1/admin/cloud-accounts",
             get(account_admin::admin_list_cloud_accounts_enriched)
                 .post(account_admin::admin_create_cloud_account),
@@ -2124,6 +2128,19 @@ mod tests {
         .await
         .expect("admin reset pw");
         assert_eq!(reset_ok["ok"], true);
+
+        // 5. Real-time analytics overview reflects exact live DB state (zero dummy data)
+        let Json(an) = account_admin::admin_analytics_overview(
+            State(state.clone()),
+            admin_headers,
+        )
+        .await
+        .expect("admin analytics overview");
+        assert_eq!(an["accounts"]["total"], 2);
+        assert_eq!(an["accounts"]["by_edition"]["umkm"], 2);
+        assert_eq!(an["umkm"]["total_outlets"], 2);
+        assert_eq!(an["licenses"]["active_paid_total"], 1);
+        assert_eq!(an["daily_series"].as_array().unwrap().len(), 14);
     }
 
     #[tokio::test]
