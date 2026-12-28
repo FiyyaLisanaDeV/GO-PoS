@@ -38,6 +38,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ModalDialog } from './ModalDialog';
 import { ReleaseNotesList } from './ReleaseNotesList';
 import { EDITION_META } from '../config/appEdition';
+import { cloudSignOut } from '../services/auth/cloudAuth';
 import { logCenter } from '../services/diagnostics/logCenter';
 import { useStoreModeConfig } from '../services/settings/storeMode';
 import { posApi } from '../services/transport';
@@ -481,6 +482,9 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
 
   const handleLogout = async () => {
     await posApi.logout();
+    if (EDITION_META.features.umkmAgent) {
+      cloudSignOut();
+    }
     resetSession();
     onCloseDrawer();
     navigate('/login', { replace: true });
@@ -820,6 +824,14 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
 
   const roleTabs = (() => {
     if (!user) return [] as Array<{ label: string; to: string; icon: typeof Store }>;
+    if (EDITION_META.features.umkmAgent) {
+      return [
+        { label: 'Kasir', to: '/', icon: Wallet },
+        { label: 'Rekap', to: '/umkm-recap', icon: BarChart3 },
+        { label: 'PPOB', to: '/umkm-catalog', icon: Package },
+        { label: 'Atur', to: '/settings', icon: Settings },
+      ];
+    }
     if (user.role === 'KASIR') {
       return [
         { label: 'Kasir', to: '/cashier', icon: ShoppingCart },
@@ -865,7 +877,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
   return (
     <div
       style={{ '--sidebar-w': isSidebarExpanded ? '16.5rem' : '4.75rem' } as CSSProperties}
-      className="flex min-h-dvh bg-[#F4F6F8]"
+      className="flex min-h-dvh w-full max-w-full overflow-x-hidden bg-[#F4F6F8]"
     >
       {/* M3 Tablet Navigation Rail (Medium Breakpoint: 768px – 1023px) */}
       <aside
@@ -961,7 +973,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
         </div>
       </dialog>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-[72px] md:pb-0">
+      <div className="flex w-full max-w-full min-w-0 flex-1 flex-col overflow-x-hidden pb-[72px] md:pb-0">
         {updateInfo && updateInfo.status === 'update_available' && (
           <div
             role="region"

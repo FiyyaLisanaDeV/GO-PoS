@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { RupiahInput } from '../../components/RupiahInput';
 import { getOrCreateCloudDeviceId, loadCloudSession } from '../../services/auth/cloudAuth';
 import {
   buildUmkmLedgerEntry,
@@ -420,15 +421,15 @@ export function UmkmDeskPage() {
   const brilinkProfitPreview = (Number(adminFee) || 0) - (Number(bankCost) || 0);
 
   return (
-    <div className="max-w-3xl mx-auto p-3 sm:p-4 space-y-4 pb-24">
+    <div className="w-full max-w-3xl mx-auto min-w-0 overflow-x-hidden p-3 sm:p-4 space-y-3.5 pb-24">
       {/* Top Bar Multi-Merchant & Sync Status */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
-        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm min-w-0 max-w-full">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
           <select
             aria-label="Pilih Merchant"
             value={activeOutlet.outletId}
             onChange={(e) => updateWorkspace({ ...ws, activeOutletId: e.target.value })}
-            className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 bg-white flex-1"
+            className="w-full min-w-0 truncate rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 bg-white flex-1"
           >
             {ws.outlets.map((o) => (
               <option key={o.outletId} value={o.outletId}>
@@ -439,7 +440,7 @@ export function UmkmDeskPage() {
           <button
             type="button"
             onClick={() => setShowAddOutlet((v) => !v)}
-            className="p-2.5 rounded-xl bg-brand-mint text-brand-primary font-bold"
+            className="p-2.5 rounded-xl bg-brand-mint text-brand-primary font-bold shrink-0"
             title="Tambah Merchant Baru"
           >
             <Plus className="w-4 h-4" />
@@ -448,7 +449,7 @@ export function UmkmDeskPage() {
         <button
           type="button"
           onClick={() => void triggerSync()}
-          className="px-3 py-2 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold flex items-center gap-1.5"
+          className="px-3 py-2 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${syncState === 'syncing' ? 'animate-spin' : ''}`} />
           {unsyncedCount > 0 ? `${unsyncedCount} Antrean` : 'Sync Multi-HP'}
@@ -456,18 +457,18 @@ export function UmkmDeskPage() {
       </div>
 
       {showAddOutlet && (
-        <div className="bg-white rounded-2xl border border-brand-primary/30 p-3.5 flex gap-2">
+        <div className="bg-white rounded-2xl border border-brand-primary/30 p-3.5 flex gap-2 min-w-0">
           <input
             type="text"
             value={newOutletName}
             onChange={(e) => setNewOutletName(e.target.value)}
             placeholder="Nama Merchant / Cabang baru..."
-            className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
           <button
             type="button"
             onClick={() => void handleAddOutlet()}
-            className="px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold"
+            className="px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-bold shrink-0"
           >
             Tambah
           </button>
@@ -475,9 +476,9 @@ export function UmkmDeskPage() {
       )}
 
       {toast && (
-        <div className="rounded-xl bg-brand-mint border border-brand-primary/20 px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex items-center justify-between">
-          <span>{toast}</span>
-          <button type="button" onClick={() => setToast('')} className="underline ml-2">
+        <div className="rounded-xl bg-brand-mint border border-brand-primary/20 px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex items-center justify-between gap-2 min-w-0">
+          <span className="min-w-0 break-words">{toast}</span>
+          <button type="button" onClick={() => setToast('')} className="underline ml-2 shrink-0">
             Tutup
           </button>
         </div>
@@ -485,9 +486,9 @@ export function UmkmDeskPage() {
 
       {/* Workflow 1: Buka Kasir Modal Awal (jika belum ada shift OPEN) */}
       {!openShift ? (
-        <div className="bg-white rounded-2xl border-2 border-brand-primary/30 p-4 space-y-3 shadow-sm">
+        <div className="bg-white rounded-2xl border-2 border-brand-primary/30 p-4 space-y-3 shadow-sm min-w-0">
           <div className="flex items-center gap-2">
-            <Wallet className="w-5 h-5 text-brand-primary" />
+            <Wallet className="w-5 h-5 text-brand-primary shrink-0" />
             <h2 className="text-base font-bold text-slate-900">1. Buka Kasir — Modal Awal</h2>
           </div>
           <p className="text-xs text-slate-500">
@@ -497,18 +498,18 @@ export function UmkmDeskPage() {
             {activeOutlet.config.wallets
               .filter((w) => w.active)
               .map((w) => (
-                <div key={w.id} className="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div key={w.id} className="bg-slate-50 rounded-xl p-2.5 border border-slate-200 min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 truncate">
                     {w.name}
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <RupiahInput
+                    aria-label={`Modal awal ${w.name}`}
                     value={openingInputs[w.id] ?? '0'}
-                    onChange={(e) =>
-                      setOpeningInputs((prev) => ({ ...prev, [w.id]: e.target.value }))
+                    onValueChange={(raw) =>
+                      setOpeningInputs((prev) => ({ ...prev, [w.id]: raw }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-bold bg-white"
+                    placeholder="0"
+                    inputClassName="rounded-lg py-2 text-sm"
                   />
                 </div>
               ))}
@@ -532,15 +533,17 @@ export function UmkmDeskPage() {
               return (
                 <div
                   key={w.id}
-                  className={`rounded-2xl p-3 border ${
+                  className={`rounded-2xl p-3 border min-w-0 ${
                     low ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center justify-between text-xs text-slate-500 gap-1">
                     <span className="font-semibold truncate">{w.name}</span>
                     {low && <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
                   </div>
-                  <div className="text-base font-extrabold text-slate-900 mt-1">{fmtRp(bal)}</div>
+                  <div className="text-base font-extrabold text-slate-900 mt-1 tabular-nums truncate">
+                    {fmtRp(bal)}
+                  </div>
                   {low && (
                     <div className="text-[11px] font-semibold text-amber-700 mt-0.5">
                       Saldo di bawah min ({fmtRp(w.minAlertBalance)})
@@ -553,8 +556,8 @@ export function UmkmDeskPage() {
       )}
 
       {/* Progress Target Harian / Mingguan / Bulanan */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-800">Target Keuntungan &amp; Transaksi</span>
           <div className="flex gap-1">
             {(['DAILY', 'WEEKLY', 'MONTHLY'] as UmkmPeriodKind[]).map((p) => (
@@ -573,11 +576,11 @@ export function UmkmDeskPage() {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          <div>
-            <div className="flex justify-between font-semibold">
-              <span>Laba: {fmtRp(periodSummary.netProfitRp)}</span>
-              <span>{periodSummary.profitProgressPct}%</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="min-w-0">
+            <div className="flex justify-between font-semibold gap-2">
+              <span className="truncate">Laba: {fmtRp(periodSummary.netProfitRp)}</span>
+              <span className="shrink-0">{periodSummary.profitProgressPct}%</span>
             </div>
             <div className="h-2 rounded-full bg-slate-100 mt-1 overflow-hidden">
               <div
@@ -586,12 +589,12 @@ export function UmkmDeskPage() {
               />
             </div>
           </div>
-          <div>
-            <div className="flex justify-between font-semibold">
-              <span>
+          <div className="min-w-0">
+            <div className="flex justify-between font-semibold gap-2">
+              <span className="truncate">
                 Tx: {periodSummary.txCount}/{periodSummary.targetTxCount}
               </span>
-              <span>{periodSummary.txProgressPct}%</span>
+              <span className="shrink-0">{periodSummary.txProgressPct}%</span>
             </div>
             <div className="h-2 rounded-full bg-slate-100 mt-1 overflow-hidden">
               <div
@@ -604,7 +607,7 @@ export function UmkmDeskPage() {
       </div>
 
       {/* Tabs Transaksi Cepat */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex w-full max-w-full gap-1.5 overflow-x-auto pb-1">
         {(
           [
             ['PPOB', 'PPOB'],
@@ -619,7 +622,7 @@ export function UmkmDeskPage() {
             key={id}
             type="button"
             onClick={() => setActiveTab(id)}
-            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[44px] ${
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 min-h-[44px] ${
               activeTab === id
                 ? 'bg-brand-primary text-white shadow-sm'
                 : 'bg-white border border-slate-200 text-slate-700'
@@ -719,7 +722,7 @@ export function UmkmDeskPage() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Keterangan / Produk
               </label>
@@ -737,45 +740,43 @@ export function UmkmDeskPage() {
                         ? 'Tarik Tunai BRILink'
                         : 'Keterangan transaksi'
                 }
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 {activeTab === 'PPOB' || activeTab === 'TUNAI'
                   ? 'Harga Jual (Rp)'
                   : 'Nominal Utama (Rp)'}
               </label>
-              <input
-                type="number"
+              <RupiahInput
                 required
-                min={1}
+                aria-label="Nominal Utama"
                 value={sellOrPrincipal}
-                onChange={(e) => handlePrincipalChange(e.target.value)}
-                placeholder="50000"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold"
+                onValueChange={handlePrincipalChange}
+                placeholder="50.000"
+                inputClassName="py-2.5"
               />
             </div>
           </div>
 
           {(activeTab === 'PPOB' || activeTab === 'TUNAI') && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Harga Modal (Potong Deposit/HPP)
                 </label>
-                <input
-                  type="number"
-                  min={0}
+                <RupiahInput
+                  aria-label="Harga Modal"
                   value={costPrice}
-                  onChange={(e) => setCostPrice(e.target.value)}
-                  placeholder="50350"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                  onValueChange={setCostPrice}
+                  placeholder="50.350"
+                  inputClassName="py-2.5 font-semibold"
                 />
               </div>
-              <div className="rounded-xl bg-brand-mint px-3 py-2.5 flex flex-col justify-center">
+              <div className="rounded-xl bg-brand-mint px-3 py-2.5 flex flex-col justify-center min-w-0">
                 <span className="text-[11px] font-semibold text-slate-600">Keuntungan Bersih</span>
-                <span className="text-sm font-extrabold text-brand-primary">
+                <span className="text-sm font-extrabold text-brand-primary tabular-nums truncate">
                   {fmtRp(ppobProfitPreview)}
                 </span>
               </div>
@@ -789,14 +790,14 @@ export function UmkmDeskPage() {
                 value={customerRef}
                 onChange={(e) => setCustomerRef(e.target.value)}
                 placeholder="No. HP / ID Pelanggan PLN"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
               <input
                 type="text"
                 value={tokenSn}
                 onChange={(e) => setTokenSn(e.target.value)}
                 placeholder="SN / 20 Digit Token PLN (opsional)"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
           )}
@@ -804,33 +805,32 @@ export function UmkmDeskPage() {
           {(activeTab === 'TRANSFER' || activeTab === 'TARIK') && (
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Biaya Admin (Auto Tier)
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 truncate">
+                    Biaya Admin (Auto)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <RupiahInput
+                    aria-label="Biaya Admin"
                     value={adminFee}
-                    onChange={(e) => setAdminFee(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
+                    onValueChange={setAdminFee}
+                    placeholder="5.000"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <div className="min-w-0">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 truncate">
                     Biaya Bank
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <RupiahInput
+                    aria-label="Biaya Bank"
                     value={bankCost}
-                    onChange={(e) => setBankCost(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    onValueChange={setBankCost}
+                    placeholder="0"
+                    inputClassName="font-semibold"
                   />
                 </div>
-                <div className="rounded-xl bg-brand-mint px-3 py-2 flex flex-col justify-center col-span-2 sm:col-span-1">
+                <div className="rounded-xl bg-brand-mint px-3 py-2 flex flex-col justify-center col-span-2 sm:col-span-1 min-w-0">
                   <span className="text-[11px] font-semibold text-slate-600">Laba Bersih</span>
-                  <span className="text-sm font-extrabold text-brand-primary">
+                  <span className="text-sm font-extrabold text-brand-primary tabular-nums truncate">
                     {fmtRp(brilinkProfitPreview)}
                   </span>
                 </div>
@@ -848,7 +848,7 @@ export function UmkmDeskPage() {
                       key={m}
                       type="button"
                       onClick={() => setAdminMode(m)}
-                      className={`py-2 px-2 rounded-xl text-[11px] font-bold border ${
+                      className={`py-2 px-1.5 rounded-xl text-[11px] font-bold border text-center leading-tight min-w-0 ${
                         adminMode === m
                           ? 'bg-brand-primary text-white border-brand-primary'
                           : 'bg-slate-50 text-slate-700 border-slate-200'

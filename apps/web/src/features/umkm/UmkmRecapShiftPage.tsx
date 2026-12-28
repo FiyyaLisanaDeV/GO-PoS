@@ -1,14 +1,19 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
+  Building2,
   CheckCircle2,
+  Clock,
   Download,
   Image as ImageIcon,
   Lock,
   Search,
   Trash2,
-  Building2,
+  Wallet,
 } from 'lucide-react';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { RupiahInput } from '../../components/RupiahInput';
 import {
   closeShiftReconciliation,
   computeUmkmPeriodSummary,
@@ -31,6 +36,7 @@ function fmtRp(n: number): string {
 }
 
 export function UmkmRecapShiftPage() {
+  const navigate = useNavigate();
   const [ws, setWs] = useState<UmkmWorkspaceState>(() => loadUmkmWorkspace());
   const [period, setPeriod] = useState<UmkmPeriodKind>('DAILY');
   const [viewMode, setViewMode] = useState<'ACTIVE' | 'ALL_MERCHANTS'>('ACTIVE');
@@ -51,6 +57,7 @@ export function UmkmRecapShiftPage() {
   const entries = ws.entriesByOutlet[activeOutlet.outletId] ?? [];
   const shifts = ws.shiftsByOutlet[activeOutlet.outletId] ?? [];
   const openShift = useMemo(() => shifts.find((s) => s.status === 'OPEN') ?? null, [shifts]);
+  const closedShifts = useMemo(() => shifts.filter((s) => s.status === 'CLOSED').slice(0, 5), [shifts]);
   const balances = useMemo(
     () => computeWalletBalances(activeOutlet.config.wallets, entries),
     [activeOutlet.config.wallets, entries],
@@ -188,13 +195,31 @@ export function UmkmRecapShiftPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-3 sm:p-4 space-y-4 pb-24">
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1.5">
+    <div className="w-full max-w-3xl mx-auto min-w-0 overflow-x-hidden p-3 sm:p-4 space-y-3.5 pb-24">
+      {/* Header Halaman */}
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="min-w-0">
+          <h1 className="text-base font-extrabold text-slate-900 truncate">Rekap &amp; Tutup Kasir</h1>
+          <p className="text-[11px] text-slate-500 truncate">
+            {viewMode === 'ALL_MERCHANTS' ? 'Konsolidasi Semua Merchant' : `Merchant: ${activeOutlet.name}`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-bold flex items-center gap-1.5 shrink-0"
+        >
+          <Download className="w-3.5 h-3.5" /> CSV
+        </button>
+      </div>
+
+      {/* Filter Merchant & Periode */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div className="flex flex-wrap gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setViewMode('ACTIVE')}
-            className={`px-3 py-2 rounded-xl text-xs font-bold ${
+            className={`px-3 py-2 rounded-xl text-xs font-bold truncate max-w-[160px] ${
               viewMode === 'ACTIVE' ? 'bg-brand-primary text-white' : 'bg-slate-100 text-slate-700'
             }`}
           >
@@ -203,7 +228,7 @@ export function UmkmRecapShiftPage() {
           <button
             type="button"
             onClick={() => void handleLoadAllMerchants()}
-            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 ${
+            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 ${
               viewMode === 'ALL_MERCHANTS'
                 ? 'bg-brand-primary text-white'
                 : 'bg-slate-100 text-slate-700'
@@ -230,126 +255,174 @@ export function UmkmRecapShiftPage() {
       </div>
 
       {toast && (
-        <div className="rounded-xl bg-brand-mint px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex justify-between">
-          <span>{toast}</span>
-          <button type="button" onClick={() => setToast('')} className="underline">
+        <div className="rounded-xl bg-brand-mint px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex justify-between gap-2 min-w-0">
+          <span className="min-w-0 break-words">{toast}</span>
+          <button type="button" onClick={() => setToast('')} className="underline shrink-0">
             Tutup
           </button>
         </div>
       )}
 
       {viewMode === 'ALL_MERCHANTS' && ownerSummary ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
           <h2 className="text-sm font-bold text-slate-900">Konsolidasi Semua Merchant</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <div className="rounded-xl bg-brand-mint p-3">
+            <div className="rounded-xl bg-brand-mint p-3 min-w-0">
               <div className="text-[11px] font-semibold text-slate-600">Total Laba Bersih</div>
-              <div className="text-base font-extrabold text-brand-primary">
+              <div className="text-base font-extrabold text-brand-primary tabular-nums truncate">
                 {fmtRp(ownerSummary.total_net_profit)}
               </div>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3">
+            <div className="rounded-xl bg-slate-50 p-3 min-w-0">
               <div className="text-[11px] font-semibold text-slate-600">Total Dana Masuk</div>
-              <div className="text-sm font-bold text-slate-900">
+              <div className="text-sm font-bold text-slate-900 tabular-nums truncate">
                 {fmtRp(ownerSummary.total_gross_inflow)}
               </div>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3">
+            <div className="rounded-xl bg-slate-50 p-3 min-w-0 col-span-2 sm:col-span-1">
               <div className="text-[11px] font-semibold text-slate-600">Total Transaksi</div>
-              <div className="text-sm font-bold text-slate-900">{ownerSummary.total_entries}</div>
+              <div className="text-sm font-bold text-slate-900 tabular-nums">{ownerSummary.total_entries}</div>
             </div>
           </div>
           <div className="space-y-2">
             {ownerSummary.outlets.map((o) => (
               <div
                 key={o.outlet_id}
-                className="flex items-center justify-between border-b border-slate-100 pb-2 text-xs"
+                className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 text-xs min-w-0"
               >
-                <div>
-                  <div className="font-bold text-slate-900">{o.name}</div>
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900 truncate">{o.name}</div>
                   <div className="text-slate-500">{o.entry_count} transaksi</div>
                 </div>
-                <div className="font-extrabold text-brand-primary">{fmtRp(o.net_profit)}</div>
+                <div className="font-extrabold text-brand-primary tabular-nums shrink-0">{fmtRp(o.net_profit)}</div>
               </div>
             ))}
           </div>
         </div>
       ) : (
         <>
+          {/* Kartu Status Shift & Tutup Kasir (selalu tampil jelas) */}
+          <div
+            className={`rounded-2xl border p-3.5 space-y-2.5 min-w-0 ${
+              openShift
+                ? 'bg-white border-brand-primary/30 shadow-sm'
+                : 'bg-amber-50/70 border-amber-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                    openShift ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  <Clock className="w-3 h-3" />
+                  {openShift ? 'Kasir Buka' : 'Kasir Belum Dibuka'}
+                </span>
+                {openShift && (
+                  <span className="text-[11px] text-slate-500 truncate">
+                    Sejak {new Date(openShift.openedAtUnix * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+              </div>
+            </div>
+            {openShift ? (
+              <button
+                type="button"
+                onClick={handlePrepareCloseShift}
+                className="w-full py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold flex items-center justify-center gap-1.5"
+              >
+                <Lock className="w-4 h-4" /> Tutup Kasir &amp; Rekonsiliasi Saldo
+              </button>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p className="text-xs text-amber-900">
+                  Buka kasir dan isi modal awal terlebih dahulu agar bisa melakukan rekonsiliasi Tutup Kasir.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/')}
+                  className="px-3.5 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  Buka Kasir <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Ringkasan Eksekutif */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-2xl bg-brand-primary text-white p-3.5">
+            <div className="rounded-2xl bg-brand-primary text-white p-3.5 min-w-0">
               <div className="text-[11px] opacity-85">Keuntungan Bersih</div>
-              <div className="text-base font-extrabold mt-0.5">{fmtRp(summary.netProfitRp)}</div>
+              <div className="text-base font-extrabold mt-0.5 tabular-nums truncate">{fmtRp(summary.netProfitRp)}</div>
             </div>
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
+            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 min-w-0">
               <div className="text-[11px] text-slate-500">Total Dana Masuk</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-0.5">
+              <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">
                 {fmtRp(summary.grossInflowRp)}
               </div>
             </div>
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
+            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 min-w-0">
               <div className="text-[11px] text-slate-500">Total Dana Keluar</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-0.5">
+              <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">
                 {fmtRp(summary.grossOutflowRp)}
               </div>
             </div>
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
+            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 min-w-0">
               <div className="text-[11px] text-slate-500">Jumlah Transaksi</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-0.5">{summary.txCount}</div>
+              <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">{summary.txCount}</div>
+            </div>
+          </div>
+
+          {/* Saldo Kantong Real-Time */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <Wallet className="w-3.5 h-3.5 text-brand-primary" /> Saldo Kantong Saat Ini
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {activeOutlet.config.wallets
+                .filter((w) => w.active)
+                .map((w) => (
+                  <div key={w.id} className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex items-center justify-between sm:block min-w-0">
+                    <span className="text-[11px] text-slate-500 block truncate">{w.name}</span>
+                    <strong className="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums">
+                      {fmtRp(balances[w.id] ?? 0)}
+                    </strong>
+                  </div>
+                ))}
             </div>
           </div>
 
           {/* Breakdown Metode Masuk */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div>
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs min-w-0">
+            <div className="min-w-0">
               <span className="text-slate-500 block">Tunai Masuk</span>
-              <strong className="text-slate-900">{fmtRp(summary.cashInRp)}</strong>
+              <strong className="text-slate-900 tabular-nums truncate block">{fmtRp(summary.cashInRp)}</strong>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-slate-500 block">QRIS Statis</span>
-              <strong className="text-slate-900">{fmtRp(summary.staticQrisInRp)}</strong>
+              <strong className="text-slate-900 tabular-nums truncate block">{fmtRp(summary.staticQrisInRp)}</strong>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-slate-500 block">Transfer Rekening</span>
-              <strong className="text-slate-900">{fmtRp(summary.bankTransferInRp)}</strong>
+              <strong className="text-slate-900 tabular-nums truncate block">{fmtRp(summary.bankTransferInRp)}</strong>
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-slate-500 block">Piutang Kasbon</span>
-              <strong className="text-amber-700">{fmtRp(summary.unpaidKasbonRp)}</strong>
+              <strong className="text-amber-700 tabular-nums truncate block">{fmtRp(summary.unpaidKasbonRp)}</strong>
             </div>
-          </div>
-
-          {/* Aksi Tutup Kasir & Export CSV */}
-          <div className="flex flex-wrap gap-2">
-            {openShift && (
-              <button
-                type="button"
-                onClick={handlePrepareCloseShift}
-                className="flex-1 py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold flex items-center justify-center gap-1.5"
-              >
-                <Lock className="w-4 h-4" /> 6. Tutup Kasir &amp; Rekonsiliasi
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="py-3 px-4 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-bold flex items-center gap-1.5"
-            >
-              <Download className="w-4 h-4" /> Unduh CSV
-            </button>
           </div>
 
           {/* Daftar Transaksi */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-slate-400" />
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari transaksi / pelanggan / HP..."
-                className="flex-1 text-xs border-0 focus:outline-none"
+                className="flex-1 min-w-0 text-xs border-0 focus:outline-none"
               />
             </div>
 
@@ -362,22 +435,22 @@ export function UmkmRecapShiftPage() {
                 {filteredEntries.map((e) => (
                   <div
                     key={e.entryId}
-                    className={`py-2.5 flex items-start justify-between gap-2 text-xs ${
+                    className={`py-2.5 flex items-start justify-between gap-2 text-xs min-w-0 ${
                       e.isVoided ? 'opacity-50 line-through' : ''
                     }`}
                   >
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-slate-900">
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="font-bold text-slate-900 break-words">
                         {e.label}{' '}
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                           {e.paymentMethod}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-slate-500 break-words">
                         {new Date(e.txUnix * 1000).toLocaleString('id-ID')} • {e.deviceLabel}
                         {e.tokenSn ? ` • SN: ${e.tokenSn}` : ''}
                       </div>
-                      <div className="text-[11px] font-semibold text-brand-primary">
+                      <div className="text-[11px] font-semibold text-brand-primary tabular-nums">
                         Masuk: {fmtRp(e.inflowAmount)} | Keluar: {fmtRp(e.outflowAmount)} | Laba:{' '}
                         {fmtRp(e.netProfit)}
                       </div>
@@ -409,6 +482,44 @@ export function UmkmRecapShiftPage() {
               </div>
             )}
           </div>
+
+          {/* Riwayat Tutup Kasir */}
+          {closedShifts.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 min-w-0">
+              <h2 className="text-xs font-bold text-slate-800">Riwayat Tutup Kasir Terakhir</h2>
+              <div className="divide-y divide-slate-100">
+                {closedShifts.map((s) => {
+                  const totalDiff = Object.values(s.discrepancies ?? {}).reduce((a, b) => a + b, 0);
+                  return (
+                    <div key={s.shiftId} className="py-2 flex items-center justify-between gap-2 text-xs min-w-0">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate">{s.cashierName}</div>
+                        <div className="text-[11px] text-slate-500">
+                          Tutup: {new Date((s.closedAtUnix ?? s.updatedAtUnix) * 1000).toLocaleString('id-ID')}
+                        </div>
+                        {s.notes && <div className="text-[11px] text-slate-600 italic truncate">{s.notes}</div>}
+                      </div>
+                      <span
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 tabular-nums ${
+                          totalDiff === 0
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : totalDiff < 0
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {totalDiff === 0
+                          ? 'PAS'
+                          : totalDiff < 0
+                            ? `-${fmtRp(Math.abs(totalDiff))}`
+                            : `+${fmtRp(totalDiff)}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -425,20 +536,21 @@ export function UmkmRecapShiftPage() {
                 const diff = act - sys;
                 return (
                   <div key={w.id} className="rounded-xl border border-slate-200 p-3 space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="font-bold text-slate-800">{w.name}</span>
-                      <span className="text-slate-500">Sistem: {fmtRp(sys)}</span>
+                    <div className="flex justify-between text-xs gap-2">
+                      <span className="font-bold text-slate-800 truncate">{w.name}</span>
+                      <span className="text-slate-500 shrink-0 tabular-nums">Sistem: {fmtRp(sys)}</span>
                     </div>
-                    <input
-                      type="number"
+                    <RupiahInput
+                      aria-label={`Saldo aktual ${w.name}`}
                       value={actualBalances[w.id] ?? String(sys)}
-                      onChange={(e) =>
-                        setActualBalances((prev) => ({ ...prev, [w.id]: e.target.value }))
+                      onValueChange={(raw) =>
+                        setActualBalances((prev) => ({ ...prev, [w.id]: raw }))
                       }
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-bold"
+                      placeholder="0"
+                      inputClassName="rounded-lg py-2 text-sm"
                     />
                     <div
-                      className={`text-xs font-bold ${
+                      className={`text-xs font-bold tabular-nums ${
                         diff === 0
                           ? 'text-emerald-700'
                           : diff < 0

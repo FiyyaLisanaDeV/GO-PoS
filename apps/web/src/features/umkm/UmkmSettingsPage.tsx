@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Upload, Users } from 'lucide-react';
+import { RupiahInput } from '../../components/RupiahInput';
 import {
   createCloudStaff,
   deleteCloudStaff,
@@ -184,8 +185,15 @@ export function UmkmSettingsPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-3 sm:p-4 space-y-4 pb-24">
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+    <div className="w-full max-w-3xl mx-auto min-w-0 overflow-x-hidden p-3 sm:p-4 space-y-3.5 pb-24">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="min-w-0">
+          <h1 className="text-base font-extrabold text-slate-900 truncate">PPOB, Pembayaran &amp; Target</h1>
+          <p className="text-[11px] text-slate-500 truncate">Merchant: {activeOutlet.name}</p>
+        </div>
+      </div>
+
+      <div className="flex w-full max-w-full gap-1.5 overflow-x-auto pb-1">
         {(
           [
             ['CATALOG', 'PPOB & Barang'],
@@ -198,7 +206,7 @@ export function UmkmSettingsPage() {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap min-h-[44px] ${
+            className={`px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 min-h-[44px] ${
               tab === id ? 'bg-brand-primary text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
@@ -208,9 +216,9 @@ export function UmkmSettingsPage() {
       </div>
 
       {toast && (
-        <div className="rounded-xl bg-brand-mint px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex justify-between">
-          <span>{toast}</span>
-          <button type="button" onClick={() => setToast('')} className="underline">
+        <div className="rounded-xl bg-brand-mint px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex justify-between gap-2 min-w-0">
+          <span className="min-w-0 break-words">{toast}</span>
+          <button type="button" onClick={() => setToast('')} className="underline shrink-0">
             Tutup
           </button>
         </div>
@@ -220,7 +228,7 @@ export function UmkmSettingsPage() {
         <div className="space-y-4">
           <form
             onSubmit={handleAddCatalog}
-            className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+            className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0"
           >
             <h2 className="text-sm font-bold text-slate-900">Tambah Produk PPOB / Barang</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -230,34 +238,32 @@ export function UmkmSettingsPage() {
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="Nama produk (mis. Token PLN 100rb)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
               <select
                 value={catCategory}
                 onChange={(e) => setCatCategory(e.target.value as UmkmCatalogCategory)}
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs"
               >
                 <option value="PPOB">PPOB (Potong Deposit)</option>
                 <option value="BARANG_FISIK">Barang Fisik Konter</option>
                 <option value="JASA_TUNAI">Jasa Tunai</option>
               </select>
-              <input
-                type="number"
+              <RupiahInput
                 required
-                min={0}
+                aria-label="Harga Modal"
                 value={catCost}
-                onChange={(e) => setCatCost(e.target.value)}
-                placeholder="Harga Modal (Rp)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                onValueChange={setCatCost}
+                placeholder="Harga Modal (mis. 50.350)"
+                inputClassName="text-xs py-2"
               />
-              <input
-                type="number"
+              <RupiahInput
                 required
-                min={0}
+                aria-label="Harga Jual"
                 value={catSell}
-                onChange={(e) => setCatSell(e.target.value)}
-                placeholder="Harga Jual (Rp)"
-                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                onValueChange={setCatSell}
+                placeholder="Harga Jual (mis. 53.000)"
+                inputClassName="text-xs py-2"
               />
             </div>
             <button
@@ -392,17 +398,16 @@ export function UmkmSettingsPage() {
       )}
 
       {tab === 'WALLETS' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
           <h2 className="text-sm font-bold text-slate-900">Batas Peringatan Saldo Minimum</h2>
           {activeOutlet.config.wallets.map((w) => (
-            <div key={w.id} className="flex items-center justify-between gap-2 text-xs">
+            <div key={w.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <span className="font-bold text-slate-800">{w.name}</span>
-              <input
-                type="number"
-                min={0}
+              <RupiahInput
+                aria-label={`Batas saldo minimum ${w.name}`}
                 value={w.minAlertBalance}
-                onChange={(e) => {
-                  const val = Math.max(0, Math.round(Number(e.target.value) || 0));
+                onValueChange={(raw) => {
+                  const val = Math.max(0, Math.round(Number(raw) || 0));
                   updateActiveConfig((cfg) => ({
                     ...cfg,
                     wallets: cfg.wallets.map((x) =>
@@ -410,7 +415,9 @@ export function UmkmSettingsPage() {
                     ),
                   }));
                 }}
-                className="w-36 rounded-lg border border-slate-300 px-2.5 py-1.5 text-right font-bold"
+                align="right"
+                className="sm:w-44"
+                inputClassName="rounded-lg py-1.5 text-xs"
               />
             </div>
           ))}
@@ -419,7 +426,7 @@ export function UmkmSettingsPage() {
 
       {tab === 'TARGETS_STAFF' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
             <h2 className="text-sm font-bold text-slate-900">
               Target Laba Bersih &amp; Label HP Ini
             </h2>
@@ -435,50 +442,50 @@ export function UmkmSettingsPage() {
                   saveUmkmWorkspace(next);
                   setWs(next);
                 }}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div>
+              <div className="min-w-0">
                 <label className="block font-semibold text-slate-600 mb-1">Target Harian (Rp)</label>
-                <input
-                  type="number"
+                <RupiahInput
+                  aria-label="Target Harian"
                   value={activeOutlet.config.targets.dailyProfitRp}
-                  onChange={(e) =>
+                  onValueChange={(raw) =>
                     updateActiveConfig((cfg) => ({
                       ...cfg,
-                      targets: { ...cfg.targets, dailyProfitRp: Number(e.target.value) || 0 },
+                      targets: { ...cfg.targets, dailyProfitRp: Number(raw) || 0 },
                     }))
                   }
-                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-bold"
+                  inputClassName="py-2 text-xs"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block font-semibold text-slate-600 mb-1">Target Mingguan (Rp)</label>
-                <input
-                  type="number"
+                <RupiahInput
+                  aria-label="Target Mingguan"
                   value={activeOutlet.config.targets.weeklyProfitRp}
-                  onChange={(e) =>
+                  onValueChange={(raw) =>
                     updateActiveConfig((cfg) => ({
                       ...cfg,
-                      targets: { ...cfg.targets, weeklyProfitRp: Number(e.target.value) || 0 },
+                      targets: { ...cfg.targets, weeklyProfitRp: Number(raw) || 0 },
                     }))
                   }
-                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-bold"
+                  inputClassName="py-2 text-xs"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block font-semibold text-slate-600 mb-1">Target Bulanan (Rp)</label>
-                <input
-                  type="number"
+                <RupiahInput
+                  aria-label="Target Bulanan"
                   value={activeOutlet.config.targets.monthlyProfitRp}
-                  onChange={(e) =>
+                  onValueChange={(raw) =>
                     updateActiveConfig((cfg) => ({
                       ...cfg,
-                      targets: { ...cfg.targets, monthlyProfitRp: Number(e.target.value) || 0 },
+                      targets: { ...cfg.targets, monthlyProfitRp: Number(raw) || 0 },
                     }))
                   }
-                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-bold"
+                  inputClassName="py-2 text-xs"
                 />
               </div>
             </div>

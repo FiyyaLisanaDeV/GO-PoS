@@ -115,8 +115,9 @@ export function App() {
     void reportAppInstallHeartbeat({ includeStoreData: Boolean(user) });
   }, [user?.id]);
 
-  // Onboarding Mutlak: wajib muncul otomatis bagi OWNER yang belum memilih Mode Kasir
+  // Onboarding Mutlak: wajib muncul otomatis bagi OWNER yang belum memilih Mode Kasir (non-UMKM)
   useEffect(() => {
+    if (EDITION_META.features.umkmAgent) return;
     if (user?.role === 'OWNER') {
       const storeId = usePosStore.getState().dashboard?.store.id;
       if (!isMandatoryOnboardingDone(storeId)) {
@@ -154,8 +155,9 @@ export function App() {
       if (!currentUser || currentPath === '/login') {
         return false;
       }
-      const roleHome =
-        currentUser.role === 'DEV'
+      const roleHome = EDITION_META.features.umkmAgent
+        ? '/'
+        : currentUser.role === 'DEV'
           ? '/logs'
           : currentUser.role === 'KASIR'
             ? '/cashier'
@@ -200,6 +202,10 @@ export function App() {
               <Route path="/umkm-recap" element={<UmkmRecapShiftPage />} />
               <Route path="/umkm-catalog" element={<UmkmSettingsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/staff" element={<SettingsPage initialSection="staff" />} />
+              <Route path="/settings/payment-methods" element={<SettingsPage initialSection="metode" />} />
+              <Route path="/settings/password" element={<SettingsPage initialSection="password" />} />
+              <Route path="/change-password" element={<SettingsPage initialSection="password" />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

@@ -858,9 +858,17 @@ class MainActivity : TauriActivity() {
       }.start()
     }
 
+    val brandHex = when {
+      packageName.contains("goumkm") -> "#0B4F8A"
+      packageName.contains(".fnb") -> "#7C2D12"
+      packageName.contains(".retail") -> "#1E3A5F"
+      else -> "#134E3E"
+    }
+    val brandColor = Color.parseColor(brandHex)
+
     enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.dark(Color.parseColor("#134E3E")),
-      navigationBarStyle = SystemBarStyle.light(Color.parseColor("#FFFFFF"), Color.parseColor("#134E3E"))
+      statusBarStyle = SystemBarStyle.dark(brandColor),
+      navigationBarStyle = SystemBarStyle.light(Color.parseColor("#FFFFFF"), brandColor)
     )
     super.onCreate(savedInstanceState)
 
@@ -872,7 +880,7 @@ class MainActivity : TauriActivity() {
     var topBarHeight = 0
 
     val splitBg = object : Drawable() {
-      private val topPaint = Paint().apply { color = Color.parseColor("#134E3E") }
+      private val topPaint = Paint().apply { color = brandColor }
       private val bottomPaint = Paint().apply { color = Color.parseColor("#FFFFFF") }
 
       override fun draw(canvas: Canvas) {

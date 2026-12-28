@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OnlineProfileGate } from '../components/OnlineProfileGate';
 import { UmkmDeskPage } from '../features/umkm/UmkmDeskPage';
@@ -10,7 +11,7 @@ describe('GO UMKM UI Pages & OnlineProfileGate', () => {
     window.localStorage.clear();
   });
 
-  it('renders UmkmDeskPage, opens shift, and saves PPOB transaction via confirm modal', () => {
+  it('renders UmkmDeskPage, opens shift, formats Rupiah inputs, and saves PPOB transaction via confirm modal', () => {
     render(<UmkmDeskPage />);
     expect(screen.getByText(/1\. Buka Kasir/i)).toBeTruthy();
 
@@ -20,12 +21,18 @@ describe('GO UMKM UI Pages & OnlineProfileGate', () => {
     fireEvent.change(screen.getByPlaceholderText(/Token PLN 50rb/i), {
       target: { value: 'Token PLN 50rb Test' },
     });
-    fireEvent.change(screen.getByPlaceholderText('50000'), {
+    const principalInput = screen.getByPlaceholderText('50.000') as HTMLInputElement;
+    fireEvent.change(principalInput, {
       target: { value: '53000' },
     });
-    fireEvent.change(screen.getByPlaceholderText('50350'), {
+    expect(principalInput.value).toBe('53.000');
+
+    const costInput = screen.getByPlaceholderText('50.350') as HTMLInputElement;
+    fireEvent.change(costInput, {
       target: { value: '50350' },
     });
+    expect(costInput.value).toBe('50.350');
+
     fireEvent.click(screen.getByRole('button', { name: /Simpan Transaksi/i }));
     expect(screen.getByText(/Konfirmasi Simpan Transaksi/i)).toBeTruthy();
 
@@ -34,8 +41,13 @@ describe('GO UMKM UI Pages & OnlineProfileGate', () => {
   });
 
   it('renders UmkmRecapShiftPage and UmkmSettingsPage with customizable merchant banks', () => {
-    render(<UmkmRecapShiftPage />);
+    render(
+      <MemoryRouter>
+        <UmkmRecapShiftPage />
+      </MemoryRouter>,
+    );
     expect(screen.getByText(/Keuntungan Bersih/i)).toBeTruthy();
+    expect(screen.getByText(/Kasir Belum Dibuka/i)).toBeTruthy();
 
     render(<UmkmSettingsPage />);
     fireEvent.click(screen.getByRole('button', { name: /QRIS & Rekening/i }));
