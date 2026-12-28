@@ -123,6 +123,13 @@ const NAV_ITEMS: NavEntry[] = [
   { label: 'Ganti Sandi', to: '/change-password', icon: KeyRound, group: 'sistem' },
 ];
 
+const UMKM_NAV_ITEMS: NavEntry[] = [
+  { label: 'Kasir UMKM', to: '/', icon: Wallet, group: 'operasional', core: true },
+  { label: 'Rekap & Tutup', to: '/umkm-recap', icon: BarChart3, group: 'keuangan', core: true },
+  { label: 'PPOB & Bayar', to: '/umkm-catalog', icon: Package, group: 'inventori', core: true },
+  { label: 'Pengaturan', to: '/settings', icon: Settings, group: 'sistem', core: true },
+];
+
 const SIDEBAR_PREF_KEY = 'kasmini_sidebar_expanded_v1';
 
 interface AppShellProps {
@@ -448,17 +455,19 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     sistem: false,
   });
 
-  const visibleNav = NAV_ITEMS.filter((item) => {
-    if (item.to === '/wholesale' && !EDITION_META.features.wholesale) return false;
-    if (item.to === '/shipping' && !EDITION_META.features.shipping) return false;
-    if (item.to === '/tax' && !EDITION_META.features.taxAssistant) return false;
-    if (item.to === '/fraud-audit' && !EDITION_META.features.advancedAudit) return false;
-    if (isCafeMode && item.retailOnly) return false;
-    if (isSimpleUi && !item.core && user?.role !== 'DEV') return false;
-    if (!item.perm) return true;
-    const perms = Array.isArray(item.perm) ? item.perm : [item.perm];
-    return perms.some((p) => canUser(user?.role, user?.permissions, p));
-  });
+  const visibleNav = EDITION_META.features.umkmAgent
+    ? UMKM_NAV_ITEMS
+    : NAV_ITEMS.filter((item) => {
+        if (item.to === '/wholesale' && !EDITION_META.features.wholesale) return false;
+        if (item.to === '/shipping' && !EDITION_META.features.shipping) return false;
+        if (item.to === '/tax' && !EDITION_META.features.taxAssistant) return false;
+        if (item.to === '/fraud-audit' && !EDITION_META.features.advancedAudit) return false;
+        if (isCafeMode && item.retailOnly) return false;
+        if (isSimpleUi && !item.core && user?.role !== 'DEV') return false;
+        if (!item.perm) return true;
+        const perms = Array.isArray(item.perm) ? item.perm : [item.perm];
+        return perms.some((p) => canUser(user?.role, user?.permissions, p));
+      });
 
   const resolveNavLabel = (item: NavEntry) => {
     if (user?.role === 'ADMIN_KEUANGAN' && item.financeLabel) return item.financeLabel;

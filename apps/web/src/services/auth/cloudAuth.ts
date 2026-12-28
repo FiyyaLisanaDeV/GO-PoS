@@ -23,8 +23,13 @@ export interface CloudAccountView {
   email: string;
   full_name: string;
   store_name: string;
-  business_mode: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | string;
+  business_mode: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | 'PPOB_BRILINK' | string;
   tenant_id: string;
+  role?: 'OWNER' | 'SUPERVISOR' | 'CASHIER' | string;
+  assigned_outlet_id?: string | null;
+  edition_id?: string;
+  max_outlets?: number;
+  max_devices?: number;
   has_password: boolean;
   has_google: boolean;
   email_verified: boolean;
@@ -363,7 +368,7 @@ export async function cloudSignUp(input: {
   password: string;
   full_name: string;
   store_name: string;
-  business_mode?: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
+  business_mode?: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | 'PPOB_BRILINK';
 }): Promise<StoredCloudSession> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('Pendaftaran akun baru membutuhkan koneksi internet.');
@@ -568,7 +573,7 @@ export async function refreshCloudSessionOnline(): Promise<StoredCloudSession | 
 export async function syncCloudProfile(input: {
   full_name?: string;
   store_name?: string;
-  business_mode?: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
+  business_mode?: 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | 'PPOB_BRILINK';
 }): Promise<void> {
   const current = loadCloudSession();
   if (!current || !current.session_token || current.session_token === 'offline-pro-session') return;
@@ -655,3 +660,289 @@ export async function cloudDeleteAccount(input: {
   saveProOfflineVault(null);
   return res;
 }
+
+// ───────────────────────── Owner Staff Management Client ─────────────────────────
+
+export interface CloudStaffMember {
+  account_id: string;
+  email: string;
+  full_name: string;
+  role: 'OWNER' | 'SUPERVISOR' | 'CASHIER' | string;
+  assigned_outlet_id: string | null;
+  is_disabled: boolean;
+  last_login_at_unix: number;
+  created_at_unix: number;
+}
+
+export async function listCloudStaff(): Promise<CloudStaffMember[]> {
+  const current = loadCloudSession();
+  if (!current?.session_token || current.session_token === 'offline-pro-session') return [];
+  const res = await apiJson<{ staff?: CloudStaffMember[] }>('/auth/staff', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${current.session_token}` },
+  });
+  return res.staff ?? [];
+}
+
+export async function createCloudStaff(input: {
+  email: string;
+  password: string;
+  full_name: string;
+  role?: 'CASHIER' | 'SUPERVISOR';
+  assigned_outlet_id?: string | null;
+}): Promise<CloudAccountView> {
+  const current = loadCloudSession();
+  if (!current?.session_token || current.session_token === 'offline-pro-session') {
+    throw new Error('Koneksi internet & login Owner diperlukan untuk membuat akun staf.');
+  }
+  const res = await apiJson<{ staff: CloudAccountView }>('/auth/staff', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${current.session_token}` },
+    body: JSON.stringify(input),
+  });
+  return res.staff;
+}
+
+export async function updateCloudStaff(
+  accountId: string,
+  input: {
+    full_name?: string;
+    role?: 'CASHIER' | 'SUPERVISOR';
+    assigned_outlet_id?: string;
+    is_disabled?: boolean;
+    new_password?: string;
+  },
+): Promise<CloudAccountView> {
+  const current = loadCloudSession();
+  if (!current?.session_token || current.session_token === 'offline-pro-session') {
+    throw new Error('Koneksi internet & login Owner diperlukan untuk mengubah akun staf.');
+  }
+  const res = await apiJson<{ staff: CloudAccountView }>(
+    `/auth/staff/${encodeURIComponent(accountId)}`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${current.session_token}` },
+      body: JSON.stringify(input),
+    },
+  );
+  return res.staff;
+}
+
+export async function deleteCloudStaff(accountId: string): Promise<void> {
+  const current = loadCloudSession();
+  if (!current?.session_token || current.session_token === 'offline-pro-session') {
+    throw new Error('Koneksi internet & login Owner diperlukan untuk menghapus akun staf.');
+  }
+  await apiJson(`/auth/staff/${encodeURIComponent(accountId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${current.session_token}` },
+  });
+}
+
+// ───────────────────────── Mandatory Initial Online Sync & Anti-Bypass Gate ─────────────────────────
+
+const LAST_SEEN_MONOTONIC_KEY = 'gopos_last_seen_monotonic_unix_v1';
+
+export type OfflineGateDecision =
+  | { status: 'AUTH_REQUIRED'; reason: string }
+  | { status: 'REQUIRE_ONLINE_SYNC'; reason: string }
+  | { status: 'ALLOW_ONLINE'; reason: string }
+  | { status: 'ALLOW_PRO_OFFLINE'; reason: string; leaseExpiresAtUnix: number };
+
+export function readLastSeenMonotonicUnix(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    return Number(window.localStorage.getItem(LAST_SEEN_MONOTONIC_KEY) || '0') || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function touchLastSeenMonotonicUnix(nowUnix = Math.floor(Date.now() / 1000)): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const prev = readLastSeenMonotonicUnix();
+    if (nowUnix > prev) {
+      window.localStorage.setItem(LAST_SEEN_MONOTONIC_KEY, String(nowUnix));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Evaluasi keras aturan akses offline & wajib sinkronisasi awal:
+ * 1. Belum ada sesi cloud -> AUTH_REQUIRED (wajib Login/Daftar online).
+ * 2. Cold start (`sessionVerifiedOnline === false`) & sedang offline -> REQUIRE_ONLINE_SYNC
+ *    (setiap pertama kali mengakses aplikasi wajib sinkronisasi data online terlebih dahulu).
+ * 3. Setelah initial online sync berhasil (`sessionVerifiedOnline === true`), jika internet
+ *    putus di tengah operasional:
+ *    - Akun NON-PRO (`pro_offline_eligible === false`) -> REQUIRE_ONLINE_SYNC.
+ *    - Akun PRO/BISNIS ACTIVE -> ALLOW_PRO_OFFLINE hanya jika `signed_pro_offline_auth` cocok
+ *      dengan `device_id` + `account_id`, lolos cek anti-rollback jam (`now >= lastSeen - 300`),
+ *      dan belum melewati `lease_expires_at_unix`.
+ */
+export function evaluateOfflineAccessGate(opts: {
+  session: StoredCloudSession | null;
+  isOnline: boolean;
+  sessionVerifiedOnline: boolean;
+  nowUnix?: number;
+  lastSeenUnix?: number;
+}): OfflineGateDecision {
+  const nowUnix = opts.nowUnix ?? Math.floor(Date.now() / 1000);
+  const lastSeen = opts.lastSeenUnix ?? readLastSeenMonotonicUnix();
+
+  if (!opts.session || !opts.session.session_token) {
+    return {
+      status: 'AUTH_REQUIRED',
+      reason: 'Masuk atau daftar akun cloud secara online terlebih dahulu untuk mulai menggunakan aplikasi.',
+    };
+  }
+
+  if (!opts.sessionVerifiedOnline) {
+    if (!opts.isOnline) {
+      return {
+        status: 'REQUIRE_ONLINE_SYNC',
+        reason: 'Sinkronisasi data & profil awal wajib terhubung ke internet setiap pertama kali membuka aplikasi.',
+      };
+    }
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Menyinkronkan profil akun dan data terbaru dari server...',
+    };
+  }
+
+  if (opts.isOnline) {
+    return { status: 'ALLOW_ONLINE', reason: 'Terhubung & tersinkron online.' };
+  }
+
+  // Sedang offline di tengah sesi (setelah initial sync sukses)
+  if (!opts.session.pro_offline_eligible || !opts.session.signed_pro_offline_auth) {
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Mode offline hanya tersedia untuk pelanggan Pro/Bisnis aktif. Hubungkan internet untuk melanjutkan.',
+    };
+  }
+
+  if (lastSeen > 0 && nowUnix < lastSeen - 300) {
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Jam perangkat terdeteksi mundur. Hubungkan internet untuk sinkronisasi ulang profil.',
+    };
+  }
+
+  const payload = decodeBase64Json<ProOfflineAuthPayload>(
+    opts.session.signed_pro_offline_auth.payload_b64,
+  );
+  if (!payload) {
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Bukti lisensi offline tidak valid. Hubungkan internet untuk memperbarui sesi.',
+    };
+  }
+  if (
+    payload.account_id !== opts.session.account.account_id ||
+    payload.device_id !== opts.session.device_id
+  ) {
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Lisensi offline tidak cocok dengan perangkat ini. Hubungkan internet untuk sinkronisasi.',
+    };
+  }
+  if (!isProOfflineTier(payload.tier) || payload.state !== 'ACTIVE') {
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Langganan Pro/Bisnis tidak dalam status aktif. Hubungkan internet untuk sinkronisasi lisensi.',
+    };
+  }
+  if (nowUnix > payload.lease_expires_at_unix) {
+    return {
+      status: 'REQUIRE_ONLINE_SYNC',
+      reason: 'Masa berlaku offline sementara telah berakhir. Hubungkan internet untuk sinkronisasi ulang.',
+    };
+  }
+
+  return {
+    status: 'ALLOW_PRO_OFFLINE',
+    reason: 'Mode Pro Offline aktif sementara hingga koneksi kembali.',
+    leaseExpiresAtUnix: payload.lease_expires_at_unix,
+  };
+}
+
+export async function syncProfileOnStartup(): Promise<{
+  ok: boolean;
+  status: 'SYNCED' | 'AUTH_REQUIRED' | 'OFFLINE_OR_ERROR';
+  session: StoredCloudSession | null;
+  message?: string;
+}> {
+  const current = loadCloudSession();
+  if (!current?.session_token || current.session_token === 'offline-pro-session') {
+    return { ok: false, status: 'AUTH_REQUIRED', session: null };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      status: 'OFFLINE_OR_ERROR',
+      session: current,
+      message: 'Tidak ada koneksi internet. Hubungkan internet untuk sinkronisasi profil & data awal.',
+    };
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = globalThis.setTimeout(() => controller?.abort(), 8000);
+  try {
+    const res = await fetch(`${LICENSE_API_BASE_URL}/auth/me`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${current.session_token}` },
+      signal: controller?.signal,
+    });
+    globalThis.clearTimeout(timer);
+
+    if (res.status === 401 || res.status === 403) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      saveCloudSession(null);
+      return {
+        ok: false,
+        status: 'AUTH_REQUIRED',
+        session: null,
+        message: err.error || 'Sesi Anda telah berakhir atau akun dinonaktifkan. Silakan masuk kembali.',
+      };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: 'OFFLINE_OR_ERROR',
+        session: current,
+        message: `Server sinkronisasi belum merespons (${res.status}). Coba lagi sebentar.`,
+      };
+    }
+
+    const data = (await res.json()) as CloudAuthResponse;
+    const nowUnix = Math.floor(Date.now() / 1000);
+    touchLastSeenMonotonicUnix(nowUnix);
+    if (data.license_bundle) {
+      saveCachedLicenseBundle(data.license_bundle);
+    }
+    const updated: StoredCloudSession = {
+      ...current,
+      session_id: data.session_id || current.session_id,
+      account: data.account,
+      pro_offline_eligible: data.pro_offline_eligible,
+      signed_pro_offline_auth: data.signed_pro_offline_auth,
+      public_key_b64: data.public_key_b64,
+      last_synced_unix: nowUnix,
+      offline_mode: false,
+    };
+    saveCloudSession(updated);
+    return { ok: true, status: 'SYNCED', session: updated };
+  } catch {
+    globalThis.clearTimeout(timer);
+    return {
+      ok: false,
+      status: 'OFFLINE_OR_ERROR',
+      session: current,
+      message: 'Gagal menghubungi server sinkronisasi. Periksa koneksi internet Anda.',
+    };
+  }
+}
+

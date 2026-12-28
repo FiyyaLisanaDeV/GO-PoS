@@ -14,6 +14,12 @@ pub struct CloudAccountRecord {
     pub store_name: String,
     pub business_mode: String,
     pub tenant_id: String,
+    pub role: String,
+    pub assigned_outlet_id: Option<String>,
+    pub edition_id: String,
+    pub max_outlets: i64,
+    pub max_devices: i64,
+    pub admin_notes: String,
     pub email_verified: bool,
     pub is_disabled: bool,
     pub last_login_at_unix: i64,
@@ -70,6 +76,12 @@ CREATE TABLE IF NOT EXISTS cloud_accounts (
     store_name TEXT NOT NULL DEFAULT '',
     business_mode TEXT NOT NULL DEFAULT 'RETAIL',
     tenant_id TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'OWNER',
+    assigned_outlet_id TEXT,
+    edition_id TEXT NOT NULL DEFAULT 'all',
+    max_outlets BIGINT NOT NULL DEFAULT 3,
+    max_devices BIGINT NOT NULL DEFAULT 5,
+    admin_notes TEXT NOT NULL DEFAULT '',
     email_verified BIGINT NOT NULL DEFAULT 0,
     is_disabled BIGINT NOT NULL DEFAULT 0,
     last_login_at_unix BIGINT NOT NULL DEFAULT 0,
@@ -128,6 +140,12 @@ fn map_account_pg(row: &sqlx::postgres::PgRow) -> CloudAccountRecord {
         store_name: row.get("store_name"),
         business_mode: row.get("business_mode"),
         tenant_id: row.get("tenant_id"),
+        role: row.try_get("role").unwrap_or_else(|_| "OWNER".to_string()),
+        assigned_outlet_id: row.try_get("assigned_outlet_id").unwrap_or(None),
+        edition_id: row.try_get("edition_id").unwrap_or_else(|_| "all".to_string()),
+        max_outlets: row.try_get("max_outlets").unwrap_or(3),
+        max_devices: row.try_get("max_devices").unwrap_or(5),
+        admin_notes: row.try_get("admin_notes").unwrap_or_default(),
         email_verified: row.get::<i64, _>("email_verified") != 0,
         is_disabled: row.get::<i64, _>("is_disabled") != 0,
         last_login_at_unix: row.get("last_login_at_unix"),
@@ -146,6 +164,12 @@ fn map_account_sqlite(row: &sqlx::sqlite::SqliteRow) -> CloudAccountRecord {
         store_name: row.get("store_name"),
         business_mode: row.get("business_mode"),
         tenant_id: row.get("tenant_id"),
+        role: row.try_get("role").unwrap_or_else(|_| "OWNER".to_string()),
+        assigned_outlet_id: row.try_get("assigned_outlet_id").unwrap_or(None),
+        edition_id: row.try_get("edition_id").unwrap_or_else(|_| "all".to_string()),
+        max_outlets: row.try_get("max_outlets").unwrap_or(3),
+        max_devices: row.try_get("max_devices").unwrap_or(5),
+        admin_notes: row.try_get("admin_notes").unwrap_or_default(),
         email_verified: row.get::<i64, _>("email_verified") != 0,
         is_disabled: row.get::<i64, _>("is_disabled") != 0,
         last_login_at_unix: row.get("last_login_at_unix"),
@@ -233,6 +257,26 @@ impl LicenseDb {
                 }
             }
         }
+        // Migrasi idempoten untuk DB produksi yang sudah ada (kompatibel Postgres & SQLite)
+        for alter in [
+            "ALTER TABLE cloud_accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'OWNER'",
+            "ALTER TABLE cloud_accounts ADD COLUMN assigned_outlet_id TEXT",
+            "ALTER TABLE cloud_accounts ADD COLUMN edition_id TEXT NOT NULL DEFAULT 'all'",
+            "ALTER TABLE cloud_accounts ADD COLUMN max_outlets BIGINT NOT NULL DEFAULT 3",
+            "ALTER TABLE cloud_accounts ADD COLUMN max_devices BIGINT NOT NULL DEFAULT 5",
+            "ALTER TABLE cloud_accounts ADD COLUMN admin_notes TEXT NOT NULL DEFAULT ''",
+        ] {
+            let res: Result<(), sqlx::Error> = match self {
+                LicenseDb::Postgres(pool) => sqlx::query(alter).execute(pool).await.map(|_| ()),
+                LicenseDb::Sqlite(pool) => sqlx::query(alter).execute(pool).await.map(|_| ()),
+            };
+            if let Err(err) = res {
+                let msg = err.to_string().to_ascii_lowercase();
+                if !msg.contains("duplicate column") && !msg.contains("already exists") {
+                    return Err(DomainError::Database(err.to_string()));
+                }
+            }
+        }
         Ok(())
     }
 
@@ -309,8 +353,8 @@ impl LicenseDb {
         match self {
             LicenseDb::Postgres(pool) => {
                 sqlx::query(
-                    "INSERT INTO cloud_accounts (account_id, email, password_hash, google_sub, full_name, store_name, business_mode, tenant_id, email_verified, is_disabled, last_login_at_unix, created_at_unix, updated_at_unix)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+                    "INSERT INTO cloud_accounts (account_id, email, password_hash, google_sub, full_name, store_name, business_mode, tenant_id, role, assigned_outlet_id, edition_id, max_outlets, max_devices, admin_notes, email_verified, is_disabled, last_login_at_unix, created_at_unix, updated_at_unix)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
                 )
                 .bind(&rec.account_id)
                 .bind(&rec.email)
@@ -320,6 +364,12 @@ impl LicenseDb {
                 .bind(&rec.store_name)
                 .bind(&rec.business_mode)
                 .bind(&rec.tenant_id)
+                .bind(&rec.role)
+                .bind(&rec.assigned_outlet_id)
+                .bind(&rec.edition_id)
+                .bind(rec.max_outlets)
+                .bind(rec.max_devices)
+                .bind(&rec.admin_notes)
                 .bind(ev)
                 .bind(dis)
                 .bind(rec.last_login_at_unix)
@@ -331,8 +381,8 @@ impl LicenseDb {
             }
             LicenseDb::Sqlite(pool) => {
                 sqlx::query(
-                    "INSERT INTO cloud_accounts (account_id, email, password_hash, google_sub, full_name, store_name, business_mode, tenant_id, email_verified, is_disabled, last_login_at_unix, created_at_unix, updated_at_unix)
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                    "INSERT INTO cloud_accounts (account_id, email, password_hash, google_sub, full_name, store_name, business_mode, tenant_id, role, assigned_outlet_id, edition_id, max_outlets, max_devices, admin_notes, email_verified, is_disabled, last_login_at_unix, created_at_unix, updated_at_unix)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
                 )
                 .bind(&rec.account_id)
                 .bind(&rec.email)
@@ -342,6 +392,12 @@ impl LicenseDb {
                 .bind(&rec.store_name)
                 .bind(&rec.business_mode)
                 .bind(&rec.tenant_id)
+                .bind(&rec.role)
+                .bind(&rec.assigned_outlet_id)
+                .bind(&rec.edition_id)
+                .bind(rec.max_outlets)
+                .bind(rec.max_devices)
+                .bind(&rec.admin_notes)
                 .bind(ev)
                 .bind(dis)
                 .bind(rec.last_login_at_unix)
@@ -1026,4 +1082,108 @@ impl LicenseDb {
         }
         Ok(())
     }
+
+    pub async fn list_accounts_by_tenant(&self, tenant_id: &str) -> DomainResult<Vec<CloudAccountRecord>> {
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let rows = sqlx::query("SELECT * FROM cloud_accounts WHERE tenant_id = $1 ORDER BY created_at_unix ASC")
+                    .bind(tenant_id)
+                    .fetch_all(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(rows.iter().map(map_account_pg).collect())
+            }
+            LicenseDb::Sqlite(pool) => {
+                let rows = sqlx::query("SELECT * FROM cloud_accounts WHERE tenant_id = ?1 ORDER BY created_at_unix ASC")
+                    .bind(tenant_id)
+                    .fetch_all(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(rows.iter().map(map_account_sqlite).collect())
+            }
+        }
+    }
+
+    pub async fn admin_update_account(&self, rec: &CloudAccountRecord) -> DomainResult<()> {
+        let dis = if rec.is_disabled { 1i64 } else { 0i64 };
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(
+                    "UPDATE cloud_accounts
+                     SET full_name = $1, store_name = $2, business_mode = $3, role = $4,
+                         assigned_outlet_id = $5, edition_id = $6, max_outlets = $7, max_devices = $8,
+                         admin_notes = $9, is_disabled = $10, updated_at_unix = $11
+                     WHERE account_id = $12",
+                )
+                .bind(&rec.full_name)
+                .bind(&rec.store_name)
+                .bind(&rec.business_mode)
+                .bind(&rec.role)
+                .bind(&rec.assigned_outlet_id)
+                .bind(&rec.edition_id)
+                .bind(rec.max_outlets)
+                .bind(rec.max_devices)
+                .bind(&rec.admin_notes)
+                .bind(dis)
+                .bind(rec.updated_at_unix)
+                .bind(&rec.account_id)
+                .execute(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(
+                    "UPDATE cloud_accounts
+                     SET full_name = ?1, store_name = ?2, business_mode = ?3, role = ?4,
+                         assigned_outlet_id = ?5, edition_id = ?6, max_outlets = ?7, max_devices = ?8,
+                         admin_notes = ?9, is_disabled = ?10, updated_at_unix = ?11
+                     WHERE account_id = ?12",
+                )
+                .bind(&rec.full_name)
+                .bind(&rec.store_name)
+                .bind(&rec.business_mode)
+                .bind(&rec.role)
+                .bind(&rec.assigned_outlet_id)
+                .bind(&rec.edition_id)
+                .bind(rec.max_outlets)
+                .bind(rec.max_devices)
+                .bind(&rec.admin_notes)
+                .bind(dis)
+                .bind(rec.updated_at_unix)
+                .bind(&rec.account_id)
+                .execute(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn count_active_sessions_for_account(&self, account_id: &str, now: i64) -> DomainResult<i64> {
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let row = sqlx::query(
+                    "SELECT COUNT(*) AS c FROM cloud_sessions WHERE account_id = $1 AND revoked_at_unix IS NULL AND expires_at_unix > $2",
+                )
+                .bind(account_id)
+                .bind(now)
+                .fetch_one(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.get::<i64, _>("c"))
+            }
+            LicenseDb::Sqlite(pool) => {
+                let row = sqlx::query(
+                    "SELECT COUNT(*) AS c FROM cloud_sessions WHERE account_id = ?1 AND revoked_at_unix IS NULL AND expires_at_unix > ?2",
+                )
+                .bind(account_id)
+                .bind(now)
+                .fetch_one(pool)
+                .await
+                .map_err(|e| DomainError::Database(e.to_string()))?;
+                Ok(row.get::<i64, _>("c"))
+            }
+        }
+    }
 }
+

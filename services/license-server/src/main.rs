@@ -1,7 +1,9 @@
+mod account_admin;
 mod admin_ui;
 mod auth;
 mod auth_db;
 mod db;
+mod umkm_sync;
 
 use axum::{
     body::Bytes,
@@ -1084,7 +1086,32 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/v1/admin/invoices", get(admin_list_invoices))
         .route("/v1/admin/invoices/{id}/approve", post(admin_approve_invoice))
-        .route("/v1/admin/cloud-accounts", get(auth::admin_list_cloud_accounts))
+        .route(
+            "/v1/admin/cloud-accounts",
+            get(account_admin::admin_list_cloud_accounts_enriched)
+                .post(account_admin::admin_create_cloud_account),
+        )
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}",
+            patch(account_admin::admin_update_cloud_account)
+                .delete(account_admin::admin_delete_cloud_account),
+        )
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}/detail",
+            get(account_admin::admin_get_cloud_account_detail),
+        )
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}/license",
+            post(account_admin::admin_grant_account_license),
+        )
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}/reset-password",
+            post(account_admin::admin_reset_account_password),
+        )
+        .route(
+            "/v1/admin/cloud-accounts/{account_id}/sessions/{session_id}/revoke",
+            post(account_admin::admin_revoke_single_session),
+        )
         .route(
             "/v1/admin/cloud-accounts/{account_id}/toggle-disable",
             post(auth::admin_toggle_account_disabled),
@@ -1108,6 +1135,32 @@ pub fn build_router(state: AppState) -> Router {
         .route("/v1/auth/logout", post(auth::logout))
         .route("/v1/auth/account", delete(auth::delete_account))
         .route("/v1/auth/delete-by-otp", post(auth::delete_account_by_otp))
+        .route(
+            "/v1/auth/staff",
+            get(account_admin::list_staff).post(account_admin::create_staff),
+        )
+        .route(
+            "/v1/auth/staff/{account_id}",
+            patch(account_admin::update_staff).delete(account_admin::delete_staff),
+        )
+        .route(
+            "/v1/umkm/outlets",
+            get(umkm_sync::list_outlets).post(umkm_sync::create_outlet),
+        )
+        .route(
+            "/v1/umkm/sync/push",
+            post(umkm_sync::sync_push).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
+        .route("/v1/umkm/sync/pull", get(umkm_sync::sync_pull))
+        .route(
+            "/v1/umkm/summary/multi-outlet",
+            get(umkm_sync::multi_outlet_summary),
+        )
+        .route(
+            "/v1/umkm/proofs",
+            post(umkm_sync::upload_proof).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route("/v1/umkm/proofs/{proof_id}", get(umkm_sync::get_proof))
         .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(cors)
         .with_state(state)
@@ -1867,5 +1920,444 @@ mod tests {
         assert_eq!(unbound["ok"], true);
         assert_eq!(unbound["lease"]["license"]["tier"], "pro_monthly");
         assert_eq!(unbound["lease"]["license"]["device_id"], "hw_fnb_replacement_777");
+    }
+
+    #[tokio::test]
+    async fn end_to_end_centralized_account_management_admin_and_staff_roles() {
+        let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
+        let sk = Arc::new(SigningKey::from_bytes(&[12u8; 32]));
+        let state = AppState {
+            db,
+            signing_key: sk,
+            admin_token: "tok-acct-admin".into(),
+            admin_username: "admin".into(),
+            admin_password: "pass".into(),
+            env_billing_static_qris: None,
+            enable_test_sandbox_tier: true,
+            rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+            public_base_url: "https://exp.fiyya.cloud".into(),
+            google_oauth_client_id: None,
+            google_oauth_client_secret: None,
+            resend_api_key: None,
+            resend_from_email: None,
+        };
+        let mut admin_headers = HeaderMap::new();
+        admin_headers.insert("x-admin-token", "tok-acct-admin".parse().unwrap());
+
+        // 1. Admin creates a GO UMKM owner account with Pro license granted immediately
+        let Json(created) = account_admin::admin_create_cloud_account(
+            State(state.clone()),
+            admin_headers.clone(),
+            Json(account_admin::AdminCreateAccountRequest {
+                email: "agen@berkah.id".into(),
+                password: "PasswordAgen123".into(),
+                full_name: "Hendra Agen".into(),
+                store_name: "Agen Berkah BRILink".into(),
+                business_mode: Some("PPOB_BRILINK".into()),
+                edition_id: Some("umkm".into()),
+                role: Some("OWNER".into()),
+                tenant_id: None,
+                assigned_outlet_id: None,
+                max_outlets: Some(2),
+                max_devices: Some(3),
+                admin_notes: Some("WA 08123456789".into()),
+                grant_tier: Some("pro_monthly".into()),
+                grant_days: Some(30),
+            }),
+        )
+        .await
+        .expect("admin create account");
+        assert_eq!(created["ok"], true);
+        let owner_acc_id = created["account"]["account_id"].as_str().unwrap().to_string();
+        assert_eq!(created["account"]["edition_id"], "umkm");
+        assert_eq!(created["account"]["business_mode"], "PPOB_BRILINK");
+
+        // 2. Owner logs in & creates 2 outlets (hits max_outlets = 2)
+        let Json(owner_login) = auth::login(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::LoginRequest {
+                email: "agen@berkah.id".into(),
+                password: "PasswordAgen123".into(),
+                device_id: "hp_owner_1".into(),
+                device_name: "HP Owner".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("owner login");
+        let mut owner_headers = HeaderMap::new();
+        owner_headers.insert(
+            header::AUTHORIZATION,
+            format!("Bearer {}", owner_login.session_token.as_deref().unwrap())
+                .parse()
+                .unwrap(),
+        );
+
+        let Json(out1) = umkm_sync::create_outlet(
+            State(state.clone()),
+            owner_headers.clone(),
+            Json(umkm_sync::CreateOutletRequest {
+                outlet_id: Some("out_pasar".into()),
+                name: "Outlet Pasar".into(),
+                config: None,
+            }),
+        )
+        .await
+        .expect("create out1");
+        let Json(out2) = umkm_sync::create_outlet(
+            State(state.clone()),
+            owner_headers.clone(),
+            Json(umkm_sync::CreateOutletRequest {
+                outlet_id: Some("out_stasiun".into()),
+                name: "Outlet Stasiun".into(),
+                config: None,
+            }),
+        )
+        .await
+        .expect("create out2");
+        assert_eq!(out1.outlet_id, "out_pasar");
+        assert_eq!(out2.outlet_id, "out_stasiun");
+
+        // 3rd outlet rejected because max_outlets = 2
+        let out3_err = umkm_sync::create_outlet(
+            State(state.clone()),
+            owner_headers.clone(),
+            Json(umkm_sync::CreateOutletRequest {
+                outlet_id: None,
+                name: "Outlet 3".into(),
+                config: None,
+            }),
+        )
+        .await;
+        assert!(out3_err.is_err());
+
+        // 3. Owner creates CASHIER locked to out_pasar
+        let Json(staff_res) = account_admin::create_staff(
+            State(state.clone()),
+            owner_headers.clone(),
+            Json(account_admin::CreateStaffRequest {
+                email: "kasir1@berkah.id".into(),
+                password: "PasswordKasir123".into(),
+                full_name: "Siti Kasir".into(),
+                role: Some("CASHIER".into()),
+                assigned_outlet_id: Some("out_pasar".into()),
+            }),
+        )
+        .await
+        .expect("create staff");
+        assert_eq!(staff_res["staff"]["role"], "CASHIER");
+
+        let Json(cashier_login) = auth::login(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::LoginRequest {
+                email: "kasir1@berkah.id".into(),
+                password: "PasswordKasir123".into(),
+                device_id: "hp_kasir_1".into(),
+                device_name: "HP Kasir 1".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("cashier login");
+        let mut cashier_headers = HeaderMap::new();
+        cashier_headers.insert(
+            header::AUTHORIZATION,
+            format!("Bearer {}", cashier_login.session_token.as_deref().unwrap())
+                .parse()
+                .unwrap(),
+        );
+
+        // Cashier can pull out_pasar, but is FORBIDDEN on out_stasiun & multi-outlet summary
+        assert!(umkm_sync::sync_pull(
+            State(state.clone()),
+            cashier_headers.clone(),
+            axum::extract::Query(umkm_sync::PullQuery {
+                outlet_id: "out_pasar".into(),
+                since_seq: 0,
+                since_unix: 0,
+            }),
+        )
+        .await
+        .is_ok());
+
+        assert!(umkm_sync::sync_pull(
+            State(state.clone()),
+            cashier_headers.clone(),
+            axum::extract::Query(umkm_sync::PullQuery {
+                outlet_id: "out_stasiun".into(),
+                since_seq: 0,
+                since_unix: 0,
+            }),
+        )
+        .await
+        .is_err());
+
+        assert!(umkm_sync::multi_outlet_summary(
+            State(state.clone()),
+            cashier_headers.clone(),
+            axum::extract::Query(umkm_sync::SummaryQuery { since_unix: 0 }),
+        )
+        .await
+        .is_err());
+
+        // 4. Admin inspects detail & updates quota + resets password
+        let Json(detail) = account_admin::admin_get_cloud_account_detail(
+            State(state.clone()),
+            admin_headers.clone(),
+            Path(owner_acc_id.clone()),
+        )
+        .await
+        .expect("admin detail");
+        assert_eq!(detail["outlets"].as_array().unwrap().len(), 2);
+        assert_eq!(detail["tenant_members"].as_array().unwrap().len(), 2);
+
+        let Json(reset_ok) = account_admin::admin_reset_account_password(
+            State(state.clone()),
+            admin_headers.clone(),
+            Path(owner_acc_id),
+            Json(account_admin::AdminResetPasswordRequest {
+                new_password: "NewPassword999".into(),
+            }),
+        )
+        .await
+        .expect("admin reset pw");
+        assert_eq!(reset_ok["ok"], true);
+    }
+
+    #[tokio::test]
+    async fn end_to_end_umkm_multi_merchant_and_two_phones_concurrent_sync_and_proof_photo() {
+        let db = LicenseDb::connect("sqlite::memory:").await.unwrap();
+        let sk = Arc::new(SigningKey::from_bytes(&[13u8; 32]));
+        let state = AppState {
+            db,
+            signing_key: sk,
+            admin_token: "tok-umkm-sync".into(),
+            admin_username: "admin".into(),
+            admin_password: "pass".into(),
+            env_billing_static_qris: None,
+            enable_test_sandbox_tier: true,
+            rate_buckets: Arc::new(Mutex::new(HashMap::new())),
+            public_base_url: "https://exp.fiyya.cloud".into(),
+            google_oauth_client_id: None,
+            google_oauth_client_secret: None,
+            resend_api_key: None,
+            resend_from_email: None,
+        };
+
+        // Owner A signs up (HP 1 & HP 2)
+        let Json(hp1) = auth::signup(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::SignUpRequest {
+                email: "ownerA@umkm.id".into(),
+                password: "PasswordA123".into(),
+                full_name: "Owner A".into(),
+                store_name: "Konter A".into(),
+                business_mode: Some("PPOB_BRILINK".into()),
+                device_id: "hp_a_1".into(),
+                device_name: "HP 1".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("signup A");
+        let Json(hp2) = auth::login(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::LoginRequest {
+                email: "ownerA@umkm.id".into(),
+                password: "PasswordA123".into(),
+                device_id: "hp_a_2".into(),
+                device_name: "HP 2".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("login A hp2");
+
+        // Owner B (different tenant, for isolation check)
+        let Json(owner_b) = auth::signup(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(auth::SignUpRequest {
+                email: "ownerB@umkm.id".into(),
+                password: "PasswordB123".into(),
+                full_name: "Owner B".into(),
+                store_name: "Konter B".into(),
+                business_mode: Some("PPOB_BRILINK".into()),
+                device_id: "hp_b_1".into(),
+                device_name: "HP B".into(),
+                platform: "android".into(),
+            }),
+        )
+        .await
+        .expect("signup B");
+
+        let mk_hdr = |tok: &str| {
+            let mut h = HeaderMap::new();
+            h.insert(header::AUTHORIZATION, format!("Bearer {tok}").parse().unwrap());
+            h
+        };
+        let h1 = mk_hdr(hp1.session_token.as_deref().unwrap());
+        let h2 = mk_hdr(hp2.session_token.as_deref().unwrap());
+        let hb = mk_hdr(owner_b.session_token.as_deref().unwrap());
+
+        // Create 2 merchants for Owner A
+        let Json(m1) = umkm_sync::create_outlet(
+            State(state.clone()),
+            h1.clone(),
+            Json(umkm_sync::CreateOutletRequest {
+                outlet_id: Some("out_m1".into()),
+                name: "Merchant 1".into(),
+                config: None,
+            }),
+        )
+        .await
+        .expect("m1");
+        let _ = umkm_sync::create_outlet(
+            State(state.clone()),
+            h1.clone(),
+            Json(umkm_sync::CreateOutletRequest {
+                outlet_id: Some("out_m2".into()),
+                name: "Merchant 2".into(),
+                config: None,
+            }),
+        )
+        .await
+        .expect("m2");
+
+        let now = now_unix();
+        // HP 1 pushes PPOB sale (netProfit 2650), HP 2 pushes BRILink Transfer (netProfit 7500)
+        let Json(p1) = umkm_sync::sync_push(
+            State(state.clone()),
+            h1.clone(),
+            Json(umkm_sync::PushRequest {
+                outlet_id: m1.outlet_id.clone(),
+                device_id: "hp_a_1".into(),
+                entries: vec![umkm_sync::PushEntry {
+                    entry_id: "ent_ppob_1".into(),
+                    shift_id: "sh_1".into(),
+                    kind: "PPOB_SALE".into(),
+                    occurred_at_unix: now,
+                    payload: serde_json::json!({ "netProfit": 2650, "inflowAmount": 53000, "outflowAmount": 50350 }),
+                }],
+                voids: vec![],
+                shifts: vec![],
+                config: None,
+            }),
+        )
+        .await
+        .expect("push hp1");
+        assert_eq!(p1["accepted"], 1);
+
+        // Idempotent re-push from HP 1 must report duplicate=1, accepted=0
+        let Json(p1_dup) = umkm_sync::sync_push(
+            State(state.clone()),
+            h1.clone(),
+            Json(umkm_sync::PushRequest {
+                outlet_id: m1.outlet_id.clone(),
+                device_id: "hp_a_1".into(),
+                entries: vec![umkm_sync::PushEntry {
+                    entry_id: "ent_ppob_1".into(),
+                    shift_id: "sh_1".into(),
+                    kind: "PPOB_SALE".into(),
+                    occurred_at_unix: now,
+                    payload: serde_json::json!({ "netProfit": 2650 }),
+                }],
+                voids: vec![],
+                shifts: vec![],
+                config: None,
+            }),
+        )
+        .await
+        .expect("re-push hp1");
+        assert_eq!(p1_dup["accepted"], 0);
+        assert_eq!(p1_dup["duplicates"], 1);
+
+        let Json(p2) = umkm_sync::sync_push(
+            State(state.clone()),
+            h2.clone(),
+            Json(umkm_sync::PushRequest {
+                outlet_id: m1.outlet_id.clone(),
+                device_id: "hp_a_2".into(),
+                entries: vec![umkm_sync::PushEntry {
+                    entry_id: "ent_bri_1".into(),
+                    shift_id: "sh_1".into(),
+                    kind: "BRILINK_TRANSFER".into(),
+                    occurred_at_unix: now,
+                    payload: serde_json::json!({ "netProfit": 7500, "inflowAmount": 1010000, "outflowAmount": 1002500 }),
+                }],
+                voids: vec![],
+                shifts: vec![],
+                config: None,
+            }),
+        )
+        .await
+        .expect("push hp2");
+        assert_eq!(p2["accepted"], 1);
+
+        // Both HP 1 & HP 2 pull identical 2 entries
+        let Json(pull1) = umkm_sync::sync_pull(
+            State(state.clone()),
+            h1.clone(),
+            axum::extract::Query(umkm_sync::PullQuery {
+                outlet_id: m1.outlet_id.clone(),
+                since_seq: 0,
+                since_unix: 0,
+            }),
+        )
+        .await
+        .expect("pull hp1");
+        let Json(pull2) = umkm_sync::sync_pull(
+            State(state.clone()),
+            h2.clone(),
+            axum::extract::Query(umkm_sync::PullQuery {
+                outlet_id: m1.outlet_id.clone(),
+                since_seq: 0,
+                since_unix: 0,
+            }),
+        )
+        .await
+        .expect("pull hp2");
+        assert_eq!(pull1["entries"].as_array().unwrap().len(), 2);
+        assert_eq!(pull1["entries"], pull2["entries"]);
+
+        // Upload & fetch proof photo across HP 1 -> HP 2
+        let Json(up) = umkm_sync::upload_proof(
+            State(state.clone()),
+            h1.clone(),
+            Json(umkm_sync::UploadProofRequest {
+                outlet_id: m1.outlet_id.clone(),
+                entry_id: "ent_bri_1".into(),
+                proof_id: Some("prf_01".into()),
+                data_url: "data:image/jpeg;base64,/9j/4AAQSkZJRg==".into(),
+            }),
+        )
+        .await
+        .expect("upload proof");
+        assert_eq!(up["proof_id"], "prf_01");
+
+        let Json(got) = umkm_sync::get_proof(State(state.clone()), h2.clone(), Path("prf_01".into()))
+            .await
+            .expect("hp2 fetch proof");
+        assert_eq!(got["entry_id"], "ent_bri_1");
+
+        // Owner B (different tenant) must get 403 Forbidden on pull & proof fetch
+        assert!(umkm_sync::sync_pull(
+            State(state.clone()),
+            hb.clone(),
+            axum::extract::Query(umkm_sync::PullQuery {
+                outlet_id: m1.outlet_id.clone(),
+                since_seq: 0,
+                since_unix: 0,
+            }),
+        )
+        .await
+        .is_err());
+        assert!(umkm_sync::get_proof(State(state.clone()), hb, Path("prf_01".into()))
+            .await
+            .is_err());
     }
 }

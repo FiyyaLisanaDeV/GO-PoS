@@ -211,24 +211,174 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
     </div>
 
     <div class="card">
-      <h2>5. Akun Cloud GO PoS &amp; Reset Password OTP</h2>
-      <p class="muted">Daftar akun pemilik (Sign Up Email / Google OAuth), status aktif, kontrol blokir/cabut sesi, serta OTP sandbox (jika Resend API belum diaktifkan).</p>
-      <div id="otpSandboxBox" style="margin-bottom:12px"></div>
+      <div class="topbar">
+        <div>
+          <h2>5. Centralized Account Management (User, Lisensi, Kuota &amp; HP)</h2>
+          <p class="muted">Kelola seluruh akun lintas edisi (GO UMKM, F&amp;B, Kelontong, Retail): buat user, ubah kuota outlet/HP, aktifkan lisensi Pro/Bisnis, cabut sesi HP, unbind HW-ID, reset password, dan blokir/hapus akun.</p>
+        </div>
+        <button type="button" onclick="openCreateUserModal()">+ Buat Akun User</button>
+      </div>
+      <div id="otpSandboxBox" style="margin:10px 0"></div>
+      <div class="filter-bar">
+        <div class="filter-tabs" id="accEditionTabs">
+          <button type="button" class="tab-btn active" onclick="setAccEditionFilter('all_editions', this)">Semua Edisi</button>
+          <button type="button" class="tab-btn" onclick="setAccEditionFilter('umkm', this)">GO UMKM</button>
+          <button type="button" class="tab-btn" onclick="setAccEditionFilter('fnb', this)">F&amp;B</button>
+          <button type="button" class="tab-btn" onclick="setAccEditionFilter('kelontong', this)">Kelontong</button>
+          <button type="button" class="tab-btn" onclick="setAccEditionFilter('retail', this)">Retail</button>
+        </div>
+        <div class="row" style="margin-top:0">
+          <select id="accStatusFilter" onchange="loadCloudAccounts()" style="padding:7px 10px;border:1px solid #cdd8d4;border-radius:10px;font-size:12px">
+            <option value="all">Semua Status</option>
+            <option value="active">Aktif</option>
+            <option value="disabled">Diblokir</option>
+          </select>
+          <input id="accSearchInput" class="search-box" type="search" placeholder="Cari email / nama / toko..." oninput="loadCloudAccounts()" />
+        </div>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Email &amp; Nama</th>
-              <th>Toko &amp; Mode</th>
-              <th>Login Terakhir</th>
+              <th>User &amp; Role</th>
+              <th>Toko &amp; Edisi</th>
+              <th>Lisensi</th>
+              <th>HP / Outlet</th>
               <th>Status</th>
               <th>Aksi</th>
             </tr>
           </thead>
           <tbody id="cloudAccTbody">
-            <tr><td colspan="5" class="muted">Memuat daftar akun cloud...</td></tr>
+            <tr><td colspan="6" class="muted">Memuat daftar akun cloud...</td></tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Modal Buat Akun User Baru -->
+    <div id="createUserModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50">
+      <div class="card" style="width:100%;max-width:480px;max-height:90vh;overflow:auto;margin:0">
+        <div class="topbar">
+          <h2>Buat Akun User Baru</h2>
+          <button type="button" class="secondary" onclick="closeCreateUserModal()">Tutup</button>
+        </div>
+        <form onsubmit="submitCreateUser(event)">
+          <label>Email</label>
+          <input id="cuEmail" type="email" required placeholder="agen@contoh.id" />
+          <label>Password Awal (min 8 karakter)</label>
+          <input id="cuPass" type="text" required minlength="8" placeholder="Minimal 8 karakter" />
+          <label>Nama Lengkap</label>
+          <input id="cuName" type="text" required placeholder="Budi Santoso" />
+          <label>Nama Toko / Merchant</label>
+          <input id="cuStore" type="text" placeholder="Agen BRILink Berkah" />
+          <div class="row">
+            <div style="flex:1;min-width:140px">
+              <label>Edisi</label>
+              <select id="cuEdition" style="width:100%;padding:9px;border:1px solid #cdd8d4;border-radius:10px">
+                <option value="umkm">GO UMKM (PPOB &amp; BRILink)</option>
+                <option value="fnb">GO PoS F&amp;B</option>
+                <option value="kelontong">GO PoS Kelontong</option>
+                <option value="retail">GO PoS Retail</option>
+                <option value="all">GO PoS All</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:140px">
+              <label>Langsung Grant Lisensi</label>
+              <select id="cuTier" style="width:100%;padding:9px;border:1px solid #cdd8d4;border-radius:10px">
+                <option value="">Trial Default</option>
+                <option value="pro_monthly">Pro Bulanan (30 hari)</option>
+                <option value="pro_annual">Pro Tahunan (365 hari)</option>
+                <option value="bisnis_monthly">Bisnis Bulanan (30 hari)</option>
+                <option value="bisnis_annual">Bisnis Tahunan (365 hari)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div style="flex:1">
+              <label>Kuota Max Outlet</label>
+              <input id="cuMaxOutlets" type="number" min="1" max="500" value="3" />
+            </div>
+            <div style="flex:1">
+              <label>Kuota Max HP Aktif</label>
+              <input id="cuMaxDevices" type="number" min="1" max="200" value="5" />
+            </div>
+          </div>
+          <label>Catatan Admin (opsional)</label>
+          <input id="cuNotes" type="text" placeholder="No. WA / catatan paket..." />
+          <div id="cuErr" class="err"></div>
+          <button type="submit" class="full">Simpan &amp; Buat Akun</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Kelola Detail Akun -->
+    <div id="manageUserModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50">
+      <div class="card" style="width:100%;max-width:640px;max-height:92vh;overflow:auto;margin:0">
+        <div class="topbar">
+          <div>
+            <h2 id="muTitle">Kelola Akun</h2>
+            <p id="muSub" class="muted"></p>
+          </div>
+          <button type="button" class="secondary" onclick="closeManageUserModal()">Tutup</button>
+        </div>
+        <div id="muMsg"></div>
+
+        <form onsubmit="submitUpdateUser(event)" style="margin-top:8px">
+          <div class="row">
+            <div style="flex:1;min-width:160px"><label>Nama Lengkap</label><input id="muName" required /></div>
+            <div style="flex:1;min-width:160px"><label>Nama Toko</label><input id="muStore" required /></div>
+          </div>
+          <div class="row">
+            <div style="flex:1;min-width:120px">
+              <label>Edisi</label>
+              <select id="muEdition" style="width:100%;padding:9px;border:1px solid #cdd8d4;border-radius:10px">
+                <option value="umkm">umkm</option><option value="fnb">fnb</option><option value="kelontong">kelontong</option><option value="retail">retail</option><option value="all">all</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:120px">
+              <label>Role</label>
+              <select id="muRole" style="width:100%;padding:9px;border:1px solid #cdd8d4;border-radius:10px">
+                <option value="OWNER">OWNER</option><option value="SUPERVISOR">SUPERVISOR</option><option value="CASHIER">CASHIER</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:90px"><label>Max Outlet</label><input id="muMaxOutlets" type="number" min="1" max="500" /></div>
+            <div style="flex:1;min-width:90px"><label>Max HP</label><input id="muMaxDevices" type="number" min="1" max="200" /></div>
+          </div>
+          <label>Catatan Admin</label>
+          <input id="muNotes" />
+          <div class="row"><button type="submit">Simpan Profil &amp; Kuota</button></div>
+        </form>
+
+        <hr style="border:0;border-top:1px solid #e6ecea;margin:14px 0" />
+        <h2>Grant / Perpanjang Lisensi Langsung</h2>
+        <div class="row">
+          <select id="muLicTier" style="padding:9px;border:1px solid #cdd8d4;border-radius:10px">
+            <option value="pro_monthly">pro_monthly</option>
+            <option value="pro_annual">pro_annual</option>
+            <option value="bisnis_monthly">bisnis_monthly</option>
+            <option value="bisnis_annual">bisnis_annual</option>
+            <option value="trial">trial</option>
+          </select>
+          <input id="muLicDays" type="number" min="1" max="3650" value="30" style="max-width:110px" />
+          <button type="button" class="approve" onclick="submitGrantLicense()">Terapkan Lisensi</button>
+        </div>
+
+        <hr style="border:0;border-top:1px solid #e6ecea;margin:14px 0" />
+        <h2>Perangkat (HP) Aktif &amp; Lisensi HW-ID</h2>
+        <div id="muSessionsBox" class="muted">Memuat...</div>
+        <div id="muLicensesBox" class="muted" style="margin-top:8px"></div>
+
+        <hr style="border:0;border-top:1px solid #e6ecea;margin:14px 0" />
+        <h2>Merchant / Outlet UMKM</h2>
+        <div id="muOutletsBox" class="muted">Memuat...</div>
+
+        <hr style="border:0;border-top:1px solid #e6ecea;margin:14px 0" />
+        <h2>Keamanan &amp; Reset Password</h2>
+        <div class="row">
+          <input id="muNewPass" type="text" placeholder="Password baru (min 8 karakter)" style="max-width:260px" />
+          <button type="button" class="secondary" onclick="submitAdminResetPass()">Reset Password</button>
+          <button type="button" class="danger" onclick="submitAdminDeleteAccount()">Hapus Permanen</button>
+        </div>
       </div>
     </div>
   </div>
@@ -327,9 +477,25 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
       await Promise.all([loadTelemetry(), loadQrisSetting(), loadInvoices(), loadSecurityEvents(), loadCloudAccounts()]);
     }
 
+    let accEditionFilter = 'all_editions';
+    let currentManageAccountId = null;
+
+    function setAccEditionFilter(ed, btn) {
+      accEditionFilter = ed;
+      document.querySelectorAll('#accEditionTabs .tab-btn').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadCloudAccounts();
+    }
+
     async function loadCloudAccounts() {
       try {
-        const res = await fetch('/v1/admin/cloud-accounts', { credentials: 'same-origin' });
+        const q = (document.getElementById('accSearchInput')?.value || '').trim();
+        const st = document.getElementById('accStatusFilter')?.value || 'all';
+        const qs = new URLSearchParams();
+        if (q) qs.set('q', q);
+        if (accEditionFilter !== 'all_editions') qs.set('edition', accEditionFilter);
+        if (st !== 'all') qs.set('status', st);
+        const res = await fetch('/v1/admin/cloud-accounts?' + qs.toString(), { credentials: 'same-origin' });
         if (res.status === 401) { showLogin('Sesi berakhir, silakan login ulang.'); return; }
         if (!res.ok) return;
         const data = await res.json();
@@ -342,25 +508,217 @@ pub const ADMIN_PANEL_HTML: &str = r#"<!doctype html>
         }
         const tb = document.getElementById('cloudAccTbody');
         if (!data.accounts || !data.accounts.length) {
-          tb.innerHTML = '<tr><td colspan="5" class="muted">Belum ada akun cloud terdaftar.</td></tr>';
+          tb.innerHTML = '<tr><td colspan="6" class="muted">Belum ada akun cloud sesuai filter.</td></tr>';
           return;
         }
         tb.innerHTML = data.accounts.map((a) => {
           const stCls = a.is_disabled ? 'EXPIRED' : 'PAID';
           const stLbl = a.is_disabled ? 'DISABLED' : 'AKTIF';
-          const prov = a.google_sub ? 'Google' : 'Email';
+          const roleLbl = a.role || 'OWNER';
+          const edLbl = (a.edition_id || 'all').toUpperCase();
+          const licCls = a.license_state === 'ACTIVE' ? 'ACTIVE' : (a.license_state === 'TRIAL' ? 'TRIAL' : 'UNLINKED');
+          const expTxt = a.subscription_ends_at_unix ? new Date(a.subscription_ends_at_unix * 1000).toLocaleDateString('id-ID') : '-';
           return '<tr>' +
-            '<td><strong>' + esc(a.email) + '</strong> <span class="badge PENDING">' + prov + '</span><br/><span class="muted">' + esc(a.full_name) + '</span></td>' +
-            '<td>' + esc(a.store_name || '-') + '<br/><span class="muted">' + esc(a.business_mode) + '</span></td>' +
-            '<td>' + fmtTimeAgo(a.last_login_at_unix) + '</td>' +
-            '<td><span class="badge ' + stCls + '">' + stLbl + '</span></td>' +
+            '<td><strong>' + esc(a.email) + '</strong> <span class="badge PENDING">' + esc(roleLbl) + '</span><br/><span class="muted">' + esc(a.full_name) + (a.admin_notes ? ' · ' + esc(a.admin_notes) : '') + '</span></td>' +
+            '<td>' + esc(a.store_name || '-') + '<br/><span class="badge TRIAL">' + esc(edLbl) + '</span> <span class="muted">' + esc(a.business_mode) + '</span></td>' +
+            '<td><span class="badge ' + licCls + '">' + esc(a.license_tier || 'trial') + ' (' + esc(a.license_state || 'UNLINKED') + ')</span><br/><span class="muted">Exp: ' + expTxt + '</span></td>' +
+            '<td><strong>' + (a.active_sessions_count || 0) + '/' + (a.max_devices || 5) + '</strong> HP<br/><span class="muted">' + (a.outlet_count || 0) + '/' + (a.max_outlets || 3) + ' Outlet</span></td>' +
+            '<td><span class="badge ' + stCls + '">' + stLbl + '</span><br/><span class="muted">' + fmtTimeAgo(a.last_login_at_unix) + '</span></td>' +
             '<td>' +
-              '<button class="approve" style="background:' + (a.is_disabled ? '#134E3E' : '#b91c1c') + ';margin-right:6px" onclick="toggleCloudAccount(\'' + esc(a.account_id) + '\')">' + (a.is_disabled ? 'Aktifkan' : 'Blokir') + '</button>' +
-              '<button class="approve" style="background:#475569" onclick="revokeCloudSessions(\'' + esc(a.account_id) + '\')">Logout Semua</button>' +
+              '<button class="approve" style="margin-right:4px" onclick="openManageUserModal(\'' + esc(a.account_id) + '\')">Kelola</button>' +
+              '<button class="approve" style="background:' + (a.is_disabled ? '#134E3E' : '#b91c1c') + '" onclick="toggleCloudAccount(\'' + esc(a.account_id) + '\')">' + (a.is_disabled ? 'Aktifkan' : 'Blokir') + '</button>' +
             '</td>' +
           '</tr>';
         }).join('');
       } catch (_e) {}
+    }
+
+    function openCreateUserModal() {
+      document.getElementById('cuErr').textContent = '';
+      document.getElementById('createUserModal').classList.remove('hidden');
+    }
+    function closeCreateUserModal() {
+      document.getElementById('createUserModal').classList.add('hidden');
+    }
+    async function submitCreateUser(ev) {
+      ev.preventDefault();
+      const err = document.getElementById('cuErr');
+      err.textContent = '';
+      const ed = document.getElementById('cuEdition').value;
+      const modeMap = { umkm: 'PPOB_BRILINK', fnb: 'CAFE_FNB', kelontong: 'KELONTONG', retail: 'RETAIL', all: 'RETAIL' };
+      const tier = document.getElementById('cuTier').value;
+      const days = tier.includes('annual') ? 365 : 30;
+      const res = await fetch('/v1/admin/cloud-accounts', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('cuEmail').value.trim(),
+          password: document.getElementById('cuPass').value,
+          full_name: document.getElementById('cuName').value.trim(),
+          store_name: document.getElementById('cuStore').value.trim(),
+          edition_id: ed,
+          business_mode: modeMap[ed] || 'RETAIL',
+          max_outlets: Number(document.getElementById('cuMaxOutlets').value) || 3,
+          max_devices: Number(document.getElementById('cuMaxDevices').value) || 5,
+          admin_notes: document.getElementById('cuNotes').value.trim(),
+          grant_tier: tier || null,
+          grant_days: tier ? days : null,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        err.textContent = d.error || ('Gagal membuat akun (' + res.status + ')');
+        return;
+      }
+      closeCreateUserModal();
+      await Promise.all([loadCloudAccounts(), loadSecurityEvents()]);
+    }
+
+    async function openManageUserModal(accountId) {
+      currentManageAccountId = accountId;
+      document.getElementById('muMsg').innerHTML = '';
+      document.getElementById('muNewPass').value = '';
+      document.getElementById('manageUserModal').classList.remove('hidden');
+      const res = await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(accountId) + '/detail', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const d = await res.json();
+      const a = d.account;
+      document.getElementById('muTitle').textContent = a.email;
+      document.getElementById('muSub').textContent = 'Account: ' + a.account_id + ' · Tenant: ' + a.tenant_id;
+      document.getElementById('muName').value = a.full_name || '';
+      document.getElementById('muStore').value = a.store_name || '';
+      document.getElementById('muEdition').value = a.edition_id || 'all';
+      document.getElementById('muRole').value = a.role || 'OWNER';
+      document.getElementById('muMaxOutlets').value = a.max_outlets || 3;
+      document.getElementById('muMaxDevices').value = a.max_devices || 5;
+      document.getElementById('muNotes').value = a.admin_notes || '';
+
+      const sBox = document.getElementById('muSessionsBox');
+      if (!d.sessions || !d.sessions.length) {
+        sBox.innerHTML = '<span class="muted">Tidak ada sesi HP aktif.</span>';
+      } else {
+        sBox.innerHTML = d.sessions.map((s) =>
+          '<div class="row" style="justify-content:space-between;border-bottom:1px solid #eef2f0;padding:6px 0">' +
+            '<span><strong>' + esc(s.device_name || s.device_id) + '</strong> (' + esc(s.platform) + ') · <code>' + esc(s.device_id) + '</code></span>' +
+            '<button type="button" class="danger" onclick="revokeSingleSession(\'' + esc(a.account_id) + '\',\'' + esc(s.session_id) + '\')">Cabut Sesi</button>' +
+          '</div>'
+        ).join('');
+      }
+
+      const lBox = document.getElementById('muLicensesBox');
+      if (!d.licenses || !d.licenses.length) {
+        lBox.innerHTML = '<span class="muted">Belum ada record lisensi untuk tenant ini.</span>';
+      } else {
+        lBox.innerHTML = d.licenses.map((l) =>
+          '<div class="row" style="justify-content:space-between;border-bottom:1px solid #eef2f0;padding:6px 0">' +
+            '<span><code>' + esc(l.device_id) + '</code> · <strong>' + esc(l.tier) + '</strong> (' + esc(l.state) + ')</span>' +
+            '<button type="button" class="secondary" onclick="unbindDeviceHw(\'' + esc(l.device_id) + '\')">Unbind HW-ID</button>' +
+          '</div>'
+        ).join('');
+      }
+
+      const oBox = document.getElementById('muOutletsBox');
+      if (!d.outlets || !d.outlets.length) {
+        oBox.innerHTML = '<span class="muted">Belum ada merchant UMKM tersinkron.</span>';
+      } else {
+        oBox.innerHTML = d.outlets.map((o) =>
+          '<div style="padding:4px 0"><strong>' + esc(o.name) + '</strong> (<code>' + esc(o.outlet_id) + '</code>) · ' + o.entry_count + ' transaksi · sync ' + fmtTimeAgo(o.updated_at_unix) + '</div>'
+        ).join('');
+      }
+    }
+
+    function closeManageUserModal() {
+      document.getElementById('manageUserModal').classList.add('hidden');
+      currentManageAccountId = null;
+    }
+
+    async function submitUpdateUser(ev) {
+      ev.preventDefault();
+      if (!currentManageAccountId) return;
+      const ed = document.getElementById('muEdition').value;
+      const modeMap = { umkm: 'PPOB_BRILINK', fnb: 'CAFE_FNB', kelontong: 'KELONTONG', retail: 'RETAIL', all: 'RETAIL' };
+      const res = await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(currentManageAccountId), {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          full_name: document.getElementById('muName').value.trim(),
+          store_name: document.getElementById('muStore').value.trim(),
+          edition_id: ed,
+          business_mode: modeMap[ed] || 'RETAIL',
+          role: document.getElementById('muRole').value,
+          max_outlets: Number(document.getElementById('muMaxOutlets').value) || 3,
+          max_devices: Number(document.getElementById('muMaxDevices').value) || 5,
+          admin_notes: document.getElementById('muNotes').value.trim(),
+        }),
+      });
+      document.getElementById('muMsg').innerHTML = res.ok
+        ? '<div class="ok-msg">Profil &amp; kuota berhasil disimpan.</div>'
+        : '<div class="err">Gagal menyimpan perubahan.</div>';
+      await loadCloudAccounts();
+    }
+
+    async function submitGrantLicense() {
+      if (!currentManageAccountId) return;
+      const res = await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(currentManageAccountId) + '/license', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tier: document.getElementById('muLicTier').value,
+          duration_days: Number(document.getElementById('muLicDays').value) || 30,
+        }),
+      });
+      document.getElementById('muMsg').innerHTML = res.ok
+        ? '<div class="ok-msg">Lisensi berhasil diterapkan!</div>'
+        : '<div class="err">Gagal menerapkan lisensi.</div>';
+      await openManageUserModal(currentManageAccountId);
+      await loadCloudAccounts();
+    }
+
+    async function revokeSingleSession(accId, sessId) {
+      if (!confirm('Cabut sesi HP ini?')) return;
+      await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(accId) + '/sessions/' + encodeURIComponent(sessId) + '/revoke', { method: 'POST', credentials: 'same-origin' });
+      await openManageUserModal(accId);
+      await loadCloudAccounts();
+    }
+
+    async function unbindDeviceHw(deviceId) {
+      if (!confirm('Lepas ikatan HW-ID untuk perangkat ' + deviceId + '?')) return;
+      await fetch('/v1/admin/licenses/' + encodeURIComponent(deviceId) + '/unbind-device', { method: 'POST', credentials: 'same-origin' });
+      if (currentManageAccountId) await openManageUserModal(currentManageAccountId);
+    }
+
+    async function submitAdminResetPass() {
+      if (!currentManageAccountId) return;
+      const pw = document.getElementById('muNewPass').value;
+      if (pw.length < 8) { alert('Password baru minimal 8 karakter.'); return; }
+      if (!confirm('Reset password akun ini & logout semua HP-nya?')) return;
+      const res = await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(currentManageAccountId) + '/reset-password', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_password: pw }),
+      });
+      document.getElementById('muMsg').innerHTML = res.ok
+        ? '<div class="ok-msg">Password berhasil direset &amp; seluruh sesi dicabut.</div>'
+        : '<div class="err">Gagal mereset password.</div>';
+      document.getElementById('muNewPass').value = '';
+      await openManageUserModal(currentManageAccountId);
+    }
+
+    async function submitAdminDeleteAccount() {
+      if (!currentManageAccountId) return;
+      if (!confirm('PERINGATAN: Hapus permanen akun ini beserta semua sesinya?')) return;
+      const res = await fetch('/v1/admin/cloud-accounts/' + encodeURIComponent(currentManageAccountId), {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      if (res.ok) {
+        closeManageUserModal();
+        await Promise.all([loadCloudAccounts(), loadSecurityEvents()]);
+      }
     }
 
     async function toggleCloudAccount(id) {

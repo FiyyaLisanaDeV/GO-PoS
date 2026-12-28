@@ -36,7 +36,8 @@
         "shipping": false,
         "advancedAudit": true,
         "taxAssistant": true,
-        "kasbonHighlight": false
+        "kasbonHighlight": false,
+        "umkmAgent": false
       },
       "distribution": {
         "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos.fnb",
@@ -78,7 +79,8 @@
         "shipping": false,
         "advancedAudit": false,
         "taxAssistant": false,
-        "kasbonHighlight": true
+        "kasbonHighlight": true,
+        "umkmAgent": false
       },
       "distribution": {
         "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos.kelontong",
@@ -120,12 +122,56 @@
         "shipping": true,
         "advancedAudit": true,
         "taxAssistant": true,
-        "kasbonHighlight": false
+        "kasbonHighlight": false,
+        "umkmAgent": false
       },
       "distribution": {
         "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos.retail",
         "expManifestUrl": "https://exp.fiyya.cloud/releases/exp/retail/latest-exp.json",
         "expReleasesUrl": "https://exp.fiyya.cloud/releases/exp/retail/"
+      }
+    },
+    "umkm": {
+      "id": "umkm",
+      "appName": "GO UMKM",
+      "shortBadge": "UMKM",
+      "tagline": "Kasir PPOB, Tunai & Agen BRILink • Multi-Merchant & Multi-HP",
+      "description": "Aplikasi kasir offline-first untuk penjual PPOB dan Agen BRILink: buka/tutup kasir, dana masuk/keluar, QRIS statis, bukti foto bertimestamp, target dan sinkronisasi multi-merchant multi-HP.",
+      "logoPath": "/logo-umkm.png",
+      "android": {
+        "playStorePackageId": "cloud.fiyya.goumkm",
+        "sideloadPackageId": "com.fiyya.goumkm",
+        "expPackageId": "com.fiyya.goumkm.exp",
+        "oauthScheme": "goumkm"
+      },
+      "theme": {
+        "primary": "#0B4F8A",
+        "dark": "#073661",
+        "drawer": "#0D4375",
+        "accent": "#F59E0B",
+        "mint": "#E6F2FF"
+      },
+      "defaults": {
+        "businessMode": "PPOB_BRILINK",
+        "lockedBusinessMode": "PPOB_BRILINK",
+        "uiMode": "SIMPLE",
+        "taxType": "NONE",
+        "taxRatePct": 0,
+        "serviceChargePct": 0
+      },
+      "features": {
+        "fnb": false,
+        "wholesale": false,
+        "shipping": false,
+        "advancedAudit": false,
+        "taxAssistant": false,
+        "kasbonHighlight": true,
+        "umkmAgent": true
+      },
+      "distribution": {
+        "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.goumkm",
+        "expManifestUrl": "https://exp.fiyya.cloud/releases/exp/umkm/latest-exp.json",
+        "expReleasesUrl": "https://exp.fiyya.cloud/releases/exp/umkm/"
       }
     },
     "all": {
@@ -162,7 +208,8 @@
         "shipping": true,
         "advancedAudit": true,
         "taxAssistant": true,
-        "kasbonHighlight": true
+        "kasbonHighlight": true,
+        "umkmAgent": false
       },
       "distribution": {
         "playStoreUrl": "https://play.google.com/store/apps/details?id=cloud.fiyya.gopos",

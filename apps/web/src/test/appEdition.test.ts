@@ -11,7 +11,7 @@ const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 describe('config/editions.json & appEdition registry', () => {
   it('defines all required editions with valid hex themes and unique Android IDs & OAuth schemes', () => {
     expect(EDITIONS_REGISTRY.defaultEdition).toBe('all');
-    expect(ALL_EDITIONS.map((e) => e.id).sort()).toEqual(['all', 'fnb', 'kelontong', 'retail']);
+    expect(ALL_EDITIONS.map((e) => e.id).sort()).toEqual(['all', 'fnb', 'kelontong', 'retail', 'umkm']);
 
     const playIds = new Set<string>();
     const expIds = new Set<string>();
@@ -51,6 +51,8 @@ describe('config/editions.json & appEdition registry', () => {
     expect(resolveEdition('kelontong').defaults.lockedBusinessMode).toBe('KELONTONG');
     expect(resolveEdition('fnb').defaults.lockedBusinessMode).toBe('CAFE_FNB');
     expect(resolveEdition('retail').defaults.lockedBusinessMode).toBe('RETAIL');
+    expect(resolveEdition('umkm').defaults.lockedBusinessMode).toBe('PPOB_BRILINK');
+    expect(resolveEdition('umkm').features.umkmAgent).toBe(true);
     expect(resolveEdition('all').defaults.lockedBusinessMode).toBeNull();
     expect(() => resolveEdition('invalid_edition_typo')).toThrow(/tidak dikenal/i);
   });

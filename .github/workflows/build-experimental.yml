@@ -5,6 +5,17 @@ on:
     tags: ['exp-*']
   workflow_dispatch:
     inputs:
+      edition:
+        description: 'Edisi Experimental (umkm | fnb | kelontong | retail | all)'
+        required: false
+        default: 'umkm'
+        type: choice
+        options:
+          - umkm
+          - fnb
+          - kelontong
+          - retail
+          - all
       exp_version:
         description: 'Versi experimental (opsional, default dari apps/web/package.json)'
         required: false
@@ -21,18 +32,58 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    env:
-      VITE_APP_CHANNEL: experimental
-      VITE_UPDATE_MANIFEST_URL: https://exp.fiyya.cloud/releases/exp/latest-exp.json
-      VITE_RELEASES_PAGE_URL: https://exp.fiyya.cloud/releases/exp/
-      ANDROID_APP_ID: com.ariscaplastik.kasmini.pos.exp
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Resolve Edition Metadata from config/editions.json
+        env:
+          INPUT_EDITION: ${{ github.event.inputs.edition }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_EDITION" ]; then
+            EDITION="$INPUT_EDITION"
+          elif [[ "$REF_NAME" == exp-umkm-* ]]; then
+            EDITION="umkm"
+          elif [[ "$REF_NAME" == exp-fnb-* ]]; then
+            EDITION="fnb"
+          elif [[ "$REF_NAME" == exp-kelontong-* ]]; then
+            EDITION="kelontong"
+          elif [[ "$REF_NAME" == exp-retail-* ]]; then
+            EDITION="retail"
+          else
+            EDITION="all"
+          fi
+
+          APP_NAME="$(jq -r ".editions[\"$EDITION\"].appName" config/editions.json)"
+          EXP_PKG_ID="$(jq -r ".editions[\"$EDITION\"].android.expPackageId" config/editions.json)"
+          EXP_MANIFEST="$(jq -r ".editions[\"$EDITION\"].distribution.expManifestUrl" config/editions.json)"
+          EXP_RELEASES="$(jq -r ".editions[\"$EDITION\"].distribution.expReleasesUrl" config/editions.json)"
+
+          if [ -z "$APP_NAME" ] || [ "$APP_NAME" = "null" ]; then
+            echo "::error::Edition '$EDITION' tidak ditemukan di config/editions.json"
+            exit 1
+          fi
+
+          {
+            echo "APP_EDITION=$EDITION"
+            echo "VITE_APP_EDITION=$EDITION"
+            echo "VITE_APP_CHANNEL=experimental"
+            echo "VITE_DISTRIBUTION_CHANNEL=sideload"
+            echo "ANDROID_APP_ID=$EXP_PKG_ID"
+            echo "APP_DISPLAY_NAME=$APP_NAME"
+            echo "VITE_UPDATE_MANIFEST_URL=$EXP_MANIFEST"
+            echo "VITE_RELEASES_PAGE_URL=$EXP_RELEASES"
+          } >> "$GITHUB_ENV"
+
+          echo "Resolved edition=$EDITION appName=$APP_NAME package=$EXP_PKG_ID"
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -40,6 +91,9 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
       - name: Configure Android NDK environment
         run: |
           NDK_DIR=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
@@ -55,19 +109,17 @@ jobs:
       - name: Install Linux WebKit deps for Tauri check
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf zip rsync
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf zip rsync jq
       - run: pnpm install
-      - run: pnpm test:web
-      - run: pnpm build:web
-      - run: cargo test -p pos-core -p pos-db
-
-      - name: Set Android Experimental app_name (GO PoS EXP)
-        run: |
-          STRINGS_XML="src-tauri/gen/android/app/src/main/res/values/strings.xml"
-          if [ -f "$STRINGS_XML" ]; then
-            sed -i 's|<string name="app_name">.*</string>|<string name="app_name">GO PoS EXP</string>|g' "$STRINGS_XML"
-            sed -i 's|<string name="main_activity_title">.*</string>|<string name="main_activity_title">GO PoS EXP</string>|g' "$STRINGS_XML"
-          fi
+      - name: Run Web Unit & UI Tests
+        env:
+          VITE_APP_EDITION: all
+          VITE_DISTRIBUTION_CHANNEL: sideload
+        run: pnpm test:web
+      - name: Build Web Bundle for Edition
+        run: pnpm build:web
+      - name: Run Rust Core, DB & License Server Tests
+        run: cargo test -p pos-core -p pos-db -p license-server
 
       - name: Configure Android Release Signing
         env:
@@ -90,7 +142,7 @@ jobs:
               -keypass "gopos-exp-2026" \
               -alias "gopos-exp" \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=GO PoS EXP, OU=POS, O=GO PoS, L=Indonesia, C=ID"
+              -dname "CN=GO UMKM EXP, OU=POS, O=GO PoS, L=Indonesia, C=ID"
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/gopos-exp-fallback.jks" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=gopos-exp-2026" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_ALIAS=gopos-exp" >> "$GITHUB_ENV"
@@ -112,21 +164,26 @@ jobs:
 
           PKG_VER="$(node -p "require('./apps/web/package.json').version")"
           EXP_VER="${INPUT_VER:-$PKG_VER}"
+          EXP_VER="${EXP_VER#exp-${APP_EDITION}-}"
           EXP_VER="${EXP_VER#exp-}"
           EXP_VER="${EXP_VER#v}"
-          BASE_URL="https://exp.fiyya.cloud/releases/exp"
+          BASE_URL="${VITE_RELEASES_PAGE_URL%/}"
 
           APK_SRC="$(find src-tauri/gen/android/app/build/outputs/apk/universal/release -maxdepth 1 -name '*.apk' | head -n 1)"
           if [ -z "$APK_SRC" ]; then
             echo "::error::Experimental APK not found!"
             exit 1
           fi
-          cp "$APK_SRC" "exp-upload/app-universal-experimental.apk"
-          APK_SHA="$(sha256sum exp-upload/app-universal-experimental.apk | awk '{print $1}')"
-          APK_SIZE="$(stat -c%s exp-upload/app-universal-experimental.apk)"
-          echo "$APK_SHA" > "exp-upload/app-universal-experimental.apk.sha256"
+          APK_NAME="app-${APP_EDITION}-experimental.apk"
+          if [ "$APP_EDITION" = "all" ]; then
+            APK_NAME="app-universal-experimental.apk"
+          fi
+          cp "$APK_SRC" "exp-upload/${APK_NAME}"
+          APK_SHA="$(sha256sum "exp-upload/${APK_NAME}" | awk '{print $1}')"
+          APK_SIZE="$(stat -c%s "exp-upload/${APK_NAME}")"
+          echo "$APK_SHA" > "exp-upload/${APK_NAME}.sha256"
 
-          PATCH_ZIP="web-patch-exp-${EXP_VER}.zip"
+          PATCH_ZIP="web-patch-${APP_EDITION}-exp-${EXP_VER}.zip"
           (cd apps/web/dist && zip -r -9 "../../../exp-upload/${PATCH_ZIP}" .)
           PATCH_SHA="$(sha256sum "exp-upload/${PATCH_ZIP}" | awk '{print $1}')"
           PATCH_SIZE="$(stat -c%s "exp-upload/${PATCH_ZIP}")"
@@ -137,7 +194,7 @@ jobs:
             NOTES="$(git log -n 5 --pretty=format:'- %s')"
           fi
 
-          EXP_VER="$EXP_VER" BASE_URL="$BASE_URL" \
+          EXP_VER="$EXP_VER" BASE_URL="$BASE_URL" APK_NAME="$APK_NAME" \
           APK_SHA="$APK_SHA" APK_SIZE="$APK_SIZE" \
           PATCH_ZIP="$PATCH_ZIP" PATCH_SHA="$PATCH_SHA" PATCH_SIZE="$PATCH_SIZE" \
           NOTES="$NOTES" \
@@ -147,10 +204,11 @@ jobs:
             const base = process.env.BASE_URL;
             const manifest = {
               version: ver,
+              edition: process.env.APP_EDITION,
               channel: "experimental",
               pub_date: new Date().toISOString(),
               mandatory: false,
-              notes: `## GO PoS EXP v${ver}\n${process.env.NOTES}`,
+              notes: `## ${process.env.APP_DISPLAY_NAME} EXP v${ver}\n${process.env.NOTES}`,
               web_patch: {
                 version: ver,
                 min_native_version: ver,
@@ -159,7 +217,7 @@ jobs:
                 size_bytes: Number(process.env.PATCH_SIZE)
               },
               android: {
-                url: `${base}/app-universal-experimental.apk`,
+                url: `${base}/${process.env.APK_NAME}`,
                 sha256: process.env.APK_SHA,
                 size_bytes: Number(process.env.APK_SIZE)
               }
@@ -168,7 +226,7 @@ jobs:
           '
           cat exp-upload/latest-exp.json
 
-      - name: Deploy Experimental Artifacts to Self-Hosted VPS (exp.fiyya.cloud)
+      - name: Deploy Experimental Artifacts & License Server to VPS (exp.fiyya.cloud)
         env:
           VPS_EXP_HOST: ${{ secrets.VPS_EXP_HOST }}
           VPS_EXP_USER: ${{ secrets.VPS_EXP_USER }}
@@ -182,13 +240,42 @@ jobs:
           printf '%s\n' "$VPS_EXP_SSH_KEY" > ~/.ssh/vps_exp_key
           chmod 600 ~/.ssh/vps_exp_key
           ssh-keyscan -H "$VPS_EXP_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          TARGET_DIR="/srv/gopos-releases/exp/${APP_EDITION}"
+          if [ "$APP_EDITION" = "all" ]; then
+            TARGET_DIR="/srv/gopos-releases/exp"
+          fi
+          ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new \
+            "${VPS_EXP_USER}@${VPS_EXP_HOST}" "mkdir -p ${TARGET_DIR}"
           rsync -avz -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
-            exp-upload/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:/srv/gopos-releases/exp/"
-          echo "Uploaded Experimental artifacts to https://${VPS_EXP_HOST}/releases/exp/"
+            exp-upload/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:${TARGET_DIR}/"
+          echo "Uploaded Experimental artifacts to ${VITE_RELEASES_PAGE_URL}"
+
+          # Sinkronisasi & rebuild license-server (Centralized Account Management + /v1/umkm/*) bila direktori repo VPS tersedia
+          VPS_REPO_DIR=$(ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new \
+            "${VPS_EXP_USER}@${VPS_EXP_HOST}" \
+            'for d in /srv/gopos /opt/gopos-exp /root/GO-PoS "$HOME/GO-PoS"; do if [ -f "$d/deploy/vps-experimental/docker-compose.yml" ]; then echo "$d"; break; fi; done')
+          if [ -n "$VPS_REPO_DIR" ]; then
+            echo "Deploying updated license-server to ${VPS_REPO_DIR}..."
+            rsync -avz -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
+              Cargo.toml Cargo.lock "${VPS_EXP_USER}@${VPS_EXP_HOST}:${VPS_REPO_DIR}/"
+            rsync -avz --delete -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
+              config/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:${VPS_REPO_DIR}/config/"
+            rsync -avz --delete -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
+              crates/pos-core/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:${VPS_REPO_DIR}/crates/pos-core/"
+            rsync -avz --delete -e "ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new" \
+              services/license-server/ "${VPS_EXP_USER}@${VPS_EXP_HOST}:${VPS_REPO_DIR}/services/license-server/"
+            ssh -i ~/.ssh/vps_exp_key -o StrictHostKeyChecking=accept-new \
+              "${VPS_EXP_USER}@${VPS_EXP_HOST}" \
+              "cd '${VPS_REPO_DIR}/deploy/vps-experimental' && docker compose up -d --build license-server"
+            echo "license-server rebuilt and restarted on VPS."
+          else
+            echo "::notice::Direktori docker-compose VPS tidak ditemukan di path standar; lewati auto-rebuild license-server."
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
-          name: gopos-experimental-android
+          name: gopos-experimental-${{ env.APP_EDITION }}
           path: exp-upload/*
 
       - name: Publish GitHub Pre-Release (on exp-* tag only)
@@ -201,7 +288,7 @@ jobs:
             gh release upload "$TAG" exp-upload/* --clobber
           else
             gh release create "$TAG" exp-upload/* \
-              --title "GO PoS EXP (${TAG})" \
-              --notes "Build Experimental terisolasi (side-by-side \`com.ariscaplastik.kasmini.pos.exp\`). Unduhan utama tersedia di https://exp.fiyya.cloud/releases/exp/." \
+              --title "${APP_DISPLAY_NAME} EXP (${TAG})" \
+              --notes "Build Experimental terisolasi (side-by-side \`${ANDROID_APP_ID}\`). Unduhan utama tersedia di ${VITE_RELEASES_PAGE_URL}." \
               --prerelease
           fi

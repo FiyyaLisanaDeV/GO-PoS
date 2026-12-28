@@ -62,7 +62,7 @@ fn generate_session_token() -> String {
     format!("gps_{}_{}", ulid::Ulid::generate(), ulid::Ulid::generate())
 }
 
-fn validate_email(raw: &str) -> Result<String, DomainError> {
+pub(crate) fn validate_email(raw: &str) -> Result<String, DomainError> {
     let email = raw.trim().to_ascii_lowercase();
     if email.len() < 5 || email.len() > 160 || !email.contains('@') || !email.contains('.') {
         return Err(DomainError::Validation(
@@ -83,7 +83,40 @@ fn extract_bearer_token(headers: &HeaderMap) -> Option<String> {
     }
 }
 
-async fn authenticate_session(
+pub(crate) fn normalize_business_mode(raw: Option<&str>) -> String {
+    match raw.map(|s| s.trim().to_ascii_uppercase()).as_deref() {
+        Some("CAFE_FNB") => "CAFE_FNB".to_string(),
+        Some("KELONTONG") => "KELONTONG".to_string(),
+        Some("PPOB_BRILINK") => "PPOB_BRILINK".to_string(),
+        _ => "RETAIL".to_string(),
+    }
+}
+
+pub(crate) fn normalize_edition_id(raw: Option<&str>, business_mode: &str) -> String {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("umkm") => "umkm".to_string(),
+        Some("fnb") => "fnb".to_string(),
+        Some("kelontong") => "kelontong".to_string(),
+        Some("retail") => "retail".to_string(),
+        Some("all") => "all".to_string(),
+        _ => match business_mode {
+            "PPOB_BRILINK" => "umkm".to_string(),
+            "CAFE_FNB" => "fnb".to_string(),
+            "KELONTONG" => "kelontong".to_string(),
+            _ => "all".to_string(),
+        },
+    }
+}
+
+pub(crate) fn normalize_role(raw: Option<&str>) -> String {
+    match raw.map(|s| s.trim().to_ascii_uppercase()).as_deref() {
+        Some("SUPERVISOR") => "SUPERVISOR".to_string(),
+        Some("CASHIER") => "CASHIER".to_string(),
+        _ => "OWNER".to_string(),
+    }
+}
+
+pub(crate) async fn authenticate_session(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(CloudSessionRecord, CloudAccountRecord), ApiError> {
@@ -127,6 +160,11 @@ pub struct AuthAccountView {
     pub store_name: String,
     pub business_mode: String,
     pub tenant_id: String,
+    pub role: String,
+    pub assigned_outlet_id: Option<String>,
+    pub edition_id: String,
+    pub max_outlets: i64,
+    pub max_devices: i64,
     pub has_password: bool,
     pub has_google: bool,
     pub email_verified: bool,
@@ -141,6 +179,11 @@ impl From<&CloudAccountRecord> for AuthAccountView {
             store_name: a.store_name.clone(),
             business_mode: a.business_mode.clone(),
             tenant_id: a.tenant_id.clone(),
+            role: a.role.clone(),
+            assigned_outlet_id: a.assigned_outlet_id.clone(),
+            edition_id: a.edition_id.clone(),
+            max_outlets: a.max_outlets,
+            max_devices: a.max_devices,
             has_password: a.password_hash.is_some(),
             has_google: a.google_sub.is_some(),
             email_verified: a.email_verified,
@@ -323,10 +366,8 @@ pub async fn signup(
     } else {
         req.store_name.trim().to_string()
     };
-    let business_mode = match req.business_mode.as_deref() {
-        Some("CAFE_FNB") => "CAFE_FNB".to_string(),
-        _ => "RETAIL".to_string(),
-    };
+    let business_mode = normalize_business_mode(req.business_mode.as_deref());
+    let edition_id = normalize_edition_id(None, &business_mode);
 
     let account = CloudAccountRecord {
         account_id: format!("acc_{}", ulid::Ulid::generate()),
@@ -337,6 +378,12 @@ pub async fn signup(
         store_name,
         business_mode,
         tenant_id: format!("ten_{}", ulid::Ulid::generate()),
+        role: "OWNER".to_string(),
+        assigned_outlet_id: None,
+        edition_id,
+        max_outlets: 3,
+        max_devices: 5,
+        admin_notes: String::new(),
         email_verified: false,
         is_disabled: false,
         last_login_at_unix: now,
@@ -419,6 +466,15 @@ pub async fn login(
         return Err(ApiError(DomainError::Unauthorized(
             "Email atau kata sandi salah.".into(),
         )));
+    }
+
+    let active_sessions = state.db.list_active_sessions_for_account(&account.account_id, now).await?;
+    let already_on_device = active_sessions.iter().any(|s| s.device_id == device_id);
+    if !already_on_device && (active_sessions.len() as i64) >= account.max_devices.max(1) {
+        return Err(ApiError(DomainError::Forbidden(format!(
+            "Batas perangkat aktif ({} HP) untuk akun ini sudah penuh. Keluar dari perangkat lama atau hubungi admin.",
+            account.max_devices
+        ))));
     }
 
     let platform = if req.platform.trim().is_empty() {
@@ -623,6 +679,12 @@ pub async fn google_callback(
                     store_name: format!("Toko {display_name}"),
                     business_mode: "RETAIL".to_string(),
                     tenant_id: format!("ten_{}", ulid::Ulid::generate()),
+                    role: "OWNER".to_string(),
+                    assigned_outlet_id: None,
+                    edition_id: "all".to_string(),
+                    max_outlets: 3,
+                    max_devices: 5,
+                    admin_notes: String::new(),
                     email_verified: guser.email_verified.unwrap_or(true),
                     is_disabled: false,
                     last_login_at_unix: now,
@@ -892,8 +954,9 @@ pub async fn update_profile(
         account.store_name = store.to_string();
     }
     if let Some(mode) = req.business_mode.as_deref() {
-        if mode == "CAFE_FNB" || mode == "RETAIL" {
-            account.business_mode = mode.to_string();
+        let up = mode.trim().to_ascii_uppercase();
+        if matches!(up.as_str(), "CAFE_FNB" | "KELONTONG" | "RETAIL" | "PPOB_BRILINK") {
+            account.business_mode = up;
         }
     }
     state

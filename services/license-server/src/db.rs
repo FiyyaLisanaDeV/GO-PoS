@@ -288,6 +288,7 @@ impl LicenseDb {
             }
         }
         self.migrate_auth_tables().await?;
+        crate::umkm_sync::init_umkm_tables(self).await?;
         Ok(())
     }
 
@@ -1286,6 +1287,138 @@ fn decode_sqlite_install(r: &sqlx::sqlite::SqliteRow) -> InstallRecord {
         first_seen_unix: r.get("first_seen_unix"),
         last_seen_unix: r.get("last_seen_unix"),
         ping_count: r.get("ping_count"),
+    }
+}
+
+impl LicenseDb {
+    pub async fn list_licenses_by_tenant(&self, tenant_id: &str) -> DomainResult<Vec<LicenseRecord>> {
+        let sql = "SELECT license_id, tenant_id, store_name, device_id, tier, state, subscription_ends_at_unix, grace_ends_at_unix, created_at_unix, updated_at_unix FROM licenses WHERE tenant_id = $1 ORDER BY updated_at_unix DESC";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                let rows = sqlx::query(sql)
+                    .bind(tenant_id)
+                    .fetch_all(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                rows.iter().map(decode_pg_license).collect()
+            }
+            LicenseDb::Sqlite(pool) => {
+                let rows = sqlx::query(sql)
+                    .bind(tenant_id)
+                    .fetch_all(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+                rows.iter().map(decode_sqlite_license).collect()
+            }
+        }
+    }
+
+    pub async fn admin_grant_license(
+        &self,
+        tenant_id: &str,
+        store_name: &str,
+        device_id: &str,
+        tier: SubscriptionTier,
+        state: LicenseState,
+        duration_days: i64,
+        now_unix: i64,
+    ) -> DomainResult<LicenseRecord> {
+        let secs = duration_days.max(1) * 24 * 3600;
+        let sub_ends = now_unix + secs;
+        let grace_ends = sub_ends + 3 * 24 * 3600;
+
+        if let Some(mut existing) = self.find_license_by_device(device_id).await? {
+            let base = if existing.subscription_ends_at_unix > now_unix && state == LicenseState::Active {
+                existing.subscription_ends_at_unix
+            } else {
+                now_unix
+            };
+            existing.tier = tier;
+            existing.state = state;
+            existing.store_name = store_name.to_string();
+            existing.subscription_ends_at_unix = base + secs;
+            existing.grace_ends_at_unix = existing.subscription_ends_at_unix + 3 * 24 * 3600;
+            existing.updated_at_unix = now_unix;
+            let sql = "UPDATE licenses SET tier = $1, state = $2, store_name = $3, subscription_ends_at_unix = $4, grace_ends_at_unix = $5, updated_at_unix = $6 WHERE license_id = $7";
+            match self {
+                LicenseDb::Postgres(pool) => {
+                    sqlx::query(sql)
+                        .bind(existing.tier.as_str())
+                        .bind(existing.state.as_str())
+                        .bind(&existing.store_name)
+                        .bind(existing.subscription_ends_at_unix)
+                        .bind(existing.grace_ends_at_unix)
+                        .bind(existing.updated_at_unix)
+                        .bind(&existing.license_id)
+                        .execute(pool)
+                        .await
+                        .map_err(|e| DomainError::Database(e.to_string()))?;
+                }
+                LicenseDb::Sqlite(pool) => {
+                    sqlx::query(sql)
+                        .bind(existing.tier.as_str())
+                        .bind(existing.state.as_str())
+                        .bind(&existing.store_name)
+                        .bind(existing.subscription_ends_at_unix)
+                        .bind(existing.grace_ends_at_unix)
+                        .bind(existing.updated_at_unix)
+                        .bind(&existing.license_id)
+                        .execute(pool)
+                        .await
+                        .map_err(|e| DomainError::Database(e.to_string()))?;
+                }
+            }
+            return Ok(existing);
+        }
+
+        let rec = LicenseRecord {
+            license_id: format!("lic_{}", ulid::Ulid::generate()),
+            tenant_id: tenant_id.to_string(),
+            store_name: store_name.to_string(),
+            device_id: device_id.to_string(),
+            tier,
+            state,
+            subscription_ends_at_unix: sub_ends,
+            grace_ends_at_unix: grace_ends,
+            created_at_unix: now_unix,
+            updated_at_unix: now_unix,
+        };
+        let sql = "INSERT INTO licenses (license_id, tenant_id, store_name, device_id, tier, state, subscription_ends_at_unix, grace_ends_at_unix, created_at_unix, updated_at_unix) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)";
+        match self {
+            LicenseDb::Postgres(pool) => {
+                sqlx::query(sql)
+                    .bind(&rec.license_id)
+                    .bind(&rec.tenant_id)
+                    .bind(&rec.store_name)
+                    .bind(&rec.device_id)
+                    .bind(rec.tier.as_str())
+                    .bind(rec.state.as_str())
+                    .bind(rec.subscription_ends_at_unix)
+                    .bind(rec.grace_ends_at_unix)
+                    .bind(rec.created_at_unix)
+                    .bind(rec.updated_at_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+            LicenseDb::Sqlite(pool) => {
+                sqlx::query(sql)
+                    .bind(&rec.license_id)
+                    .bind(&rec.tenant_id)
+                    .bind(&rec.store_name)
+                    .bind(&rec.device_id)
+                    .bind(rec.tier.as_str())
+                    .bind(rec.state.as_str())
+                    .bind(rec.subscription_ends_at_unix)
+                    .bind(rec.grace_ends_at_unix)
+                    .bind(rec.created_at_unix)
+                    .bind(rec.updated_at_unix)
+                    .execute(pool)
+                    .await
+                    .map_err(|e| DomainError::Database(e.to_string()))?;
+            }
+        }
+        Ok(rec)
     }
 }
 

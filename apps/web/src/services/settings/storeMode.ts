@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EDITION_META } from '../../config/appEdition';
 
-export type BusinessMode = 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
+export type BusinessMode = 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | 'PPOB_BRILINK';
 export type UiMode = 'SIMPLE' | 'FULL';
 export type TaxType = 'NONE' | 'PPN' | 'PB1';
 export type OrderType = 'DINE_IN' | 'TAKE_AWAY' | 'DELIVERY';
@@ -76,14 +76,28 @@ export const DEFAULT_CAFE_FNB_CONFIG: StoreModeConfig = {
   cupStickerSize: '50x30',
 };
 
+export const DEFAULT_PPOB_BRILINK_CONFIG: StoreModeConfig = {
+  businessMode: 'PPOB_BRILINK',
+  uiMode: 'SIMPLE',
+  taxType: 'NONE',
+  taxRatePct: 0,
+  taxInclusive: false,
+  serviceChargePct: 0,
+  serviceChargeDineInOnly: false,
+  taxOnServiceCharge: true,
+  cupStickerSize: '50x30',
+};
+
 function defaultConfigForCurrentEdition(): StoreModeConfig {
   const d = EDITION_META.defaults;
   const base =
     d.businessMode === 'CAFE_FNB'
       ? DEFAULT_CAFE_FNB_CONFIG
-      : d.businessMode === 'KELONTONG'
-        ? DEFAULT_KELONTONG_CONFIG
-        : DEFAULT_RETAIL_CONFIG;
+      : d.businessMode === 'PPOB_BRILINK'
+        ? DEFAULT_PPOB_BRILINK_CONFIG
+        : d.businessMode === 'KELONTONG'
+          ? DEFAULT_KELONTONG_CONFIG
+          : DEFAULT_RETAIL_CONFIG;
   return {
     ...base,
     businessMode: d.businessMode,
@@ -109,9 +123,11 @@ export function loadStoreModeConfig(storeId?: string | null): StoreModeConfig {
     const parsedMode: BusinessMode =
       parsed.businessMode === 'CAFE_FNB'
         ? 'CAFE_FNB'
-        : parsed.businessMode === 'KELONTONG'
-          ? 'KELONTONG'
-          : 'RETAIL';
+        : parsed.businessMode === 'PPOB_BRILINK'
+          ? 'PPOB_BRILINK'
+          : parsed.businessMode === 'KELONTONG'
+            ? 'KELONTONG'
+            : 'RETAIL';
     const businessMode = lockedMode ?? parsedMode;
     return {
       businessMode,
@@ -173,6 +189,9 @@ export function createBusinessPreset(
 ): StoreModeConfig {
   if (businessMode === 'CAFE_FNB') {
     return { ...DEFAULT_CAFE_FNB_CONFIG, uiMode };
+  }
+  if (businessMode === 'PPOB_BRILINK') {
+    return { ...DEFAULT_PPOB_BRILINK_CONFIG, uiMode };
   }
   if (businessMode === 'KELONTONG') {
     return { ...DEFAULT_KELONTONG_CONFIG, uiMode };

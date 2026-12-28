@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { OnboardingModal } from './components/OnboardingModal';
+import { OnlineProfileGate } from './components/OnlineProfileGate';
 import { LoginPage } from './features/auth/LoginPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { CashierPage } from './features/pos-cashier/CashierPage';
@@ -14,6 +15,15 @@ import { runRegisteredBackHandlers } from './utils/androidBack';
 import { canUser } from './utils/format';
 
 // Lazy-load secondary and chart-heavy modules to keep initial Android WebView bundle fast
+const UmkmDeskPage = lazy(() =>
+  import('./features/umkm/UmkmDeskPage').then((m) => ({ default: m.UmkmDeskPage })),
+);
+const UmkmRecapShiftPage = lazy(() =>
+  import('./features/umkm/UmkmRecapShiftPage').then((m) => ({ default: m.UmkmRecapShiftPage })),
+);
+const UmkmSettingsPage = lazy(() =>
+  import('./features/umkm/UmkmSettingsPage').then((m) => ({ default: m.UmkmSettingsPage })),
+);
 const CostingEnginePage = lazy(() =>
   import('./features/costing/CostingEnginePage').then((m) => ({ default: m.CostingEnginePage })),
 );
@@ -177,6 +187,24 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+    );
+  }
+
+  if (EDITION_META.features.umkmAgent) {
+    return (
+      <OnlineProfileGate>
+        <AppShell drawerOpen={mobileDrawerOpen} onCloseDrawer={() => setMobileDrawerOpen(false)}>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              <Route path="/" element={<UmkmDeskPage />} />
+              <Route path="/umkm-recap" element={<UmkmRecapShiftPage />} />
+              <Route path="/umkm-catalog" element={<UmkmSettingsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </AppShell>
+      </OnlineProfileGate>
     );
   }
 

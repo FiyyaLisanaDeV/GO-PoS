@@ -1,7 +1,7 @@
 import editionsRegistry from '../../../../config/editions.json';
 
-export type AppEditionId = 'fnb' | 'kelontong' | 'retail' | 'all';
-export type EditionBusinessMode = 'KELONTONG' | 'RETAIL' | 'CAFE_FNB';
+export type AppEditionId = 'fnb' | 'kelontong' | 'retail' | 'umkm' | 'all';
+export type EditionBusinessMode = 'KELONTONG' | 'RETAIL' | 'CAFE_FNB' | 'PPOB_BRILINK';
 export type EditionUiMode = 'SIMPLE' | 'FULL';
 export type EditionTaxType = 'NONE' | 'PPN' | 'PB1';
 
@@ -36,6 +36,7 @@ export interface EditionFeaturesConfig {
   advancedAudit: boolean;
   taxAssistant: boolean;
   kasbonHighlight: boolean;
+  umkmAgent?: boolean;
 }
 
 export interface EditionDistributionConfig {

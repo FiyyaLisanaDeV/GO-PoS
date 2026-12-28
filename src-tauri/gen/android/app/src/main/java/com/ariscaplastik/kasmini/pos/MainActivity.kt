@@ -8,6 +8,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -45,6 +47,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -59,6 +62,9 @@ class MainActivity : TauriActivity() {
   private val activePrintWebViews = mutableSetOf<WebView>()
   private val mainHandler = Handler(Looper.getMainLooper())
   private lateinit var btPermissionLauncher: ActivityResultLauncher<Array<String>>
+  private lateinit var cameraPermissionLauncher: ActivityResultLauncher<String>
+  private lateinit var takePictureLauncher: ActivityResultLauncher<Uri>
+  private var pendingProofPhotoFile: File? = null
 
   // Override Tauri's default immediate-exit back navigation with smart modal/route + exit confirmation
   override val handleBackNavigation: Boolean = false
@@ -71,7 +77,8 @@ class MainActivity : TauriActivity() {
 
   private fun handleOAuthDeepLink(intent: Intent?) {
     val data = intent?.data ?: return
-    if (data.scheme == "gopos" && data.host == "auth") {
+    val scheme = data.scheme?.lowercase().orEmpty()
+    if ((scheme == "gopos" || scheme.startsWith("gopos-") || scheme == "goumkm") && data.host == "auth") {
       val ticket = data.getQueryParameter("ticket")?.trim()
       if (!ticket.isNullOrEmpty()) {
         pendingOAuthTicket = ticket
@@ -138,7 +145,62 @@ class MainActivity : TauriActivity() {
     }, 60_000L)
   }
 
+  private fun dispatchProofPhotoResult(ok: Boolean, dataUrl: String? = null, error: String? = null) {
+    val payload = JSONObject().apply {
+      put("ok", ok)
+      if (dataUrl != null) put("dataUrl", dataUrl)
+      if (error != null) put("error", error)
+    }.toString()
+    mainHandler.post {
+      val wv = appWebView ?: return@post
+      if (isFinishing || isDestroyed) return@post
+      try {
+        wv.evaluateJavascript(
+          "window.dispatchEvent(new CustomEvent('gopos:proof-photo-captured', { detail: $payload }));",
+          null
+        )
+      } catch (_: Exception) {
+        // Ignore if WebView is detaching
+      }
+    }
+  }
+
+  private fun launchProofCameraCapture() {
+    try {
+      val outFile = File(sharedCacheDir(), "proof_capture_${System.currentTimeMillis()}.jpg")
+      pendingProofPhotoFile = outFile
+      val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", outFile)
+      takePictureLauncher.launch(uri)
+    } catch (e: Exception) {
+      pendingProofPhotoFile = null
+      dispatchProofPhotoResult(false, error = e.message ?: "Gagal membuka kamera")
+    }
+  }
+
   private inner class AriscaNativeBridge {
+    @JavascriptInterface
+    fun hasNativeCameraCapture(): Boolean = true
+
+    @JavascriptInterface
+    fun captureProofPhoto(): Boolean {
+      mainHandler.post {
+        val granted = ContextCompat.checkSelfPermission(
+          this@MainActivity,
+          Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+          launchProofCameraCapture()
+        } else {
+          try {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+          } catch (e: Exception) {
+            dispatchProofPhotoResult(false, error = e.message ?: "Izin kamera gagal diminta")
+          }
+        }
+      }
+      return true
+    }
+
     @JavascriptInterface
     fun getHardwareDeviceId(): String {
       return try {
@@ -746,6 +808,54 @@ class MainActivity : TauriActivity() {
       ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
       // Handled asynchronously; user can immediately tap "Pindai Ulang Printer"
+    }
+
+    cameraPermissionLauncher = registerForActivityResult(
+      ActivityResultContracts.RequestPermission()
+    ) { granted ->
+      if (granted) {
+        launchProofCameraCapture()
+      } else {
+        dispatchProofPhotoResult(false, error = "Izin kamera ditolak")
+      }
+    }
+
+    takePictureLauncher = registerForActivityResult(
+      ActivityResultContracts.TakePicture()
+    ) { success ->
+      val file = pendingProofPhotoFile
+      pendingProofPhotoFile = null
+      if (!success || file == null || !file.exists()) {
+        file?.delete()
+        dispatchProofPhotoResult(false, error = "Pengambilan foto dibatalkan")
+        return@registerForActivityResult
+      }
+      Thread {
+        try {
+          val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+          BitmapFactory.decodeFile(file.absolutePath, bounds)
+          var sample = 1
+          val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+          while (maxDim / sample > 1280) {
+            sample *= 2
+          }
+          val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+          val bmp = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+          if (bmp == null) {
+            dispatchProofPhotoResult(false, error = "Gagal membaca hasil foto")
+          } else {
+            val baos = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 78, baos)
+            bmp.recycle()
+            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+            dispatchProofPhotoResult(true, dataUrl = "data:image/jpeg;base64,$b64")
+          }
+        } catch (e: Exception) {
+          dispatchProofPhotoResult(false, error = e.message ?: "Gagal memproses foto")
+        } finally {
+          file.delete()
+        }
+      }.start()
     }
 
     enableEdgeToEdge(
