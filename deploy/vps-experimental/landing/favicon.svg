@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#134E3E" />
+      <stop offset="100%" stop-color="#0B2E24" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#5CC98D" stroke-opacity="0.32" stroke-width="1.5" />
+
+  <!-- Letter F (Fiyya) - Crisp White -->
+  <path d="M14 17 H30.5 V22.5 H20.5 V29 H28.5 V34.5 H20.5 V47 H14 Z" fill="#FFFFFF" />
+
+  <!-- Letter L (Lisa) - Mint Emerald -->
+  <path d="M35.5 17 H42 V41.2 H50.5 V47 H35.5 Z" fill="#5CC98D" />
+
+  <!-- Uniting Gold Spark (&) bridging F & L -->
+  <path d="M32 23.5 L35.2 28 L32 32.5 L28.8 28 Z" fill="url(#gold)" />
+</svg>
