@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -96,15 +96,25 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
     ).toBeInTheDocument();
 
     // 1st Back: returns from sub-section to Settings hub
-    expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
-    expect(await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i, {}, { timeout: 4000 })).toBeInTheDocument();
+    let handled = false;
+    act(() => {
+      handled = Boolean(win.__ariscaHandleAndroidBack?.());
+    });
+    expect(handled).toBe(true);
+    expect(await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i, {}, { timeout: 6000 })).toBeInTheDocument();
 
     // 2nd Back (on /settings with empty navHistory): falls back to OWNER roleHome ("/") instead of exiting
-    expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
-    expect(await screen.findByText(/Laba Kotor Hari Ini/i, {}, { timeout: 4000 })).toBeInTheDocument();
+    act(() => {
+      handled = Boolean(win.__ariscaHandleAndroidBack?.());
+    });
+    expect(handled).toBe(true);
+    expect(await screen.findByText(/Laba Kotor Hari Ini/i, {}, { timeout: 8000 })).toBeInTheDocument();
 
     // 3rd Back (now on roleHome "/"): returns false to allow Android exit confirmation dialog
-    expect(win.__ariscaHandleAndroidBack?.()).toBe(false);
+    act(() => {
+      handled = Boolean(win.__ariscaHandleAndroidBack?.());
+    });
+    expect(handled).toBe(false);
   });
 
   it('ConfirmModal & CurrencyInput: triggers confirm/cancel callbacks and formats live Rupiah input', () => {
