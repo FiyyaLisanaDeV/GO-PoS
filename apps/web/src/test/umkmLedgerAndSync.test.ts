@@ -76,8 +76,46 @@ describe('GO UMKM Ledger, Multi-HP Sync, Proof Photo & Mandatory Initial Online 
       sellOrPrincipalAmount: 38_000,
       txUnix: 2010,
     });
-    expect(e2.inflowWalletId).toBe('w_brilink');
+    expect(e2.inflowWalletId).toBe('w_qris');
     expect(e2.netProfit).toBe(4_500);
+
+    // 2b. Pencairan QRIS Belum Cair -> Bank (tanpa MDR)
+    const eQrisSettle = buildUmkmLedgerEntry({
+      outletId: 'out_1',
+      shiftId: 'sh_1',
+      deviceId: 'hp_1',
+      deviceLabel: 'HP Kasir 1',
+      config: cfg,
+      txType: 'QRIS_SETTLEMENT',
+      paymentMethod: 'INTERNAL',
+      label: 'Cair QRIS ke Bank',
+      sellOrPrincipalAmount: 19_500,
+      txUnix: 2015,
+    });
+    expect(eQrisSettle.outflowWalletId).toBe('w_qris');
+    expect(eQrisSettle.inflowWalletId).toBe('w_brilink');
+    expect(eQrisSettle.netProfit).toBe(0);
+
+    // 2c. Setor Tunai BRILink: Laci +(N+A), Bank -(N+B), Laba A-B
+    const eSetor = buildUmkmLedgerEntry({
+      outletId: 'out_1',
+      shiftId: 'sh_1',
+      deviceId: 'hp_1',
+      deviceLabel: 'HP Kasir 1',
+      config: cfg,
+      txType: 'BRILINK_SETOR_TUNAI',
+      paymentMethod: 'CASH',
+      label: 'Setor Tunai BRI',
+      sellOrPrincipalAmount: 500_000,
+      adminFee: 5_000,
+      bankCost: 1_000,
+      txUnix: 2018,
+    });
+    expect(eSetor.inflowWalletId).toBe('w_cash');
+    expect(eSetor.inflowAmount).toBe(505_000);
+    expect(eSetor.outflowWalletId).toBe('w_brilink');
+    expect(eSetor.outflowAmount).toBe(501_000);
+    expect(eSetor.netProfit).toBe(4_000);
 
     // 3. BRILink Transfer 1.000.000 via Auto Tier (admin 10.000, bankCost 2.500)
     const tier = resolveBrilinkAdminTier(1_000_000, cfg.adminTiers);

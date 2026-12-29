@@ -5,53 +5,64 @@ import { OnlineProfileGate } from '../components/OnlineProfileGate';
 import { UmkmDeskPage } from '../features/umkm/UmkmDeskPage';
 import { UmkmRecapShiftPage } from '../features/umkm/UmkmRecapShiftPage';
 import { UmkmSettingsPage } from '../features/umkm/UmkmSettingsPage';
+import { UmkmStockPage } from '../features/umkm/UmkmStockPage';
 
-describe('GO UMKM UI Pages & OnlineProfileGate', () => {
+describe('GO UMKM Redesigned UI Pages & OnlineProfileGate', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('renders UmkmDeskPage, opens shift, formats Rupiah inputs, and saves PPOB transaction via confirm modal', () => {
+  it('renders UmkmDeskPage, opens shift, navigates to Token PLN with sticky Dampak saldo, and saves', () => {
     render(<UmkmDeskPage />);
-    expect(screen.getByText(/1\. Buka Kasir/i)).toBeTruthy();
+    expect(screen.getByText(/Buka Kasir — Modal Awal/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Buka Kasir Sekarang/i }));
-    expect(screen.getByText(/Kasir berhasil dibuka/i)).toBeTruthy();
+    expect(screen.getByText(/Kasir dibuka/i)).toBeTruthy();
 
-    fireEvent.change(screen.getByPlaceholderText(/Token PLN 50rb/i), {
-      target: { value: 'Token PLN 50rb Test' },
-    });
-    const principalInput = screen.getByPlaceholderText('50.000') as HTMLInputElement;
-    fireEvent.change(principalInput, {
-      target: { value: '53000' },
-    });
-    expect(principalInput.value).toBe('53.000');
+    // Grid 3x2 quick tiles visible
+    expect(screen.getByRole('button', { name: /Pulsa \/\s*Data/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Token \/\s*Tagihan/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Tarik\s*Tunai/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Setor\s*Tunai/i })).toBeTruthy();
 
-    const costInput = screen.getByPlaceholderText('50.350') as HTMLInputElement;
-    fireEvent.change(costInput, {
-      target: { value: '50350' },
-    });
-    expect(costInput.value).toBe('50.350');
+    // Tap Token / Tagihan tile -> opens form with Dampak saldo & sticky Simpan
+    fireEvent.click(screen.getByRole('button', { name: /Token \/\s*Tagihan/i }));
+    expect(screen.getByText(/Dampak saldo/i)).toBeTruthy();
+    expect(screen.getByText(/\+53\.000/)).toBeTruthy();
+    expect(screen.getByText(/−50\.350/)).toBeTruthy();
+    expect(screen.getByText(/\+2\.650/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Transaksi/i }));
-    expect(screen.getByText(/Konfirmasi Simpan Transaksi/i)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /Ya, Simpan/i }));
-    expect(screen.getByText(/Transaksi tersimpan/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Simpan · Rp 53\.000/i }));
+    expect(screen.getByText(/Tersimpan: Token PLN 50rb/i)).toBeTruthy();
   });
 
-  it('renders UmkmRecapShiftPage and UmkmSettingsPage with customizable merchant banks', () => {
+  it('renders UmkmStockPage with Barang / Produk PPOB segments, filters, and Stok masuk / Opname', () => {
+    render(<UmkmStockPage />);
+    expect(screen.getByText(/Perdana 3GB/i)).toBeTruthy();
+    expect(screen.getByText(/Charger Type-C/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Produk PPOB/i }));
+    expect(screen.getByText(/Token PLN 50rb/i)).toBeTruthy();
+  });
+
+  it('renders UmkmRecapShiftPage and UmkmSettingsPage (Lainnya)', () => {
     render(
       <MemoryRouter>
         <UmkmRecapShiftPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Keuntungan Bersih/i)).toBeTruthy();
-    expect(screen.getByText(/Kasir Belum Dibuka/i)).toBeTruthy();
+    expect(screen.getByText(/Laba bersih/i)).toBeTruthy();
+    expect(screen.getByText(/QRIS Belum Cair/i)).toBeTruthy();
+    expect(screen.getByText(/Kasbon/i)).toBeTruthy();
 
-    render(<UmkmSettingsPage />);
-    fireEvent.click(screen.getByRole('button', { name: /QRIS & Rekening/i }));
-    expect(screen.getByText(/Rekening Bank Merchant Customizable/i)).toBeTruthy();
+    render(
+      <MemoryRouter>
+        <UmkmSettingsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/QRIS Statis/i)).toBeTruthy();
+    expect(screen.getByText(/Rekening Bank Toko/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Keluar Akun/i })).toBeTruthy();
   });
 
   it('blocks unauthenticated entry in OnlineProfileGate when enforced', () => {

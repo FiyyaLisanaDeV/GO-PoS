@@ -125,10 +125,10 @@ const NAV_ITEMS: NavEntry[] = [
 ];
 
 const UMKM_NAV_ITEMS: NavEntry[] = [
-  { label: 'Kasir UMKM', to: '/', icon: Wallet, group: 'operasional', core: true },
-  { label: 'Rekap & Tutup', to: '/umkm-recap', icon: BarChart3, group: 'keuangan', core: true },
-  { label: 'PPOB & Bayar', to: '/umkm-catalog', icon: Package, group: 'inventori', core: true },
-  { label: 'Pengaturan', to: '/settings', icon: Settings, group: 'sistem', core: true },
+  { label: 'Kasir', to: '/', icon: Wallet, group: 'operasional', core: true },
+  { label: 'Stok', to: '/umkm-stock', icon: Boxes, group: 'inventori', core: true },
+  { label: 'Rekap', to: '/umkm-recap', icon: BarChart3, group: 'keuangan', core: true },
+  { label: 'Lainnya', to: '/umkm-more', icon: Settings, group: 'sistem', core: true },
 ];
 
 const SIDEBAR_PREF_KEY = 'kasmini_sidebar_expanded_v1';
@@ -827,9 +827,9 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
     if (EDITION_META.features.umkmAgent) {
       return [
         { label: 'Kasir', to: '/', icon: Wallet },
+        { label: 'Stok', to: '/umkm-stock', icon: Boxes },
         { label: 'Rekap', to: '/umkm-recap', icon: BarChart3 },
-        { label: 'PPOB', to: '/umkm-catalog', icon: Package },
-        { label: 'Atur', to: '/settings', icon: Settings },
+        { label: 'Lainnya', to: '/umkm-more', icon: Settings },
       ];
     }
     if (user.role === 'KASIR') {
@@ -1052,20 +1052,22 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('tap');
-              setMobileDrawerOpen(true);
-            }}
-            aria-label="Buka semua menu dan keluar akun"
-            className="flex h-full flex-1 flex-col items-center justify-center gap-1 transition"
-          >
-            <span className="flex h-8 w-14 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100">
-              <Menu className="h-5 w-5 stroke-[1.9]" />
-            </span>
-            <span className="text-[11px] font-semibold leading-none text-gray-500">Menu</span>
-          </button>
+          {!EDITION_META.features.umkmAgent && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap');
+                setMobileDrawerOpen(true);
+              }}
+              aria-label="Buka semua menu dan keluar akun"
+              className="flex h-full flex-1 flex-col items-center justify-center gap-1 transition"
+            >
+              <span className="flex h-8 w-14 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100">
+                <Menu className="h-5 w-5 stroke-[1.9]" />
+              </span>
+              <span className="text-[11px] font-semibold leading-none text-gray-500">Menu</span>
+            </button>
+          )}
         </nav>
       )}
 

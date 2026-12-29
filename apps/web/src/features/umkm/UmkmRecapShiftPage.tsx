@@ -1,20 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
-  Building2,
+  AlertTriangle,
   CheckCircle2,
-  Clock,
-  Download,
+  ChevronRight,
   Image as ImageIcon,
-  Lock,
-  Search,
   Trash2,
-  Wallet,
+  X,
 } from 'lucide-react';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { RupiahInput } from '../../components/RupiahInput';
+import { getOrCreateCloudDeviceId, loadCloudSession } from '../../services/auth/cloudAuth';
 import {
+  buildUmkmLedgerEntry,
   closeShiftReconciliation,
   computeUmkmPeriodSummary,
   computeWalletBalances,
@@ -25,30 +23,38 @@ import {
   type UmkmWorkspaceState,
 } from '../../services/umkm/umkmLedger';
 import {
-  fetchMultiOutletOwnerSummary,
   fetchProofPhotoWithCloudFallback,
   syncUmkmOutletNow,
-  type MultiOutletOwnerSummary,
 } from '../../services/umkm/umkmSyncClient';
 
 function fmtRp(n: number): string {
   return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
 }
 
+function fmtNum(n: number): string {
+  return Math.round(n).toLocaleString('id-ID');
+}
+
+function fmtSigned(n: number): string {
+  const abs = Math.abs(Math.round(n)).toLocaleString('id-ID');
+  return n >= 0 ? `+${abs}` : `−${abs}`;
+}
+
 export function UmkmRecapShiftPage() {
   const navigate = useNavigate();
   const [ws, setWs] = useState<UmkmWorkspaceState>(() => loadUmkmWorkspace());
   const [period, setPeriod] = useState<UmkmPeriodKind>('DAILY');
-  const [viewMode, setViewMode] = useState<'ACTIVE' | 'ALL_MERCHANTS'>('ACTIVE');
-  const [search, setSearch] = useState('');
   const [voidTarget, setVoidTarget] = useState<UmkmLedgerEntry | null>(null);
   const [proofViewerUrl, setProofViewerUrl] = useState<string | null>(null);
   const [proofLoading, setProofLoading] = useState(false);
   const [showCloseShift, setShowCloseShift] = useState(false);
+  const [showKasbonModal, setShowKasbonModal] = useState(false);
   const [actualBalances, setActualBalances] = useState<Record<string, string>>({});
   const [closeNotes, setCloseNotes] = useState('');
-  const [ownerSummary, setOwnerSummary] = useState<MultiOutletOwnerSummary | null>(null);
   const [toast, setToast] = useState('');
+
+  const session = loadCloudSession();
+  const isCashier = session?.account.role === 'CASHIER';
 
   const activeOutlet = useMemo(
     () => ws.outlets.find((o) => o.outletId === ws.activeOutletId) ?? ws.outlets[0],
@@ -67,62 +73,94 @@ export function UmkmRecapShiftPage() {
     [entries, period, activeOutlet.config.targets],
   );
 
-  const filteredEntries = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return entries.filter((e) => {
-      if (e.txUnix < summary.fromUnix || e.txUnix > summary.toUnix) return false;
-      if (!q) return true;
-      return (
-        e.label.toLowerCase().includes(q) ||
-        e.txType.toLowerCase().includes(q) ||
-        (e.customerRef || '').toLowerCase().includes(q) ||
-        (e.customerName || '').toLowerCase().includes(q) ||
-        e.deviceLabel.toLowerCase().includes(q)
-      );
-    });
-  }, [entries, search, summary.fromUnix, summary.toUnix]);
+  const periodEntries = useMemo(
+    () => entries.filter((e) => e.txUnix >= summary.fromUnix && e.txUnix <= summary.toUnix),
+    [entries, summary.fromUnix, summary.toUnix],
+  );
 
-  const handleLoadAllMerchants = async () => {
-    setViewMode('ALL_MERCHANTS');
-    const remote = await fetchMultiOutletOwnerSummary(summary.fromUnix);
-    if (remote) {
-      setOwnerSummary(remote);
-      return;
-    }
-    // Fallback lokal jika sedang offline
-    const localOutlets = ws.outlets.map((o) => {
-      const s = computeUmkmPeriodSummary(
-        ws.entriesByOutlet[o.outletId] ?? [],
-        period,
-        o.config.targets,
-      );
-      return {
-        outlet_id: o.outletId,
-        name: o.name,
-        entry_count: s.txCount,
-        net_profit: s.netProfitRp,
-        gross_inflow: s.grossInflowRp,
-        gross_outflow: s.grossOutflowRp,
-      };
+  const unpaidKasbons = useMemo(() => {
+    const settledIds = new Set(
+      entries
+        .filter((e) => !e.isVoided && e.txType === 'KASBON_SETTLEMENT' && e.kasbonEntryId)
+        .map((e) => e.kasbonEntryId as string),
+    );
+    return entries.filter(
+      (e) =>
+        !e.isVoided &&
+        e.paymentMethod === 'KASBON' &&
+        !e.kasbonSettled &&
+        !settledIds.has(e.entryId),
+    );
+  }, [entries]);
+
+  const unpaidKasbonTotal = unpaidKasbons.reduce(
+    (acc, k) => acc + k.sellOrPrincipalAmount + k.adminFee,
+    0,
+  );
+
+  const qrisWallet = activeOutlet.config.wallets.find((w) => w.kind === 'QRIS_SETTLEMENT');
+  const qrisPendingRp = qrisWallet ? balances[qrisWallet.id] ?? 0 : 0;
+
+  const handleSettleQris = () => {
+    if (!qrisWallet || qrisPendingRp <= 0) return;
+    const settle = buildUmkmLedgerEntry({
+      outletId: activeOutlet.outletId,
+      shiftId: openShift?.shiftId ?? 'no_shift',
+      deviceId: getOrCreateCloudDeviceId(),
+      deviceLabel: ws.deviceLabel,
+      config: activeOutlet.config,
+      txType: 'QRIS_SETTLEMENT',
+      paymentMethod: 'INTERNAL',
+      label: 'Pencairan QRIS ke Bank',
+      sellOrPrincipalAmount: qrisPendingRp,
     });
-    setOwnerSummary({
-      outlets: localOutlets,
-      total_net_profit: localOutlets.reduce((a, b) => a + b.net_profit, 0),
-      total_gross_inflow: localOutlets.reduce((a, b) => a + b.gross_inflow, 0),
-      total_gross_outflow: localOutlets.reduce((a, b) => a + b.gross_outflow, 0),
-      total_entries: localOutlets.reduce((a, b) => a + b.entry_count, 0),
+    const next = {
+      ...ws,
+      entriesByOutlet: {
+        ...ws.entriesByOutlet,
+        [activeOutlet.outletId]: [settle, ...entries],
+      },
+    };
+    saveUmkmWorkspace(next);
+    setWs(next);
+    setToast(`QRIS ${fmtRp(qrisPendingRp)} dicairkan ke Bank.`);
+    void syncUmkmOutletNow(activeOutlet.outletId);
+  };
+
+  const handleSettleKasbon = (k: UmkmLedgerEntry) => {
+    const settle = buildUmkmLedgerEntry({
+      outletId: activeOutlet.outletId,
+      shiftId: openShift?.shiftId ?? 'no_shift',
+      deviceId: getOrCreateCloudDeviceId(),
+      deviceLabel: ws.deviceLabel,
+      config: activeOutlet.config,
+      txType: 'KASBON_SETTLEMENT',
+      paymentMethod: 'CASH',
+      label: `Pelunasan bon: ${k.customerName || k.label}`,
+      sellOrPrincipalAmount: k.sellOrPrincipalAmount + k.adminFee,
+      kasbonEntryId: k.entryId,
+      customerName: k.customerName,
     });
+    const nextEntries = [
+      settle,
+      ...entries.map((e) => (e.entryId === k.entryId ? { ...e, kasbonSettled: true } : e)),
+    ];
+    const next = {
+      ...ws,
+      entriesByOutlet: { ...ws.entriesByOutlet, [activeOutlet.outletId]: nextEntries },
+    };
+    saveUmkmWorkspace(next);
+    setWs(next);
+    setToast(`Bon ${k.customerName || k.label} lunas!`);
+    void syncUmkmOutletNow(activeOutlet.outletId);
   };
 
   const handleOpenProof = async (proofId: string) => {
     setProofLoading(true);
     const url = await fetchProofPhotoWithCloudFallback(proofId);
     setProofLoading(false);
-    if (url) {
-      setProofViewerUrl(url);
-    } else {
-      setToast('Foto bukti belum tersinkron di perangkat ini.');
-    }
+    if (url) setProofViewerUrl(url);
+    else setToast('Foto bukti belum tersinkron di perangkat ini.');
   };
 
   const handleConfirmVoid = () => {
@@ -137,13 +175,13 @@ export function UmkmRecapShiftPage() {
     saveUmkmWorkspace(next);
     setWs(next);
     setVoidTarget(null);
-    setToast('Transaksi dibatalkan (Void). Saldo kantong dikembalikan.');
+    setToast('Transaksi dibatalkan. Saldo kantong dikembalikan.');
     void syncUmkmOutletNow(activeOutlet.outletId);
   };
 
   const handleExportCsv = () => {
     const header = 'Waktu,Jenis,Keterangan,Metode,Masuk,Keluar,Laba,Perangkat,Status';
-    const rows = filteredEntries.map((e) =>
+    const rows = periodEntries.map((e) =>
       [
         new Date(e.txUnix * 1000).toISOString(),
         e.txType,
@@ -167,7 +205,7 @@ export function UmkmRecapShiftPage() {
 
   const handlePrepareCloseShift = () => {
     const init: Record<string, string> = {};
-    for (const w of activeOutlet.config.wallets.filter((w) => w.active)) {
+    for (const w of activeOutlet.config.wallets.filter((w) => w.active && w.kind !== 'QRIS_SETTLEMENT')) {
       init[w.id] = String(balances[w.id] ?? 0);
     }
     setActualBalances(init);
@@ -190,346 +228,292 @@ export function UmkmRecapShiftPage() {
     setWs(next);
     setShowCloseShift(false);
     setCloseNotes('');
-    setToast('Tutup Kasir selesai! Hasil rekonsiliasi tersimpan.');
+    setToast('Tutup kasir selesai! Selisih tersimpan.');
     void syncUmkmOutletNow(activeOutlet.outletId);
   };
 
+  const walletDisplayLabel = (kind: string, fallback: string) =>
+    kind === 'CASH'
+      ? 'Laci'
+      : kind === 'BANK_BRILINK'
+        ? 'Bank'
+        : kind === 'PPOB_SERVER'
+          ? 'Deposit PPOB'
+          : kind === 'QRIS_SETTLEMENT'
+            ? 'QRIS belum cair'
+            : fallback;
+
   return (
-    <div className="w-full max-w-3xl mx-auto min-w-0 overflow-x-hidden p-3 sm:p-4 space-y-3.5 pb-24">
-      {/* Header Halaman */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <div className="min-w-0">
-          <h1 className="text-base font-extrabold text-slate-900 truncate">Rekap &amp; Tutup Kasir</h1>
-          <p className="text-[11px] text-slate-500 truncate">
-            {viewMode === 'ALL_MERCHANTS' ? 'Konsolidasi Semua Merchant' : `Merchant: ${activeOutlet.name}`}
-          </p>
-        </div>
+    <div className="w-full min-w-0 overflow-x-hidden bg-[#F4F6F8] min-h-full pb-36 tabular-nums">
+      <header className="sticky top-0 z-20 bg-brand-primary text-white px-4 py-3.5 flex items-center justify-between gap-2 shadow-sm">
+        <h1 className="text-[18px] font-bold">Rekap</h1>
         <button
           type="button"
           onClick={handleExportCsv}
-          className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-bold flex items-center gap-1.5 shrink-0"
+          className="text-[13px] font-semibold hover:opacity-90"
         >
-          <Download className="w-3.5 h-3.5" /> CSV
+          Ekspor CSV
         </button>
-      </div>
+      </header>
 
-      {/* Filter Merchant & Periode */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <div className="flex flex-wrap gap-1.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('ACTIVE')}
-            className={`px-3 py-2 rounded-xl text-xs font-bold truncate max-w-[160px] ${
-              viewMode === 'ACTIVE' ? 'bg-brand-primary text-white' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {activeOutlet.name}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleLoadAllMerchants()}
-            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 ${
-              viewMode === 'ALL_MERCHANTS'
-                ? 'bg-brand-primary text-white'
-                : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5" /> Semua Merchant
-          </button>
-        </div>
+      <div className="w-full max-w-lg mx-auto px-4 pt-3 space-y-3 min-w-0">
+        {toast && (
+          <div className="rounded-xl bg-brand-mint border border-brand-primary/20 px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex justify-between gap-2">
+            <span className="min-w-0 break-words">{toast}</span>
+            <button type="button" onClick={() => setToast('')} className="underline shrink-0">
+              Tutup
+            </button>
+          </div>
+        )}
 
-        <div className="flex gap-1">
+        {/* Filter Periode */}
+        <div className="grid grid-cols-3 gap-2">
           {(['DAILY', 'WEEKLY', 'MONTHLY'] as UmkmPeriodKind[]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => setPeriod(p)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${
-                period === p ? 'bg-brand-primary text-white' : 'bg-slate-100 text-slate-600'
+              className={`min-h-[48px] rounded-[10px] border text-[14px] font-bold ${
+                period === p
+                  ? 'bg-brand-primary border-brand-primary text-white'
+                  : 'bg-white border-[#CBD2DC] text-[#101828]'
               }`}
             >
               {p === 'DAILY' ? 'Harian' : p === 'WEEKLY' ? 'Mingguan' : 'Bulanan'}
             </button>
           ))}
         </div>
-      </div>
 
-      {toast && (
-        <div className="rounded-xl bg-brand-mint px-3.5 py-2.5 text-xs font-semibold text-brand-primary flex justify-between gap-2 min-w-0">
-          <span className="min-w-0 break-words">{toast}</span>
-          <button type="button" onClick={() => setToast('')} className="underline shrink-0">
-            Tutup
-          </button>
-        </div>
-      )}
-
-      {viewMode === 'ALL_MERCHANTS' && ownerSummary ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
-          <h2 className="text-sm font-bold text-slate-900">Konsolidasi Semua Merchant</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <div className="rounded-xl bg-brand-mint p-3 min-w-0">
-              <div className="text-[11px] font-semibold text-slate-600">Total Laba Bersih</div>
-              <div className="text-base font-extrabold text-brand-primary tabular-nums truncate">
-                {fmtRp(ownerSummary.total_net_profit)}
-              </div>
+        {/* Hero Laba Bersih + Target (disembunyikan untuk Kasir) */}
+        {!isCashier && (
+          <div className="bg-white rounded-xl p-4 space-y-2 shadow-xs">
+            <div className="text-[13px] text-[#566074]">
+              Laba bersih, target {fmtNum(summary.targetProfitRp)}
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 min-w-0">
-              <div className="text-[11px] font-semibold text-slate-600">Total Dana Masuk</div>
-              <div className="text-sm font-bold text-slate-900 tabular-nums truncate">
-                {fmtRp(ownerSummary.total_gross_inflow)}
-              </div>
+            <div className="text-[30px] leading-tight font-bold text-[#101828]">
+              {fmtRp(summary.netProfitRp)}
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 min-w-0 col-span-2 sm:col-span-1">
-              <div className="text-[11px] font-semibold text-slate-600">Total Transaksi</div>
-              <div className="text-sm font-bold text-slate-900 tabular-nums">{ownerSummary.total_entries}</div>
-            </div>
-          </div>
-          <div className="space-y-2">
-            {ownerSummary.outlets.map((o) => (
+            <div className="h-2 rounded-full bg-[#E4E7EC] overflow-hidden">
               <div
-                key={o.outlet_id}
-                className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 text-xs min-w-0"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-slate-900 truncate">{o.name}</div>
-                  <div className="text-slate-500">{o.entry_count} transaksi</div>
-                </div>
-                <div className="font-extrabold text-brand-primary tabular-nums shrink-0">{fmtRp(o.net_profit)}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Kartu Status Shift & Tutup Kasir (selalu tampil jelas) */}
-          <div
-            className={`rounded-2xl border p-3.5 space-y-2.5 min-w-0 ${
-              openShift
-                ? 'bg-white border-brand-primary/30 shadow-sm'
-                : 'bg-amber-50/70 border-amber-200'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
-                    openShift ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  <Clock className="w-3 h-3" />
-                  {openShift ? 'Kasir Buka' : 'Kasir Belum Dibuka'}
-                </span>
-                {openShift && (
-                  <span className="text-[11px] text-slate-500 truncate">
-                    Sejak {new Date(openShift.openedAtUnix * 1000).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                )}
-              </div>
-            </div>
-            {openShift ? (
-              <button
-                type="button"
-                onClick={handlePrepareCloseShift}
-                className="w-full py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold flex items-center justify-center gap-1.5"
-              >
-                <Lock className="w-4 h-4" /> Tutup Kasir &amp; Rekonsiliasi Saldo
-              </button>
-            ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <p className="text-xs text-amber-900">
-                  Buka kasir dan isi modal awal terlebih dahulu agar bisa melakukan rekonsiliasi Tutup Kasir.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/')}
-                  className="px-3.5 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0"
-                >
-                  Buka Kasir <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Ringkasan Eksekutif */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-2xl bg-brand-primary text-white p-3.5 min-w-0">
-              <div className="text-[11px] opacity-85">Keuntungan Bersih</div>
-              <div className="text-base font-extrabold mt-0.5 tabular-nums truncate">{fmtRp(summary.netProfitRp)}</div>
-            </div>
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 min-w-0">
-              <div className="text-[11px] text-slate-500">Total Dana Masuk</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">
-                {fmtRp(summary.grossInflowRp)}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 min-w-0">
-              <div className="text-[11px] text-slate-500">Total Dana Keluar</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">
-                {fmtRp(summary.grossOutflowRp)}
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 min-w-0">
-              <div className="text-[11px] text-slate-500">Jumlah Transaksi</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums">{summary.txCount}</div>
-            </div>
-          </div>
-
-          {/* Saldo Kantong Real-Time */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-              <Wallet className="w-3.5 h-3.5 text-brand-primary" /> Saldo Kantong Saat Ini
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {activeOutlet.config.wallets
-                .filter((w) => w.active)
-                .map((w) => (
-                  <div key={w.id} className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex items-center justify-between sm:block min-w-0">
-                    <span className="text-[11px] text-slate-500 block truncate">{w.name}</span>
-                    <strong className="text-xs sm:text-sm font-extrabold text-slate-900 tabular-nums">
-                      {fmtRp(balances[w.id] ?? 0)}
-                    </strong>
-                  </div>
-                ))}
-            </div>
-          </div>
-
-          {/* Breakdown Metode Masuk */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs min-w-0">
-            <div className="min-w-0">
-              <span className="text-slate-500 block">Tunai Masuk</span>
-              <strong className="text-slate-900 tabular-nums truncate block">{fmtRp(summary.cashInRp)}</strong>
-            </div>
-            <div className="min-w-0">
-              <span className="text-slate-500 block">QRIS Statis</span>
-              <strong className="text-slate-900 tabular-nums truncate block">{fmtRp(summary.staticQrisInRp)}</strong>
-            </div>
-            <div className="min-w-0">
-              <span className="text-slate-500 block">Transfer Rekening</span>
-              <strong className="text-slate-900 tabular-nums truncate block">{fmtRp(summary.bankTransferInRp)}</strong>
-            </div>
-            <div className="min-w-0">
-              <span className="text-slate-500 block">Piutang Kasbon</span>
-              <strong className="text-amber-700 tabular-nums truncate block">{fmtRp(summary.unpaidKasbonRp)}</strong>
-            </div>
-          </div>
-
-          {/* Daftar Transaksi */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 min-w-0">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-              <Search className="w-4 h-4 text-slate-400 shrink-0" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari transaksi / pelanggan / HP..."
-                className="flex-1 min-w-0 text-xs border-0 focus:outline-none"
+                className="h-full bg-brand-primary rounded-full transition-all"
+                style={{ width: `${Math.min(100, Math.max(0, summary.profitProgressPct))}%` }}
               />
             </div>
+          </div>
+        )}
 
-            {filteredEntries.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                Belum ada transaksi pada periode ini.
-              </p>
+        {/* Saldo Kantong */}
+        <div className="bg-white rounded-xl p-3.5 space-y-2.5 shadow-xs">
+          {activeOutlet.config.wallets
+            .filter((w) => w.active)
+            .map((w) => {
+              const bal = balances[w.id] ?? 0;
+              const low = openShift && w.minAlertBalance > 0 && bal < w.minAlertBalance;
+              return (
+                <div key={w.id} className="flex items-center justify-between gap-2 text-[15px]">
+                  <span className="text-[#101828]">{walletDisplayLabel(w.kind, w.name)}</span>
+                  <div className="flex items-center gap-2">
+                    {w.kind === 'QRIS_SETTLEMENT' && bal > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSettleQris}
+                        className="text-[11px] font-bold px-2 py-0.5 rounded bg-brand-mint text-brand-primary"
+                      >
+                        Cairkan
+                      </button>
+                    )}
+                    <span className={low ? 'font-bold text-[#B54708] flex items-center gap-1' : 'font-semibold text-[#101828]'}>
+                      {fmtNum(bal)}
+                      {low && <AlertTriangle className="w-3.5 h-3.5" />}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+
+        {/* Kartu Kasbon */}
+        <button
+          type="button"
+          onClick={() => setShowKasbonModal(true)}
+          className="w-full bg-white rounded-xl px-3.5 py-3 flex items-center justify-between gap-2 shadow-xs text-[15px]"
+        >
+          <span className="text-[#101828]">
+            Kasbon · {unpaidKasbons.length} orang
+          </span>
+          <span className={`font-bold flex items-center gap-1 ${unpaidKasbonTotal > 0 ? 'text-[#B54708]' : 'text-[#566074]'}`}>
+            {fmtRp(unpaidKasbonTotal)}
+            <ChevronRight className="w-4 h-4" />
+          </span>
+        </button>
+
+        {/* Riwayat Transaksi */}
+        <div className="bg-white rounded-xl p-3.5 space-y-2.5 shadow-xs">
+          <div className="text-[13px] text-[#566074]">Riwayat ({periodEntries.length})</div>
+          {periodEntries.length === 0 ? (
+            <p className="text-[13px] text-[#566074] py-2 text-center">
+              Belum ada transaksi pada periode ini.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {periodEntries.map((e) => (
+                <div
+                  key={e.entryId}
+                  className={`py-2 flex items-center justify-between gap-2 text-[14px] ${
+                    e.isVoided ? 'opacity-45 line-through' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[#101828] truncate font-medium">{e.label}</div>
+                    <div className="text-[11px] text-[#566074] truncate">
+                      {new Date(e.txUnix * 1000).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      · {e.paymentMethod}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isCashier && (
+                      <span
+                        className={`font-bold ${
+                          e.netProfit >= 0 ? 'text-[#157F3B]' : 'text-[#C0362C]'
+                        }`}
+                      >
+                        {fmtSigned(e.netProfit)}
+                      </span>
+                    )}
+                    {e.proofPhotoId && (
+                      <button
+                        type="button"
+                        disabled={proofLoading}
+                        onClick={() => void handleOpenProof(e.proofPhotoId!)}
+                        className="p-1.5 rounded-lg bg-brand-mint text-brand-primary"
+                        title="Lihat bukti"
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {!e.isVoided && !isCashier && (
+                      <button
+                        type="button"
+                        onClick={() => setVoidTarget(e)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#C0362C]"
+                        title="Batalkan"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Riwayat Tutup Kasir */}
+        {closedShifts.length > 0 && (
+          <div className="bg-white rounded-xl p-3.5 space-y-2 shadow-xs">
+            <div className="text-[13px] text-[#566074]">Riwayat tutup kasir</div>
+            <div className="divide-y divide-slate-100">
+              {closedShifts.map((s) => {
+                const totalDiff = Object.values(s.discrepancies ?? {}).reduce((a, b) => a + b, 0);
+                return (
+                  <div key={s.shiftId} className="py-2 flex items-center justify-between gap-2 text-[13px]">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#101828] truncate">{s.cashierName}</div>
+                      <div className="text-[11px] text-[#566074]">
+                        {new Date((s.closedAtUnix ?? s.updatedAtUnix) * 1000).toLocaleString('id-ID')}
+                      </div>
+                    </div>
+                    <span
+                      className={`font-bold shrink-0 ${
+                        totalDiff === 0
+                          ? 'text-[#157F3B]'
+                          : totalDiff < 0
+                            ? 'text-[#C0362C]'
+                            : 'text-[#B54708]'
+                      }`}
+                    >
+                      {totalDiff === 0 ? 'PAS' : fmtSigned(totalDiff)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Sticky Bottom Button: Tutup kasir / Buka kasir */}
+      <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-20 bg-[#F4F6F8]/95 backdrop-blur-sm border-t border-slate-200 px-4 py-2.5">
+        <div className="max-w-lg mx-auto">
+          {openShift ? (
+            <button
+              type="button"
+              onClick={handlePrepareCloseShift}
+              className="w-full min-h-[48px] rounded-[10px] bg-brand-primary hover:bg-brand-dark text-white text-[15px] font-bold"
+            >
+              Tutup kasir
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="w-full min-h-[48px] rounded-[10px] bg-brand-primary hover:bg-brand-dark text-white text-[15px] font-bold"
+            >
+              Buka kasir
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Modal Daftar Kasbon */}
+      {showKasbonModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#101828]">Daftar Kasbon</h3>
+              <button type="button" onClick={() => setShowKasbonModal(false)}>
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            {unpaidKasbons.length === 0 ? (
+              <p className="text-xs text-[#566074] py-4 text-center">Semua bon sudah lunas.</p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {filteredEntries.map((e) => (
-                  <div
-                    key={e.entryId}
-                    className={`py-2.5 flex items-start justify-between gap-2 text-xs min-w-0 ${
-                      e.isVoided ? 'opacity-50 line-through' : ''
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="font-bold text-slate-900 break-words">
-                        {e.label}{' '}
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                          {e.paymentMethod}
-                        </span>
+                {unpaidKasbons.map((k) => (
+                  <div key={k.entryId} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#101828] truncate">
+                        {k.customerName || 'Pelanggan'}
                       </div>
-                      <div className="text-[11px] text-slate-500 break-words">
-                        {new Date(e.txUnix * 1000).toLocaleString('id-ID')} • {e.deviceLabel}
-                        {e.tokenSn ? ` • SN: ${e.tokenSn}` : ''}
-                      </div>
-                      <div className="text-[11px] font-semibold text-brand-primary tabular-nums">
-                        Masuk: {fmtRp(e.inflowAmount)} | Keluar: {fmtRp(e.outflowAmount)} | Laba:{' '}
-                        {fmtRp(e.netProfit)}
+                      <div className="text-xs text-[#566074] truncate">
+                        {k.label} · {fmtRp(k.sellOrPrincipalAmount + k.adminFee)}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {e.proofPhotoId && (
-                        <button
-                          type="button"
-                          disabled={proofLoading}
-                          onClick={() => void handleOpenProof(e.proofPhotoId!)}
-                          className="px-2 py-1.5 rounded-lg bg-brand-mint text-brand-primary font-bold flex items-center gap-1"
-                        >
-                          <ImageIcon className="w-3.5 h-3.5" /> Bukti
-                        </button>
-                      )}
-                      {!e.isVoided && (
-                        <button
-                          type="button"
-                          onClick={() => setVoidTarget(e)}
-                          className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
-                          title="Batalkan (Void)"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSettleKasbon(k)}
+                      className="px-3 py-2 rounded-lg bg-brand-primary text-white text-xs font-bold shrink-0"
+                    >
+                      Lunasi
+                    </button>
                   </div>
                 ))}
               </div>
             )}
           </div>
-
-          {/* Riwayat Tutup Kasir */}
-          {closedShifts.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 min-w-0">
-              <h2 className="text-xs font-bold text-slate-800">Riwayat Tutup Kasir Terakhir</h2>
-              <div className="divide-y divide-slate-100">
-                {closedShifts.map((s) => {
-                  const totalDiff = Object.values(s.discrepancies ?? {}).reduce((a, b) => a + b, 0);
-                  return (
-                    <div key={s.shiftId} className="py-2 flex items-center justify-between gap-2 text-xs min-w-0">
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 truncate">{s.cashierName}</div>
-                        <div className="text-[11px] text-slate-500">
-                          Tutup: {new Date((s.closedAtUnix ?? s.updatedAtUnix) * 1000).toLocaleString('id-ID')}
-                        </div>
-                        {s.notes && <div className="text-[11px] text-slate-600 italic truncate">{s.notes}</div>}
-                      </div>
-                      <span
-                        className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 tabular-nums ${
-                          totalDiff === 0
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : totalDiff < 0
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-amber-50 text-amber-800'
-                        }`}
-                      >
-                        {totalDiff === 0
-                          ? 'PAS'
-                          : totalDiff < 0
-                            ? `-${fmtRp(Math.abs(totalDiff))}`
-                            : `+${fmtRp(totalDiff)}`}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </>
+        </div>
       )}
 
       {/* Modal Tutup Kasir */}
       {showCloseShift && openShift && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-base font-bold text-slate-900">Tutup Kasir &amp; Cek Selisih</h3>
+            <h3 className="text-base font-bold text-[#101828]">Tutup Kasir &amp; Cek Selisih</h3>
             {activeOutlet.config.wallets
-              .filter((w) => w.active)
+              .filter((w) => w.active && w.kind !== 'QRIS_SETTLEMENT')
               .map((w) => {
                 const sys = balances[w.id] ?? 0;
                 const act = Math.round(Number(actualBalances[w.id] ?? sys));
@@ -537,8 +521,10 @@ export function UmkmRecapShiftPage() {
                 return (
                   <div key={w.id} className="rounded-xl border border-slate-200 p-3 space-y-1.5">
                     <div className="flex justify-between text-xs gap-2">
-                      <span className="font-bold text-slate-800 truncate">{w.name}</span>
-                      <span className="text-slate-500 shrink-0 tabular-nums">Sistem: {fmtRp(sys)}</span>
+                      <span className="font-bold text-[#101828] truncate">
+                        {walletDisplayLabel(w.kind, w.name)}
+                      </span>
+                      <span className="text-[#566074] shrink-0">Sistem: {fmtRp(sys)}</span>
                     </div>
                     <RupiahInput
                       aria-label={`Saldo aktual ${w.name}`}
@@ -546,16 +532,15 @@ export function UmkmRecapShiftPage() {
                       onValueChange={(raw) =>
                         setActualBalances((prev) => ({ ...prev, [w.id]: raw }))
                       }
-                      placeholder="0"
                       inputClassName="rounded-lg py-2 text-sm"
                     />
                     <div
-                      className={`text-xs font-bold tabular-nums ${
+                      className={`text-xs font-bold ${
                         diff === 0
-                          ? 'text-emerald-700'
+                          ? 'text-[#157F3B]'
                           : diff < 0
-                            ? 'text-red-600'
-                            : 'text-amber-700'
+                            ? 'text-[#C0362C]'
+                            : 'text-[#B54708]'
                       }`}
                     >
                       {diff === 0
@@ -572,33 +557,33 @@ export function UmkmRecapShiftPage() {
               value={closeNotes}
               onChange={(e) => setCloseNotes(e.target.value)}
               placeholder="Catatan tutup kasir (opsional)"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              className="w-full min-h-[44px] rounded-[10px] border border-[#CBD2DC] px-3 text-xs"
             />
             <div className="flex gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowCloseShift(false)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                className="flex-1 min-h-[46px] rounded-[10px] bg-slate-100 text-slate-700 text-xs font-bold"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCloseShift}
-                className="flex-1 py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold flex items-center justify-center gap-1"
+                className="flex-1 min-h-[46px] rounded-[10px] bg-brand-primary text-white text-xs font-bold flex items-center justify-center gap-1"
               >
-                <CheckCircle2 className="w-4 h-4" /> Selesaikan Tutup Kasir
+                <CheckCircle2 className="w-4 h-4" /> Selesai Tutup Kasir
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal Viewer Foto Bukti */}
+      {/* Modal Foto Bukti */}
       {proofViewerUrl && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-4 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">Foto Bukti Transaksi (Timestamp)</h3>
+            <h3 className="text-sm font-bold text-[#101828]">Foto Bukti Transaksi</h3>
             <img
               src={proofViewerUrl}
               alt="Foto Bukti Transaksi"
@@ -607,7 +592,7 @@ export function UmkmRecapShiftPage() {
             <button
               type="button"
               onClick={() => setProofViewerUrl(null)}
-              className="w-full py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold"
+              className="w-full min-h-[46px] rounded-[10px] bg-brand-primary text-white text-xs font-bold"
             >
               Tutup Foto
             </button>
@@ -617,13 +602,13 @@ export function UmkmRecapShiftPage() {
 
       <ConfirmModal
         open={Boolean(voidTarget)}
-        title="Batalkan Transaksi (Void)?"
+        title="Batalkan Transaksi?"
         message={
           voidTarget
-            ? `Transaksi "${voidTarget.label}" akan ditandai VOID dan saldo kantong otomatis dikembalikan.`
+            ? `Transaksi "${voidTarget.label}" akan dibatalkan dan saldo kantong dikembalikan.`
             : ''
         }
-        confirmLabel="Ya, Void Transaksi"
+        confirmLabel="Ya, Batalkan"
         onConfirm={handleConfirmVoid}
         onClose={() => setVoidTarget(null)}
       />

@@ -24,6 +24,9 @@ const UmkmRecapShiftPage = lazy(() =>
 const UmkmSettingsPage = lazy(() =>
   import('./features/umkm/UmkmSettingsPage').then((m) => ({ default: m.UmkmSettingsPage })),
 );
+const UmkmStockPage = lazy(() =>
+  import('./features/umkm/UmkmStockPage').then((m) => ({ default: m.UmkmStockPage })),
+);
 const CostingEnginePage = lazy(() =>
   import('./features/costing/CostingEnginePage').then((m) => ({ default: m.CostingEnginePage })),
 );
@@ -199,11 +202,13 @@ export function App() {
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route path="/" element={<UmkmDeskPage />} />
+              <Route path="/umkm-stock" element={<UmkmStockPage />} />
               <Route path="/umkm-recap" element={<UmkmRecapShiftPage />} />
-              <Route path="/umkm-catalog" element={<UmkmSettingsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/settings/staff" element={<SettingsPage initialSection="staff" />} />
-              <Route path="/settings/payment-methods" element={<SettingsPage initialSection="metode" />} />
+              <Route path="/umkm-more" element={<UmkmSettingsPage />} />
+              <Route path="/umkm-catalog" element={<UmkmStockPage />} />
+              <Route path="/settings" element={<UmkmSettingsPage />} />
+              <Route path="/settings/staff" element={<UmkmSettingsPage initialTab="TARGETS_STAFF" />} />
+              <Route path="/settings/payment-methods" element={<UmkmSettingsPage initialTab="PAYMENT" />} />
               <Route path="/settings/password" element={<SettingsPage initialSection="password" />} />
               <Route path="/change-password" element={<SettingsPage initialSection="password" />} />
               <Route path="*" element={<Navigate to="/" replace />} />

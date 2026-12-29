@@ -51,7 +51,25 @@ export interface UmkmCatalogItem {
   sellPrice: number;
   trackStock: boolean;
   stockQty: number;
+  minStockQty?: number;
+  barcode?: string;
   active: boolean;
+}
+
+export type UmkmStockMovementKind = 'IN' | 'SALE' | 'OPNAME';
+
+export interface UmkmStockMovement {
+  id: string;
+  outletId: string;
+  itemId: string;
+  itemName: string;
+  kind: UmkmStockMovementKind;
+  qtyDelta: number;
+  qtyBefore: number;
+  qtyAfter: number;
+  reason: string;
+  actorName: string;
+  createdAtUnix: number;
 }
 
 export interface BrilinkAdminTier {
@@ -95,6 +113,8 @@ export type UmkmTxType =
   | 'CASH_SALE'
   | 'BRILINK_TRANSFER'
   | 'BRILINK_TARIK_TUNAI'
+  | 'BRILINK_SETOR_TUNAI'
+  | 'QRIS_SETTLEMENT'
   | 'WALLET_MUTATION'
   | 'CASH_IN_OTHER'
   | 'OPERATIONAL_EXPENSE'
@@ -126,6 +146,8 @@ export interface UmkmLedgerEntry {
   synced: boolean;
   txUnix: number;
   label: string;
+  catalogItemId?: string;
+  qty?: number;
   customerRef?: string;
   customerName?: string;
   tokenSn?: string;
@@ -161,6 +183,7 @@ export interface UmkmWorkspaceState {
   outlets: UmkmOutletProfile[];
   entriesByOutlet: Record<string, UmkmLedgerEntry[]>;
   shiftsByOutlet: Record<string, UmkmShift[]>;
+  stockMovementsByOutlet?: Record<string, UmkmStockMovement[]>;
   lastPulledSeqByOutlet: Record<string, number>;
   lastSyncedUnixByOutlet: Record<string, number>;
 }
@@ -203,13 +226,22 @@ export function createDefaultOutletConfig(nowUnix = Math.floor(Date.now() / 1000
         minAlertBalance: 300_000,
         active: true,
       },
+      {
+        id: 'w_qris',
+        name: 'QRIS Belum Cair',
+        kind: 'QRIS_SETTLEMENT',
+        baselineBalance: 0,
+        baselineSetAtUnix: 0,
+        minAlertBalance: 0,
+        active: true,
+      },
     ],
     staticQris: {
       enabled: true,
       merchantName: 'Merchant GO UMKM',
       imageDataUrl: null,
       rawPayload: '',
-      settlementWalletId: 'w_brilink',
+      settlementWalletId: 'w_qris',
     },
     merchantBanks: [
       {
@@ -224,7 +256,7 @@ export function createDefaultOutletConfig(nowUnix = Math.floor(Date.now() / 1000
     catalog: [
       {
         id: 'cat_pln_50',
-        name: 'Token PLN 50.000',
+        name: 'Token PLN 50rb',
         category: 'PPOB',
         defaultSourceWalletId: 'w_ppob',
         costPrice: 50_350,
@@ -235,7 +267,7 @@ export function createDefaultOutletConfig(nowUnix = Math.floor(Date.now() / 1000
       },
       {
         id: 'cat_pulsa_25',
-        name: 'Pulsa All Operator 25.000',
+        name: 'Pulsa 25rb',
         category: 'PPOB',
         defaultSourceWalletId: 'w_ppob',
         costPrice: 25_200,
@@ -246,13 +278,37 @@ export function createDefaultOutletConfig(nowUnix = Math.floor(Date.now() / 1000
       },
       {
         id: 'cat_data_10gb',
-        name: 'Paket Data 10GB',
+        name: 'Data 10GB',
         category: 'PPOB',
         defaultSourceWalletId: 'w_ppob',
         costPrice: 33_500,
         sellPrice: 38_000,
         trackStock: false,
         stockQty: 0,
+        active: true,
+      },
+      {
+        id: 'cat_perdana_3gb',
+        name: 'Perdana 3GB',
+        category: 'BARANG_FISIK',
+        defaultSourceWalletId: 'w_cash',
+        costPrice: 18_000,
+        sellPrice: 25_000,
+        trackStock: true,
+        stockQty: 4,
+        minStockQty: 5,
+        active: true,
+      },
+      {
+        id: 'cat_charger_typec',
+        name: 'Charger Type-C',
+        category: 'BARANG_FISIK',
+        defaultSourceWalletId: 'w_cash',
+        costPrice: 22_000,
+        sellPrice: 35_000,
+        trackStock: true,
+        stockQty: 12,
+        minStockQty: 3,
         active: true,
       },
     ],
@@ -275,6 +331,37 @@ export function createDefaultOutletConfig(nowUnix = Math.floor(Date.now() / 1000
   };
 }
 
+export function formatShortRp(amount: number): string {
+  const abs = Math.abs(Math.round(amount));
+  const sign = amount < 0 ? '−' : '';
+  if (abs >= 1_000_000) {
+    const val = (abs / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1).replace('.', ',');
+    return `${sign}${val}jt`;
+  }
+  if (abs >= 1_000) {
+    const val = (abs / 1_000).toFixed(abs % 1_000 === 0 ? 0 : 1).replace('.', ',');
+    return `${sign}${val}rb`;
+  }
+  return `${sign}${abs}`;
+}
+
+export function ensureOutletWallets(wallets: UmkmWallet[]): UmkmWallet[] {
+  const hasQris = wallets.some((w) => w.kind === 'QRIS_SETTLEMENT');
+  if (hasQris) return wallets;
+  return [
+    ...wallets,
+    {
+      id: 'w_qris',
+      name: 'QRIS Belum Cair',
+      kind: 'QRIS_SETTLEMENT',
+      baselineBalance: 0,
+      baselineSetAtUnix: 0,
+      minAlertBalance: 0,
+      active: true,
+    },
+  ];
+}
+
 export function createDefaultWorkspace(outletName = 'Outlet Utama'): UmkmWorkspaceState {
   const outletId = 'out_primary';
   return {
@@ -291,6 +378,7 @@ export function createDefaultWorkspace(outletName = 'Outlet Utama'): UmkmWorkspa
     ],
     entriesByOutlet: { [outletId]: [] },
     shiftsByOutlet: { [outletId]: [] },
+    stockMovementsByOutlet: { [outletId]: [] },
     lastPulledSeqByOutlet: { [outletId]: 0 },
     lastSyncedUnixByOutlet: { [outletId]: 0 },
   };
@@ -303,7 +391,17 @@ export function loadUmkmWorkspace(): UmkmWorkspaceState {
     if (!raw) return createDefaultWorkspace();
     const parsed = JSON.parse(raw) as UmkmWorkspaceState;
     if (!parsed.outlets || !parsed.outlets.length) return createDefaultWorkspace();
-    return parsed;
+    return {
+      ...parsed,
+      outlets: parsed.outlets.map((o) => ({
+        ...o,
+        config: {
+          ...o.config,
+          wallets: ensureOutletWallets(o.config.wallets ?? []),
+        },
+      })),
+      stockMovementsByOutlet: parsed.stockMovementsByOutlet ?? {},
+    };
   } catch {
     return createDefaultWorkspace();
   }
@@ -340,7 +438,8 @@ export function resolveInflowWalletId(
     return { walletId: cash?.id ?? 'w_cash' };
   }
   if (method === 'STATIC_QRIS') {
-    return { walletId: config.staticQris.settlementWalletId || 'w_brilink' };
+    const qrisWallet = config.wallets.find((w) => w.kind === 'QRIS_SETTLEMENT' && w.active);
+    return { walletId: qrisWallet?.id || config.staticQris.settlementWalletId || 'w_qris' };
   }
   const bank =
     config.merchantBanks.find((b) => b.id === merchantBankId && b.active) ??
@@ -368,6 +467,8 @@ export interface BuildEntryInput {
   targetWalletId?: string;
   merchantBankId?: string;
   adminMode?: BrilinkAdminMode;
+  catalogItemId?: string;
+  qty?: number;
   customerRef?: string;
   customerName?: string;
   tokenSn?: string;
@@ -383,18 +484,25 @@ export function buildUmkmLedgerEntry(input: BuildEntryInput): UmkmLedgerEntry {
   const cost = Math.max(0, Math.round(input.costPrice ?? 0));
   const adminFee = Math.max(0, Math.round(input.adminFee ?? 0));
   const bankCost = Math.max(0, Math.round(input.bankCost ?? 0));
+  const wallets = ensureOutletWallets(input.config.wallets);
   const cashWalletId =
-    input.config.wallets.find((w) => w.kind === 'CASH' && w.active)?.id ?? 'w_cash';
+    wallets.find((w) => w.kind === 'CASH' && w.active)?.id ?? 'w_cash';
   const brilinkWalletId =
     input.sourceWalletId ||
-    input.config.wallets.find((w) => w.kind === 'BANK_BRILINK' && w.active)?.id ||
+    wallets.find((w) => w.kind === 'BANK_BRILINK' && w.active)?.id ||
     'w_brilink';
   const ppobWalletId =
     input.sourceWalletId ||
-    input.config.wallets.find((w) => w.kind === 'PPOB_SERVER' && w.active)?.id ||
+    wallets.find((w) => w.kind === 'PPOB_SERVER' && w.active)?.id ||
     'w_ppob';
+  const qrisWalletId =
+    wallets.find((w) => w.kind === 'QRIS_SETTLEMENT' && w.active)?.id || 'w_qris';
 
-  const resolvedIn = resolveInflowWalletId(input.paymentMethod, input.config, input.merchantBankId);
+  const resolvedIn = resolveInflowWalletId(
+    input.paymentMethod,
+    { ...input.config, wallets },
+    input.merchantBankId,
+  );
 
   let inflowWalletId: string | null = null;
   let inflowAmount = 0;
@@ -421,7 +529,8 @@ export function buildUmkmLedgerEntry(input: BuildEntryInput): UmkmLedgerEntry {
       netProfit = principal - cost;
       break;
     }
-    case 'BRILINK_TRANSFER': {
+    case 'BRILINK_TRANSFER':
+    case 'BRILINK_SETOR_TUNAI': {
       outflowWalletId = brilinkWalletId;
       outflowAmount = principal + bankCost;
       if (input.paymentMethod !== 'KASBON') {
@@ -433,10 +542,9 @@ export function buildUmkmLedgerEntry(input: BuildEntryInput): UmkmLedgerEntry {
     }
     case 'BRILINK_TARIK_TUNAI': {
       const mode: BrilinkAdminMode = input.adminMode ?? 'CASH_SEPARATE';
-      // Pelanggan mengirim dana masuk ke rekening/QRIS merchant, kasir menyerahkan uang tunai laci
       const bankInWallet =
         input.paymentMethod === 'STATIC_QRIS'
-          ? input.config.staticQris.settlementWalletId || brilinkWalletId
+          ? qrisWalletId
           : input.paymentMethod === 'BANK_TRANSFER'
             ? resolvedIn.walletId || brilinkWalletId
             : brilinkWalletId;
@@ -446,12 +554,19 @@ export function buildUmkmLedgerEntry(input: BuildEntryInput): UmkmLedgerEntry {
         inflowAmount = principal + adminFee;
         outflowAmount = principal;
       } else {
-        // CASH_SEPARATE (kasir serahkan principal lalu terima admin tunai -> net kas keluar principal - adminFee)
-        // DEDUCTED_FROM_CASH (kasir serahkan principal - adminFee)
+        // CASH_SEPARATE: Laci -N+A, Bank +N | DEDUCTED_FROM_CASH: Laci -(N-A), Bank +N
         inflowAmount = principal;
         outflowAmount = Math.max(0, principal - adminFee);
       }
       netProfit = adminFee - bankCost;
+      break;
+    }
+    case 'QRIS_SETTLEMENT': {
+      outflowWalletId = qrisWalletId;
+      outflowAmount = principal;
+      inflowWalletId = input.targetWalletId || brilinkWalletId;
+      inflowAmount = Math.max(0, principal - bankCost);
+      netProfit = bankCost > 0 ? -bankCost : 0;
       break;
     }
     case 'WALLET_MUTATION': {
@@ -503,6 +618,8 @@ export function buildUmkmLedgerEntry(input: BuildEntryInput): UmkmLedgerEntry {
     synced: false,
     txUnix,
     label: input.label.trim() || input.txType,
+    catalogItemId: input.catalogItemId,
+    qty: input.qty,
     customerRef: input.customerRef?.trim() || undefined,
     customerName: input.customerName?.trim() || undefined,
     tokenSn: input.tokenSn?.trim() || undefined,
@@ -514,6 +631,55 @@ export function buildUmkmLedgerEntry(input: BuildEntryInput): UmkmLedgerEntry {
     kasbonSettled: input.paymentMethod === 'KASBON' ? false : undefined,
     notes: input.notes?.trim() || undefined,
   };
+}
+
+export interface WalletImpactLine {
+  label: string;
+  delta: number;
+  kind: 'in' | 'out' | 'neutral';
+}
+
+export function computeWalletImpactPreview(
+  entry: Pick<
+    UmkmLedgerEntry,
+    'inflowWalletId' | 'inflowAmount' | 'outflowWalletId' | 'outflowAmount' | 'netProfit' | 'paymentMethod'
+  >,
+  wallets: UmkmWallet[],
+): WalletImpactLine[] {
+  const shortName = (id: string | null) => {
+    if (!id) return '';
+    const w = wallets.find((x) => x.id === id);
+    if (!w) return id;
+    if (w.kind === 'CASH') return 'Laci';
+    if (w.kind === 'BANK_BRILINK') return 'Bank';
+    if (w.kind === 'PPOB_SERVER') return 'Deposit';
+    if (w.kind === 'QRIS_SETTLEMENT') return 'QRIS belum cair';
+    return w.name;
+  };
+
+  const lines: WalletImpactLine[] = [];
+  if (entry.inflowWalletId && entry.inflowAmount > 0) {
+    lines.push({
+      label: shortName(entry.inflowWalletId),
+      delta: entry.inflowAmount,
+      kind: 'in',
+    });
+  }
+  if (entry.outflowWalletId && entry.outflowAmount > 0) {
+    lines.push({
+      label: shortName(entry.outflowWalletId),
+      delta: -entry.outflowAmount,
+      kind: 'out',
+    });
+  }
+  if (entry.paymentMethod === 'KASBON' && entry.inflowAmount === 0) {
+    lines.push({
+      label: 'Piutang bon',
+      delta: 0,
+      kind: 'neutral',
+    });
+  }
+  return lines;
 }
 
 /**
