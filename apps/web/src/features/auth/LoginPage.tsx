@@ -5,6 +5,7 @@ import {
   Cloud,
   Eye,
   EyeOff,
+  Fingerprint,
   KeyRound,
   Lock,
   Mail,
@@ -17,6 +18,15 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EDITION_META } from '../../config/appEdition';
+import {
+  clearBiometricCredentials,
+  hasSavedBiometricCredentials,
+  isBiometricSupported,
+  loadRememberedLogin,
+  promptBiometricLogin,
+  saveBiometricCredentials,
+  saveRememberedLogin,
+} from '../../services/auth/biometricAuth';
 import {
   buildGoogleOAuthStartUrl,
   cloudExchangeGoogleTicket,
@@ -57,9 +67,17 @@ export function LoginPage() {
   const [proOffline, setProOffline] = useState(() => getProOfflineStatus());
 
   // Cloud form state
-  const [email, setEmail] = useState(proOffline.email ?? existingCloud?.account.email ?? '');
+  const rememberedInit = loadRememberedLogin();
+  const [email, setEmail] = useState(
+    rememberedInit.email || proOffline.email || existingCloud?.account.email || '',
+  );
   const [cloudPassword, setCloudPassword] = useState('');
   const [showCloudPassword, setShowCloudPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState<boolean>(() => rememberedInit.remember);
+  const biometricSupported = isBiometricSupported();
+  const [biometricAvailable, setBiometricAvailable] = useState<boolean>(
+    () => biometricSupported && hasSavedBiometricCredentials(),
+  );
   const [fullName, setFullName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [proPin, setProPin] = useState('');
@@ -230,16 +248,47 @@ export function LoginPage() {
     e.preventDefault();
     setError(null);
     setInfoMsg(null);
-    if (!email.trim() || !cloudPassword) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cloudPassword) {
       setError('Masukkan email dan kata sandi akun GO PoS Anda.');
       return;
     }
     setLoading(true);
     try {
-      const session = await cloudSignIn({ email: email.trim(), password: cloudPassword });
+      const session = await cloudSignIn({ email: cleanEmail, password: cloudPassword });
+      saveRememberedLogin(rememberMe, cleanEmail);
+      if (rememberMe && biometricSupported) {
+        const saved = saveBiometricCredentials(cleanEmail, cloudPassword);
+        setBiometricAvailable(saved);
+      } else if (!rememberMe) {
+        clearBiometricCredentials();
+        setBiometricAvailable(false);
+      }
       await completeCloudAuthAndEnter(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal masuk ke akun cloud');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBiometricCloudLogin = async () => {
+    setError(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      const bio = await promptBiometricLogin(
+        `Masuk ke ${EDITION_META.appName}`,
+        'Verifikasi sidik jari untuk masuk lebih cepat',
+      );
+      if (!bio.ok || !bio.email || !bio.password) {
+        if (bio.error) setError(bio.error);
+        return;
+      }
+      const session = await cloudSignIn({ email: bio.email, password: bio.password });
+      await completeCloudAuthAndEnter(session);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal masuk dengan sidik jari');
     } finally {
       setLoading(false);
     }
@@ -510,6 +559,18 @@ export function LoginPage() {
                       </div>
                     </div>
 
+                    <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="h-4 w-4 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
+                      />
+                      <span>
+                        Ingat saya {biometricSupported ? '(simpan email & aktifkan sidik jari)' : '(simpan email di perangkat ini)'}
+                      </span>
+                    </label>
+
                     <button
                       type="submit"
                       disabled={loading || (!isOnline && !proOffline.available)}
@@ -521,6 +582,18 @@ export function LoginPage() {
                           ? 'Masuk Offline (Pro User)'
                           : 'Masuk (Sign In)'}
                     </button>
+
+                    {biometricAvailable && (
+                      <button
+                        type="button"
+                        disabled={loading || !isOnline}
+                        onClick={() => void handleBiometricCloudLogin()}
+                        className="flex w-full items-center justify-center gap-2 rounded-full border border-brand-primary/30 bg-brand-mint py-2.5 text-sm font-bold text-brand-primary transition hover:bg-brand-mint/80 disabled:opacity-50"
+                      >
+                        <Fingerprint className="h-4 w-4" />
+                        Masuk dengan Sidik Jari
+                      </button>
+                    )}
                   </form>
 
                   <div className="relative flex items-center py-1">

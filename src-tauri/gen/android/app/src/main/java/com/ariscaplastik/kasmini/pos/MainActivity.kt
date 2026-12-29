@@ -45,14 +45,23 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import android.net.Uri
 import android.provider.Settings
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.service.notification.NotificationListenerService
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
 import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : TauriActivity() {
   private var appWebView: WebView? = null
@@ -177,7 +186,176 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  private fun getOrCreateBiometricKey(): SecretKey {
+    val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    val alias = "gopos_bio_key_v1"
+    (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+    val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    val spec = KeyGenParameterSpec.Builder(
+      alias,
+      KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+    )
+      .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+      .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+      .setKeySize(256)
+      .build()
+    keyGen.init(spec)
+    return keyGen.generateKey()
+  }
+
+  private fun encryptBioString(plain: String): Pair<String, String> {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, getOrCreateBiometricKey())
+    val ivB64 = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+    val ctB64 = Base64.encodeToString(cipher.doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+    return ivB64 to ctB64
+  }
+
+  private fun decryptBioString(ivB64: String, ctB64: String): String {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    val iv = Base64.decode(ivB64, Base64.NO_WRAP)
+    cipher.init(Cipher.DECRYPT_MODE, getOrCreateBiometricKey(), GCMParameterSpec(128, iv))
+    return String(cipher.doFinal(Base64.decode(ctB64, Base64.NO_WRAP)), Charsets.UTF_8)
+  }
+
+  private fun dispatchBiometricResult(ok: Boolean, email: String? = null, password: String? = null, error: String? = null) {
+    val payload = JSONObject().apply {
+      put("ok", ok)
+      if (email != null) put("email", email)
+      if (password != null) put("password", password)
+      if (error != null) put("error", error)
+    }.toString()
+    mainHandler.post {
+      val wv = appWebView ?: return@post
+      if (isFinishing || isDestroyed) return@post
+      try {
+        wv.evaluateJavascript(
+          "window.dispatchEvent(new CustomEvent('gopos:biometric-auth-result', { detail: $payload }));",
+          null
+        )
+      } catch (_: Exception) {
+        // Ignore if WebView is detaching
+      }
+    }
+  }
+
   private inner class AriscaNativeBridge {
+    @JavascriptInterface
+    fun canUseBiometric(): Boolean {
+      return try {
+        val mgr = BiometricManager.from(this@MainActivity)
+        val res = mgr.canAuthenticate(
+          BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        )
+        res == BiometricManager.BIOMETRIC_SUCCESS
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    @JavascriptInterface
+    fun hasSavedBiometricCredentials(): Boolean {
+      return try {
+        val prefs = getSharedPreferences("gopos_bio_vault", Context.MODE_PRIVATE)
+        !prefs.getString("iv", null).isNullOrBlank() && !prefs.getString("ct", null).isNullOrBlank()
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    @JavascriptInterface
+    fun saveBiometricCredentials(email: String, password: String): Boolean {
+      return try {
+        if (email.isBlank() || password.isEmpty()) return false
+        val json = JSONObject().apply {
+          put("email", email.trim())
+          put("password", password)
+        }.toString()
+        val (ivB64, ctB64) = encryptBioString(json)
+        getSharedPreferences("gopos_bio_vault", Context.MODE_PRIVATE)
+          .edit()
+          .putString("iv", ivB64)
+          .putString("ct", ctB64)
+          .apply()
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    @JavascriptInterface
+    fun clearBiometricCredentials(): Boolean {
+      return try {
+        getSharedPreferences("gopos_bio_vault", Context.MODE_PRIVATE)
+          .edit()
+          .clear()
+          .apply()
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    @JavascriptInterface
+    fun authenticateBiometric(title: String, subtitle: String): Boolean {
+      if (!hasSavedBiometricCredentials()) {
+        dispatchBiometricResult(false, error = "Belum ada akun tersimpan untuk sidik jari.")
+        return false
+      }
+      mainHandler.post {
+        try {
+          val executor = ContextCompat.getMainExecutor(this@MainActivity)
+          val prompt = BiometricPrompt(
+            this@MainActivity,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+              override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                try {
+                  val prefs = getSharedPreferences("gopos_bio_vault", Context.MODE_PRIVATE)
+                  val ivB64 = prefs.getString("iv", null).orEmpty()
+                  val ctB64 = prefs.getString("ct", null).orEmpty()
+                  val obj = JSONObject(decryptBioString(ivB64, ctB64))
+                  dispatchBiometricResult(
+                    ok = true,
+                    email = obj.optString("email"),
+                    password = obj.optString("password")
+                  )
+                } catch (_: Exception) {
+                  clearBiometricCredentials()
+                  dispatchBiometricResult(false, error = "Data sidik jari perlu didaftarkan ulang dengan login password.")
+                }
+              }
+
+              override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                dispatchBiometricResult(false, error = errString.toString())
+              }
+
+              override fun onAuthenticationFailed() {
+                super.onAuthenticationFailed()
+                // Allow retry in system dialog
+              }
+            }
+          )
+          val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title.ifBlank { "Masuk dengan Sidik Jari" })
+            .setSubtitle(subtitle.ifBlank { "Verifikasi sidik jari untuk masuk lebih cepat" })
+            .setNegativeButtonText("Pakai Password")
+            .setAllowedAuthenticators(
+              BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
+            )
+            .build()
+          prompt.authenticate(info)
+        } catch (e: Exception) {
+          dispatchBiometricResult(false, error = e.message ?: "Sensor sidik jari tidak tersedia.")
+        }
+      }
+      return true
+    }
+
     @JavascriptInterface
     fun hasNativeCameraCapture(): Boolean = true
 

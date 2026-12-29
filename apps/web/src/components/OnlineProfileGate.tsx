@@ -1,6 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, ShieldCheck, WifiOff, LogIn, UserPlus } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Fingerprint,
+  LogIn,
+  RefreshCw,
+  ShieldCheck,
+  UserPlus,
+  WifiOff,
+} from 'lucide-react';
 import { EDITION_META } from '../config/appEdition';
+import {
+  clearBiometricCredentials,
+  hasSavedBiometricCredentials,
+  isBiometricSupported,
+  loadRememberedLogin,
+  promptBiometricLogin,
+  saveBiometricCredentials,
+  saveRememberedLogin,
+} from '../services/auth/biometricAuth';
 import {
   cloudSignIn,
   cloudSignUp,
@@ -29,6 +47,7 @@ function shouldEnforceGate(forceEnforce?: boolean): boolean {
 
 export function OnlineProfileGate({ children, forceEnforce }: OnlineProfileGateProps) {
   const active = shouldEnforceGate(forceEnforce);
+  const rememberedInit = loadRememberedLogin();
   const [session, setSession] = useState<StoredCloudSession | null>(() => loadCloudSession());
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine !== false,
@@ -37,12 +56,18 @@ export function OnlineProfileGate({ children, forceEnforce }: OnlineProfileGateP
   const [syncing, setSyncing] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => rememberedInit.email);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState<boolean>(() => rememberedInit.remember);
   const [fullName, setFullName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authErr, setAuthErr] = useState('');
+  const biometricSupported = isBiometricSupported();
+  const [biometricAvailable, setBiometricAvailable] = useState<boolean>(
+    () => biometricSupported && hasSavedBiometricCredentials(),
+  );
 
   const runInitialSync = useCallback(async () => {
     if (!active) return;
@@ -123,13 +148,49 @@ export function OnlineProfileGate({ children, forceEnforce }: OnlineProfileGateP
     );
   }
 
+  const handleBiometricLogin = async () => {
+    setAuthErr('');
+    setAuthBusy(true);
+    try {
+      const bio = await promptBiometricLogin(
+        `Masuk ke ${EDITION_META.appName}`,
+        'Verifikasi sidik jari untuk masuk lebih cepat',
+      );
+      if (!bio.ok || !bio.email || !bio.password) {
+        if (bio.error) setAuthErr(bio.error);
+        return;
+      }
+      const res = await cloudSignIn({ email: bio.email, password: bio.password });
+      if (EDITION_META.features.umkmAgent) {
+        await syncUmkmOutletNow().catch(() => {});
+      }
+      setSession(loadCloudSession());
+      setSessionVerifiedOnline(true);
+      setStatusMessage('');
+      if (!res.account) setAuthErr('Gagal memuat profil akun.');
+    } catch (err) {
+      setAuthErr(err instanceof Error ? err.message : 'Gagal masuk dengan sidik jari.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthErr('');
     setAuthBusy(true);
     try {
+      const cleanEmail = email.trim();
       if (authTab === 'login') {
-        const res = await cloudSignIn({ email: email.trim(), password });
+        const res = await cloudSignIn({ email: cleanEmail, password });
+        saveRememberedLogin(rememberMe, cleanEmail);
+        if (rememberMe && biometricSupported) {
+          const saved = saveBiometricCredentials(cleanEmail, password);
+          setBiometricAvailable(saved);
+        } else if (!rememberMe) {
+          clearBiometricCredentials();
+          setBiometricAvailable(false);
+        }
         if (EDITION_META.features.umkmAgent) {
           await syncUmkmOutletNow().catch(() => {});
         }
@@ -139,12 +200,17 @@ export function OnlineProfileGate({ children, forceEnforce }: OnlineProfileGateP
         if (!res.account) setAuthErr('Gagal memuat profil akun.');
       } else {
         await cloudSignUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           full_name: fullName.trim() || 'Pemilik Usaha',
           store_name: storeName.trim() || 'Outlet UMKM',
           business_mode: EDITION_META.defaults.businessMode,
         });
+        saveRememberedLogin(rememberMe, cleanEmail);
+        if (rememberMe && biometricSupported) {
+          const saved = saveBiometricCredentials(cleanEmail, password);
+          setBiometricAvailable(saved);
+        }
         if (EDITION_META.features.umkmAgent) {
           await syncUmkmOutletNow().catch(() => {});
         }
@@ -255,16 +321,38 @@ export function OnlineProfileGate({ children, forceEnforce }: OnlineProfileGateP
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Kata Sandi
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 8 karakter"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimal 8 karakter"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 pr-10 text-sm"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-brand-primary focus:ring-brand-primary"
+                />
+                <span>
+                  Ingat saya {biometricSupported ? '(simpan email & aktifkan sidik jari)' : '(simpan email di perangkat ini)'}
+                </span>
+              </label>
               {(authErr || statusMessage) && (
                 <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 font-medium">
                   {authErr || statusMessage}
@@ -281,6 +369,16 @@ export function OnlineProfileGate({ children, forceEnforce }: OnlineProfileGateP
                     ? 'Masuk & Sinkronkan Data'
                     : 'Daftar & Mulai Sekarang'}
               </button>
+              {authTab === 'login' && biometricAvailable && (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void handleBiometricLogin()}
+                  className="w-full py-2.5 rounded-xl border border-brand-primary/30 bg-brand-mint hover:bg-brand-mint/80 text-brand-primary text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Fingerprint className="w-4 h-4" /> Masuk dengan Sidik Jari
+                </button>
+              )}
             </form>
           </>
         ) : (
