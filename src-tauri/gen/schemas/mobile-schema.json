@@ -2013,10 +2013,10 @@
           "markdownDescription": "Exclusive Superuser commands for Owner (Dynamic Costing Engine, Approvals, Audit Verifier, Anomalies)"
         },
         {
-          "description": "Core Arisca POS commands (Auth, Shift, Catalog, Stock, Transactions, Customers, Expenses, Reports, Sync, Backup)",
+          "description": "Core GO PoS commands (Auth, Shift, Catalog, Stock, Transactions, Customers, Expenses, Reports, Sync, Backup)",
           "type": "string",
           "const": "allow-pos-core",
-          "markdownDescription": "Core Arisca POS commands (Auth, Shift, Catalog, Stock, Transactions, Customers, Expenses, Reports, Sync, Backup)"
+          "markdownDescription": "Core GO PoS commands (Auth, Shift, Catalog, Stock, Transactions, Customers, Expenses, Reports, Sync, Backup)"
         },
         {
           "description": "Commands for Module Sales (Kasir & Owner)",

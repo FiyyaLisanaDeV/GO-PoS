@@ -13,7 +13,7 @@ import type {
 } from '../types/pos';
 import { resolveWholesalePrice } from '../utils/format';
 
-const PRINTER_PREF_KEY = 'arisca_printer_config_v1';
+const PRINTER_PREF_KEY = 'gopos_printer_config_v1';
 
 function loadSavedPrinterConfig(): { printerName: string; paperWidth: 58 | 80 } {
   const fallback = {

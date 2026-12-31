@@ -31,7 +31,7 @@ export PATH="$ANDROID_HOME/platform-tools:$HOME/.local/bin:$PATH"
 
 APP_VERSION="$(node -e "console.log(require('./src-tauri/tauri.conf.json').version)")"
 
-echo "==> Arisca POS v${APP_VERSION} Android Build Environment"
+echo "==> GO PoS v${APP_VERSION} Android Build Environment"
 echo "    Node     : $(node -v)"
 echo "    JAVA_HOME: ${JAVA_HOME:-<unset>}"
 echo "    ANDROID  : $ANDROID_HOME"
@@ -53,7 +53,7 @@ mkdir -p "$ROOT_DIR/dist-android"
 
 UNSIGNED_APK="$(ls "$APK_DIR"/*unsigned.apk 2>/dev/null | head -n 1 || true)"
 SIGNED_APK="$(ls "$APK_DIR"/*release.apk 2>/dev/null | grep -v unsigned | head -n 1 || true)"
-OUT_APK="$ROOT_DIR/dist-android/Arisca-POS-v${APP_VERSION}-arm64.apk"
+OUT_APK="$ROOT_DIR/dist-android/GOPoS-v${APP_VERSION}-arm64.apk"
 
 if [ -n "$SIGNED_APK" ] && [ -f "$SIGNED_APK" ]; then
   cp "$SIGNED_APK" "$OUT_APK"
@@ -64,13 +64,13 @@ elif [ -n "$UNSIGNED_APK" ] && [ -f "$UNSIGNED_APK" ]; then
     # shellcheck disable=SC1090
     source "$PROPS_FILE"
   fi
-  KEYSTORE="${ARISCA_KEYSTORE_FILE:-$ROOT_DIR/src-tauri/gen/android/${storeFile:-gopos-release.jks}}"
-  KEY_ALIAS="${ARISCA_KEY_ALIAS:-${keyAlias:-gopos}}"
-  STORE_PASS="${ARISCA_KEYSTORE_PASS:-${storePassword:-}}"
-  KEY_PASS="${ARISCA_KEY_PASS:-${keyPassword:-$STORE_PASS}}"
+  KEYSTORE="${GOPOS_KEYSTORE_FILE:-$ROOT_DIR/src-tauri/gen/android/${storeFile:-gopos-release.jks}}"
+  KEY_ALIAS="${GOPOS_KEY_ALIAS:-${keyAlias:-gopos}}"
+  STORE_PASS="${GOPOS_KEYSTORE_PASS:-${storePassword:-}}"
+  KEY_PASS="${GOPOS_KEY_PASS:-${keyPassword:-$STORE_PASS}}"
 
   if [ -z "$STORE_PASS" ]; then
-    echo "ERROR: Set ARISCA_KEYSTORE_PASS or provide src-tauri/gen/android/keystore.properties" >&2
+    echo "ERROR: Set GOPOS_KEYSTORE_PASS or provide src-tauri/gen/android/keystore.properties" >&2
     exit 1
   fi
   if [ ! -f "$KEYSTORE" ]; then
@@ -79,7 +79,7 @@ elif [ -n "$UNSIGNED_APK" ] && [ -f "$UNSIGNED_APK" ]; then
   fi
 
   BUILD_TOOLS="$(ls -d "$ANDROID_HOME/build-tools"/* 2>/dev/null | sort -V | tail -n 1)"
-  ALIGNED_TMP="$(mktemp "${TMPDIR:-/tmp}/arisca-aligned.XXXXXX.apk")"
+  ALIGNED_TMP="$(mktemp "${TMPDIR:-/tmp}/gopos-aligned.XXXXXX.apk")"
   trap 'rm -f "$ALIGNED_TMP"' EXIT
   "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_TMP"
   "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \

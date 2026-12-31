@@ -171,7 +171,7 @@ describe('Layer 2 — Business Logic, Engines, Accounting & RBAC Matrix', () => 
       tax_scheme: 'PKP_UMUM',
       npwp: '=CMD|1234',
       nitku: '',
-      taxpayer_name: 'ARISCA PLASTIK',
+      taxpayer_name: 'GO PoS',
       is_pkp: true,
       umkm_start_year: 2024,
       use_pmk131_dpp: true,

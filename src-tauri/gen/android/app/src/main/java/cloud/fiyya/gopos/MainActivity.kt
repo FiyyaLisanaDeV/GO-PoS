@@ -117,7 +117,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     appWebView = webView
-    webView.addJavascriptInterface(AriscaNativeBridge(), "AriscaNative")
+    webView.addJavascriptInterface(GoPosNativeBridge(), "GoPosNative")
     handleOAuthDeepLink(intent)
     mainHandler.postDelayed({ flushPendingOAuthTicket() }, 600L)
     QrisNotificationBus.setListener { captured ->
@@ -127,7 +127,7 @@ class MainActivity : TauriActivity() {
         if (isFinishing || isDestroyed) return@post
         try {
           wv.evaluateJavascript(
-            "window.dispatchEvent(new CustomEvent('arisca:qris-notification', { detail: $jsonPayload }));",
+            "window.dispatchEvent(new CustomEvent('gopos:qris-notification', { detail: $jsonPayload }));",
             null
           )
         } catch (_: Exception) {
@@ -239,7 +239,7 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  private inner class AriscaNativeBridge {
+  private inner class GoPosNativeBridge {
     @JavascriptInterface
     fun canUseBiometric(): Boolean {
       return try {
@@ -525,7 +525,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun shareWhatsAppImage(title: String, caption: String, base64Png: String, filename: String): String {
       val safeTitle = if (title.isBlank()) "Bagikan Struk" else title
-      val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "struk_arisca.png" }
+      val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "struk_gopos.png" }
       val pngBytes = try {
         Base64.decode(base64Png, Base64.DEFAULT)
       } catch (_: Exception) {
@@ -592,7 +592,7 @@ class MainActivity : TauriActivity() {
       return try {
         runOnUiThread {
           val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-          cm?.setPrimaryClip(ClipData.newPlainText("Struk Arisca POS", text))
+          cm?.setPrimaryClip(ClipData.newPlainText("Struk GO PoS", text))
         }
         true
       } catch (_: Exception) {
@@ -602,7 +602,7 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun printCurrentPage(title: String): Boolean {
-      val safeTitle = if (title.isBlank()) "Laporan Arisca POS" else title
+      val safeTitle = if (title.isBlank()) "Laporan GO PoS" else title
       runOnUiThread {
         if (isFinishing || isDestroyed) return@runOnUiThread
         val wv = appWebView ?: return@runOnUiThread
@@ -623,7 +623,7 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun printHtml(title: String, html: String): Boolean {
-      val safeTitle = if (title.isBlank()) "Dokumen Arisca POS" else title
+      val safeTitle = if (title.isBlank()) "Dokumen GO PoS" else title
       runOnUiThread {
         if (isFinishing || isDestroyed) return@runOnUiThread
         try {
@@ -660,7 +660,7 @@ class MainActivity : TauriActivity() {
 
     @JavascriptInterface
     fun printReceipt(title: String, receiptText: String, paperWidthMm: Int): Boolean {
-      val safeTitle = if (title.isBlank()) "Struk Arisca POS" else title
+      val safeTitle = if (title.isBlank()) "Struk GO PoS" else title
       val escaped = TextUtils.htmlEncode(receiptText)
       val paperMm = if (paperWidthMm >= 80) 80 else 58
       val padX = if (paperWidthMm >= 80) "4mm" else "3mm"
@@ -865,14 +865,14 @@ class MainActivity : TauriActivity() {
     val safeMsg = message.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
     runOnUiThread {
       appWebView?.evaluateJavascript(
-        "window.dispatchEvent(new CustomEvent('arisca:update-progress',{detail:{stage:'$stage',percent:$percent,message:'$safeMsg'}}));",
+        "window.dispatchEvent(new CustomEvent('gopos:update-progress',{detail:{stage:'$stage',percent:$percent,message:'$safeMsg'}}));",
         null
       )
     }
   }
 
   private fun persistAndShareBytes(filename: String, bytes: ByteArray, mime: String): String {
-    val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "arisca_export.bin" }
+    val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "gopos_export.bin" }
     val cleanMime = mime.substringBefore(';').ifBlank { "application/octet-stream" }
 
     var savedToDownloads = false
@@ -1096,7 +1096,7 @@ class MainActivity : TauriActivity() {
           return
         }
         wv.evaluateJavascript(
-          "(function(){ try { return window.__ariscaHandleAndroidBack ? window.__ariscaHandleAndroidBack() : false; } catch(e) { return false; } })()"
+          "(function(){ try { return window.__goposHandleAndroidBack ? window.__goposHandleAndroidBack() : false; } catch(e) { return false; } })()"
         ) { result ->
           if (result != "true") {
             showExitConfirmDialog()
@@ -1124,7 +1124,7 @@ class MainActivity : TauriActivity() {
       if (isFinishing || isDestroyed) return@runOnUiThread
       if (exitDialog?.isShowing == true) return@runOnUiThread
       exitDialog = AlertDialog.Builder(this)
-        .setTitle("Keluar dari Arisca POS?")
+        .setTitle("Keluar dari GO PoS?")
         .setMessage("Apakah Anda yakin ingin keluar dari aplikasi? Pastikan transaksi yang sedang berjalan sudah disimpan.")
         .setNegativeButton("Batal") { dialog, _ -> dialog.dismiss() }
         .setPositiveButton("Ya, Keluar") { _, _ -> finishAffinity() }

@@ -18,7 +18,7 @@ members = [
 [workspace.package]
 version = "2.7.0"
 edition = "2024"
-authors = ["Arisca POS Enterprise Security & Architecture"]
+authors = ["GO PoS Enterprise Security & Architecture"]
 license = "MIT"
 
 [workspace.dependencies]

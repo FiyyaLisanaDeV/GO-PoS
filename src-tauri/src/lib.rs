@@ -120,7 +120,7 @@ pub fn run() {
                     interval.tick().await;
                     let adapter = ent_state.adapter.clone();
                     let policy = ent_state.policy();
-                    let store_id = "01JPOSSTOREARISCAPLASTIK01".to_string();
+                    let store_id = "01JPOSSTOREFIYYAGOPOS00001".to_string();
                     if let Ok(Ok(flags)) = tokio::task::spawn_blocking(move || {
                         use core_domain::models::{AuditPort, SalesPort};
                         let shifts = adapter.list_recent_shifts(&store_id, 50)?;

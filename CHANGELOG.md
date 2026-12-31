@@ -68,7 +68,7 @@ Seluruh riwayat rilis, hasil build (Windows Desktop, Android APK/AAB, Web Hot-Pa
   - Menambahkan `syncCartWithProducts` yang otomatis menyinkronkan harga item di keranjang aktif & nota tertunda (*Parked Cart*) setiap kali katalog dimuat ulang, sehingga harga di layar Kasir selalu identik dengan Struk.
   - Dropdown hasil pencarian Kasir kini menggunakan `formatProductPriceSummary` & `formatProductStockSummary` agar rentang harga dan stok per varian identik dengan menu Stok & Produk.
 - **Perbaikan Tombol Back Virtual Android (`androidBack.ts`, `App.tsx`, `SettingsPage`, `ExpensesPage`, `StockPage`)**:
-  - Bridge `window.__ariscaHandleAndroidBack` kini dipasang 1 kali dengan `useRef` (menghilangkan *race condition* saat tap Back cepat).
+  - Bridge `window.__goposHandleAndroidBack` kini dipasang 1 kali dengan `useRef` (menghilangkan *race condition* saat tap Back cepat).
   - Mendukung sub-halaman internal (`SettingsPage` sub-menu → hub, `ExpensesPage` form → daftar, `StockPage` kartu stok → daftar) dan fallback ke beranda peran saat `navHistory` kosong di luar beranda (tidak lagi memicu dialog keluar palsu).
 
 ### Fitur Baru & Peningkatan UX

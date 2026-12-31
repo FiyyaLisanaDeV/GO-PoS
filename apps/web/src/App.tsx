@@ -134,8 +134,8 @@ export function App() {
   // 4) Navigate back in route history; 5) Fallback to roleHome if not already there;
   // 6) Return false only at roleHome / login to trigger Android exit confirmation.
   useEffect(() => {
-    const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
-    win.__ariscaHandleAndroidBack = () => {
+    const win = window as unknown as { __goposHandleAndroidBack?: () => boolean };
+    win.__goposHandleAndroidBack = () => {
       const store = usePosStore.getState();
       if (store.mobileDrawerOpen) {
         store.setMobileDrawerOpen(false);
@@ -182,7 +182,7 @@ export function App() {
       return true;
     };
     return () => {
-      delete win.__ariscaHandleAndroidBack;
+      delete win.__goposHandleAndroidBack;
     };
   }, []);
 

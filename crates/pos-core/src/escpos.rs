@@ -229,7 +229,7 @@ pub fn format_receipt_text(store: &Store, tx: &Transaction, cols: usize) -> Stri
     }
     lines.push(sep);
     let footer = if store.receipt_footer.trim().is_empty() {
-        "Terima kasih telah berbelanja di Toko Plastik Arisca"
+        "Terima kasih telah berbelanja di GO PoS"
     } else {
         store.receipt_footer.trim()
     };

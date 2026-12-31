@@ -1,6 +1,6 @@
 [[permission]]
 identifier = "allow-pos-core"
-description = "Core Arisca POS commands (Auth, Shift, Catalog, Stock, Transactions, Customers, Expenses, Reports, Sync, Backup)"
+description = "Core GO PoS commands (Auth, Shift, Catalog, Stock, Transactions, Customers, Expenses, Reports, Sync, Backup)"
 commands.allow = [
   "login_password",
   "login_pin",

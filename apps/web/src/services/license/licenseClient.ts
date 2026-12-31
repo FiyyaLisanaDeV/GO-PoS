@@ -275,7 +275,7 @@ export function clearLegacyDeviceId(): void {
 
 export function getOrCreateLocalDeviceId(): string {
   try {
-    const bridge = (window as unknown as { AriscaNative?: AndroidHardwareBridge }).AriscaNative;
+    const bridge = (window as unknown as { GoPosNative?: AndroidHardwareBridge }).GoPosNative;
     const hwId = bridge?.getHardwareDeviceId?.()?.trim();
     const existing = window.localStorage.getItem(LOCAL_DEVICE_ID_KEY)?.trim() || '';
 

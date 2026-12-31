@@ -207,7 +207,7 @@ impl Database {
                                 updated_at = excluded.updated_at",
                             params![
                                 id,
-                                v["store_id"].as_str().unwrap_or("01JPOSSTOREARISCAPLASTIK01"),
+                                v["store_id"].as_str().unwrap_or("01JPOSSTOREFIYYAGOPOS00001"),
                                 v["category_id"].as_str(),
                                 v["name"].as_str().unwrap_or("Unnamed"),
                                 v["sku_code"].as_str(),
@@ -294,7 +294,7 @@ impl Database {
                     let id = v["id"].as_str().unwrap_or(d.aggregate_id.as_str());
                     if let Some(name) = v["name"].as_str() {
                         let initial = v["initial_code"].as_str().unwrap_or("KT");
-                        let store_id = v["store_id"].as_str().unwrap_or("01JPOSSTOREARISCAPLASTIK01");
+                        let store_id = v["store_id"].as_str().unwrap_or("01JPOSSTOREFIYYAGOPOS00001");
                         let _ = tx.execute(
                             "INSERT INTO categories (id, store_id, name, initial_code, updated_hlc, created_at, updated_at)
                              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
@@ -315,7 +315,7 @@ impl Database {
                 ("CUSTOMER", "CUSTOMER_UPSERTED") => {
                     let id = v["id"].as_str().unwrap_or(d.aggregate_id.as_str());
                     if let Some(name) = v["name"].as_str() {
-                        let store_id = v["store_id"].as_str().unwrap_or("01JPOSSTOREARISCAPLASTIK01");
+                        let store_id = v["store_id"].as_str().unwrap_or("01JPOSSTOREFIYYAGOPOS00001");
                         let code = v["customer_code"].as_str().unwrap_or("00");
                         let phone = v["phone"].as_str().unwrap_or("");
                         let addr = v["address"].as_str().unwrap_or("");
@@ -409,7 +409,7 @@ impl Database {
                 ("EXPENSE", "EXPENSE_UPSERTED") => {
                     let id = v["id"].as_str().unwrap_or(d.aggregate_id.as_str());
                     if let Some(name) = v["name"].as_str() {
-                        let store_id = v["store_id"].as_str().unwrap_or("01JPOSSTOREARISCAPLASTIK01");
+                        let store_id = v["store_id"].as_str().unwrap_or("01JPOSSTOREFIYYAGOPOS00001");
                         let user_id = v["user_id"].as_str().unwrap_or("01JPOSUSEROWNER00000000001");
                         let amount = v["amount"].as_i64().unwrap_or(0);
                         let date = v["expense_date"].as_str().unwrap_or(&now[..10]);

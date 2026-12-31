@@ -592,7 +592,7 @@ pub async fn backup_database_base64(app: AppHandle, state: State<'_, AppState>) 
         .join("backups");
     let ts = now_iso().replace([':', '+'], "-");
     let stamp = ts.get(..19).unwrap_or(&ts);
-    let filename = format!("Arisca-POS-Backup-{stamp}.db");
+    let filename = format!("GOPoS-Backup-{stamp}.db");
     let dest = backup_dir.join(&filename);
     let dest_clone = dest.clone();
     run_blocking(move || db.backup_to_file(&ctx, &dest_clone)).await?;
@@ -802,7 +802,7 @@ pub async fn append_diagnostic_logs(
     let store_id = state
         .current_ctx()
         .map(|c| c.store_id)
-        .unwrap_or_else(|_| "01JPOSSTOREARISCAPLASTIK01".to_string());
+        .unwrap_or_else(|_| "01JPOSSTOREFIYYAGOPOS00001".to_string());
     let db = state.db.clone();
     run_blocking(move || db.append_diagnostic_logs(&store_id, &entries)).await
 }

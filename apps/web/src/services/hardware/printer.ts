@@ -13,7 +13,7 @@ export interface ThermalPrinterDevice {
   identifier?: string;
 }
 
-interface AriscaNativeBridge {
+interface GoPosNativeBridge {
   shareWhatsApp?: (title: string, text: string) => string;
   shareWhatsAppImage?: (title: string, caption: string, base64Png: string, filename: string) => string;
   shareText?: (title: string, text: string) => string;
@@ -26,9 +26,9 @@ interface AriscaNativeBridge {
   requestBluetoothPermissions?: () => string;
 }
 
-export function getAndroidNativeBridge(): AriscaNativeBridge | null {
+export function getAndroidNativeBridge(): GoPosNativeBridge | null {
   if (typeof window === 'undefined') return null;
-  const bridge = (window as unknown as { AriscaNative?: AriscaNativeBridge }).AriscaNative;
+  const bridge = (window as unknown as { GoPosNative?: GoPosNativeBridge }).GoPosNative;
   return bridge ?? null;
 }
 
@@ -267,7 +267,7 @@ export async function printTransactionReceipt(
 
 /**
  * Shares the redesigned receipt as a high-res PNG image via WhatsApp (or native Share Sheet)
- * with the buyer message body: "Terima kasih telah berbelanja di Toko Plastik Arisca..."
+ * with the buyer message body: "Terima kasih telah berbelanja di GO PoS..."
  */
 export async function shareReceiptImageWhatsApp(
   store: Store | undefined,

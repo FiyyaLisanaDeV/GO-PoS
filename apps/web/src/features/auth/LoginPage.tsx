@@ -176,7 +176,7 @@ export function LoginPage() {
         const dash = await posApi.getDashboardSummary();
         if (
           session.account.store_name &&
-          (!dash.store.name || dash.store.name === 'GO PoS' || dash.store.name === 'ARISCA PLASTIK')
+          (!dash.store.name || dash.store.name === 'GO PoS' || dash.store.name === 'GO PoS')
         ) {
           await posApi.updateStore({
             name: session.account.store_name,
@@ -326,8 +326,8 @@ export function LoginPage() {
     }
     const url = buildGoogleOAuthStartUrl();
     const native = (window as unknown as {
-      AriscaNative?: { openExternalUrl?: (targetUrl: string) => void };
-    }).AriscaNative;
+      GoPosNative?: { openExternalUrl?: (targetUrl: string) => void };
+    }).GoPosNative;
     if (native?.openExternalUrl) {
       native.openExternalUrl(url);
     } else {

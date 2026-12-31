@@ -114,7 +114,7 @@ impl Database {
         db.run_migrations()?;
         db.device_id = db.ensure_device_id()?;
         db.seed_initial_data_if_empty()?;
-        db.cleanup_legacy_arisca_seed_data()?;
+        db.cleanup_legacy_demo_seed_data()?;
         db.ensure_dev_account()?;
         Ok(db)
     }
@@ -135,7 +135,7 @@ impl Database {
         db.run_migrations()?;
         db.device_id = db.ensure_device_id()?;
         db.seed_initial_data_if_empty()?;
-        db.cleanup_legacy_arisca_seed_data()?;
+        db.cleanup_legacy_demo_seed_data()?;
         db.ensure_dev_account()?;
         Ok(db)
     }
@@ -255,7 +255,7 @@ impl Database {
         let tx = conn.transaction().map_err(map_db_err)?;
         let now = now_iso();
         let hlc = next_hlc(&self.device_id);
-        let store_id = "01JPOSSTOREARISCAPLASTIK01".to_string();
+        let store_id = "01JPOSSTOREFIYYAGOPOS00001".to_string();
 
         tx.execute(
             "INSERT INTO stores (id, name, address, phone, receipt_header, receipt_footer, tax_rate_bps, allow_neg_stock, updated_hlc, created_at, updated_at)
@@ -336,12 +336,12 @@ impl Database {
     }
 
     /// One-time idempotent cleanup for existing installs upgraded from older versions
-    /// that previously seeded "Toko Plastik Arisca" sample data. Never deletes user-created data.
-    fn cleanup_legacy_arisca_seed_data(&self) -> DomainResult<()> {
+    /// that previously seeded "GO PoS" sample data. Never deletes user-created data.
+    fn cleanup_legacy_demo_seed_data(&self) -> DomainResult<()> {
         let mut conn = self.conn()?;
         let already_cleaned: Option<String> = conn
             .query_row(
-                "SELECT value FROM sync_state WHERE key = 'legacy_arisca_cleaned_v1'",
+                "SELECT value FROM sync_state WHERE key = 'legacy_demo_cleaned_v1'",
                 [],
                 |r| r.get(0),
             )
@@ -357,11 +357,11 @@ impl Database {
         // 1. Neutralize legacy seeded store identity fields if untouched
         tx.execute(
             "UPDATE stores
-             SET name = CASE WHEN UPPER(TRIM(name)) IN ('ARISCA PLASTIK', 'TOKO PLASTIK ARISCA') THEN 'GO PoS' ELSE name END,
+             SET name = CASE WHEN UPPER(TRIM(name)) IN ('GO PoS', 'TOKO DEMO') THEN 'GO PoS' ELSE name END,
                  address = CASE WHEN TRIM(address) = 'Jl. Bunggasi, Anduonohu Kendari' THEN '' ELSE address END,
                  phone = CASE WHEN TRIM(phone) = '0812-4567-8900' THEN '' ELSE phone END,
                  receipt_header = CASE WHEN TRIM(receipt_header) = 'Grosir & Eceran Kemasan Plastik' THEN '' ELSE receipt_header END,
-                 receipt_footer = CASE WHEN LOWER(receipt_footer) LIKE '%arisca plastik%' OR LOWER(receipt_footer) LIKE '%toko plastik arisca%' THEN 'Terima kasih telah berbelanja!' ELSE receipt_footer END,
+                 receipt_footer = CASE WHEN LOWER(receipt_footer) LIKE '%toko demo%' OR LOWER(receipt_footer) LIKE '%toko demo%' THEN 'Terima kasih telah berbelanja!' ELSE receipt_footer END,
                  updated_at = ?1",
             params![now],
         )
@@ -463,17 +463,17 @@ impl Database {
             }
         }
 
-        // Neutralize legacy taxpayer_name if still ARISCA
+        // Neutralize legacy taxpayer_name if still GOPOS
         tx.execute(
             "UPDATE tax_profiles
              SET taxpayer_name = 'GO PoS', updated_at = ?1
-             WHERE UPPER(TRIM(taxpayer_name)) IN ('ARISCA PLASTIK', 'TOKO PLASTIK ARISCA')",
+             WHERE UPPER(TRIM(taxpayer_name)) IN ('GO PoS', 'TOKO DEMO')",
             params![now],
         )
         .ok();
 
         tx.execute(
-            "INSERT OR REPLACE INTO sync_state(key, value) VALUES ('legacy_arisca_cleaned_v1', '1')",
+            "INSERT OR REPLACE INTO sync_state(key, value) VALUES ('legacy_demo_cleaned_v1', '1')",
             [],
         )
         .map_err(map_db_err)?;

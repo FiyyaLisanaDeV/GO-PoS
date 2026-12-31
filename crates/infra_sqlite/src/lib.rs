@@ -188,7 +188,7 @@ impl EnterpriseSqliteAdapter {
     fn seed_enterprise_defaults(&self) -> DomainResult<()> {
         let conn = self.rw_conn()?;
         let now = Timestamp::now().to_string();
-        let store_id = "01JPOSSTOREARISCAPLASTIK01";
+        let store_id = "01JPOSSTOREFIYYAGOPOS00001";
 
         let store_exists: i64 = conn
             .query_row("SELECT COUNT(1) FROM stores WHERE id = ?1", params![store_id], |r| r.get(0))
@@ -196,7 +196,7 @@ impl EnterpriseSqliteAdapter {
         if store_exists == 0 {
             conn.execute(
                 "INSERT INTO stores (id, name, address, phone, receipt_header, receipt_footer, tax_rate_bps, allow_neg_stock, updated_hlc, created_at, updated_at)
-                 VALUES (?1, 'ARISCA PLASTIK', 'Jl. Bunggasi, Anduonohu Kendari', '0812-4567-8900', 'Grosir & Eceran Kemasan Plastik', 'Terima kasih!', 0, 1, '0', ?2, ?2)",
+                 VALUES (?1, 'GO PoS', 'Jl. Bunggasi, Anduonohu Kendari', '0812-4567-8900', 'Grosir & Eceran Kemasan Plastik', 'Terima kasih!', 0, 1, '0', ?2, ?2)",
                 params![store_id, now],
             )
             .map_err(map_err)?;

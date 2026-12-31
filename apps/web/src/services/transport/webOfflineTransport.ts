@@ -81,7 +81,7 @@ function nowIso(): string {
 
 function createInitialSeed(): LocalDbSnapshot {
   const now = nowIso();
-  const storeId = '01JPOSSTOREARISCAPLASTIK01';
+  const storeId = '01JPOSSTOREFIYYAGOPOS00001';
   const hlc = `${Date.now()}-0000-WEB1`;
 
   return {

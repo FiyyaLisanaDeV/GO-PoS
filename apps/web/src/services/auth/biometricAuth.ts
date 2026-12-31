@@ -3,14 +3,14 @@
  *
  * - Remember Me (`gopos_cloud_remember_v1`): stores ONLY `{ remember, email }` in localStorage
  *   so email stays pre-filled after sign-out (no plaintext passwords ever stored in localStorage).
- * - Biometric Fingerprint: delegates to `window.AriscaNative` in Android `MainActivity.kt`,
+ * - Biometric Fingerprint: delegates to `window.GoPosNative` in Android `MainActivity.kt`,
  *   which encrypts credentials with an Android Keystore AES-256-GCM key and releases them
  *   ONLY after `BiometricPrompt.onAuthenticationSucceeded`.
  */
 
 const REMEMBER_LOGIN_KEY = 'gopos_cloud_remember_v1';
 
-interface AriscaBiometricBridge {
+interface GoPosBiometricBridge {
   canUseBiometric?: () => boolean;
   hasSavedBiometricCredentials?: () => boolean;
   saveBiometricCredentials?: (email: string, password: string) => boolean;
@@ -18,10 +18,10 @@ interface AriscaBiometricBridge {
   authenticateBiometric?: (title: string, subtitle: string) => boolean;
 }
 
-function getNativeBridge(): AriscaBiometricBridge | null {
+function getNativeBridge(): GoPosBiometricBridge | null {
   if (typeof window === 'undefined') return null;
-  const w = window as unknown as { AriscaNative?: AriscaBiometricBridge };
-  return w.AriscaNative ?? null;
+  const w = window as unknown as { GoPosNative?: GoPosBiometricBridge };
+  return w.GoPosNative ?? null;
 }
 
 export interface RememberedLoginState {

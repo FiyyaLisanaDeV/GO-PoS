@@ -210,7 +210,7 @@ export function evaluateMultiQtyTiersLocal(
 
 function defaultEnterpriseStore(): EnterpriseLocalStore {
   const now = new Date().toISOString();
-  const storeId = '01JPOSSTOREARISCAPLASTIK01';
+  const storeId = '01JPOSSTOREFIYYAGOPOS00001';
   return {
     costing_rules: [
       {

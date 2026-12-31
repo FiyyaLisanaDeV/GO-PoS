@@ -14,8 +14,8 @@ import type {
 import { isTauriRuntime } from '../hardware/scanner';
 import type { PosTransport } from '../transport/types';
 
-const STORAGE_KEY = 'arisca_diag_ring_v1';
-const DEFAULT_STORE_ID = '01JPOSSTOREARISCAPLASTIK01';
+const STORAGE_KEY = 'gopos_diag_ring_v1';
+const DEFAULT_STORE_ID = '01JPOSSTOREFIYYAGOPOS00001';
 const MAX_RING_SIZE = 400;
 const SENSITIVE_KEY_RE = /password|pin|token|secret/i;
 const SLOW_OP_THRESHOLD_MS = 500;
@@ -657,7 +657,7 @@ class DiagnosticLogCenter {
         this.record({
           trace_id: traceId,
           layer: 'ANDROID_BRIDGE',
-          action_name: `AriscaNative.${methodName}`,
+          action_name: `GoPosNative.${methodName}`,
           level: 'ERROR',
           status_code: 'SILENT_FALLBACK',
           duration_ms: durationMs,
@@ -670,7 +670,7 @@ class DiagnosticLogCenter {
         this.record({
           trace_id: traceId,
           layer: 'ANDROID_BRIDGE',
-          action_name: `AriscaNative.${methodName}`,
+          action_name: `GoPosNative.${methodName}`,
           level: 'INFO',
           status_code: 'OK',
           duration_ms: durationMs,
@@ -687,7 +687,7 @@ class DiagnosticLogCenter {
       this.record({
         trace_id: traceId,
         layer: 'ANDROID_BRIDGE',
-        action_name: `AriscaNative.${methodName}`,
+        action_name: `GoPosNative.${methodName}`,
         level: 'ERROR',
         status_code: 'NATIVE_BRIDGE_ERROR',
         duration_ms: durationMs,

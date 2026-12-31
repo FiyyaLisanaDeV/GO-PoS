@@ -1,6 +1,6 @@
 /**
  * Engine Foto Bukti Transaksi Masuk ber-Watermark Timestamp (GO UMKM).
- * - Mendukung kamera native Android (`window.AriscaNative.captureProofPhoto()`) + fallback file picker.
+ * - Mendukung kamera native Android (`window.GoPosNative.captureProofPhoto()`) + fallback file picker.
  * - Membubuhkan watermark timestamp permanen di canvas (aman fallback di jsdom test).
  * - Menyimpan foto di IndexedDB lokal (`gopos_umkm_proofs_idb_v1`) dengan fallback Map in-memory.
  */
@@ -37,8 +37,8 @@ const memoryFallbackStore = new Map<string, StoredProofPhoto>();
 
 function getNativeCameraBridge(): NativeCameraBridge | null {
   if (typeof window === 'undefined') return null;
-  const w = window as unknown as { AriscaNative?: NativeCameraBridge };
-  return w.AriscaNative ?? null;
+  const w = window as unknown as { GoPosNative?: NativeCameraBridge };
+  return w.GoPosNative ?? null;
 }
 
 export function formatIndonesianTimestamp(date: Date = new Date()): string {

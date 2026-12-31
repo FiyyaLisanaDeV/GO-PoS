@@ -64,8 +64,8 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
 
     // Android hardware Back button handler closes mobile drawer first
     usePosStore.getState().setMobileDrawerOpen(true);
-    const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
-    expect(win.__ariscaHandleAndroidBack?.()).toBe(true);
+    const win = window as unknown as { __goposHandleAndroidBack?: () => boolean };
+    expect(win.__goposHandleAndroidBack?.()).toBe(true);
     expect(usePosStore.getState().mobileDrawerOpen).toBe(false);
 
     // Windows Desktop Ctrl+K Command Palette opens and filters menus
@@ -86,7 +86,7 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
       </MemoryRouter>,
     );
 
-    const win = window as unknown as { __ariscaHandleAndroidBack?: () => boolean };
+    const win = window as unknown as { __goposHandleAndroidBack?: () => boolean };
 
     // Enter a Settings sub-section ("Aturan Stok & Penjualan Saat Stok Habis")
     const stokMenu = await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i, {}, { timeout: 4000 });
@@ -98,21 +98,21 @@ describe('Layer 3.1 — UI Auth, Dashboard, AppShell, ConfirmModal & CurrencyInp
     // 1st Back: returns from sub-section to Settings hub
     let handled = false;
     act(() => {
-      handled = Boolean(win.__ariscaHandleAndroidBack?.());
+      handled = Boolean(win.__goposHandleAndroidBack?.());
     });
     expect(handled).toBe(true);
     expect(await screen.findByText(/Aturan Stok & Penjualan Saat Stok Habis/i, {}, { timeout: 6000 })).toBeInTheDocument();
 
     // 2nd Back (on /settings with empty navHistory): falls back to OWNER roleHome ("/") instead of exiting
     act(() => {
-      handled = Boolean(win.__ariscaHandleAndroidBack?.());
+      handled = Boolean(win.__goposHandleAndroidBack?.());
     });
     expect(handled).toBe(true);
     expect(await screen.findByText(/Laba Kotor Hari Ini/i, {}, { timeout: 8000 })).toBeInTheDocument();
 
     // 3rd Back (now on roleHome "/"): returns false to allow Android exit confirmation dialog
     act(() => {
-      handled = Boolean(win.__ariscaHandleAndroidBack?.());
+      handled = Boolean(win.__goposHandleAndroidBack?.());
     });
     expect(handled).toBe(false);
   });

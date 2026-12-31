@@ -79,7 +79,7 @@ fn rbac_strips_cost_and_profit_for_kasir_at_db_boundary() {
     let (_kasir_user, kasir_ctx) = db.login_with_password("kasir", "kasir123").expect("kasir login");
     let (prod_wholesale_id, _) = seed_test_fixtures(&db, &owner_ctx);
 
-    // Verify default store is clean GO PoS (no Toko Plastik Arisca)
+    // Verify default store is clean GO PoS (no GO PoS)
     let owner_dash = db.get_dashboard_summary(&owner_ctx).unwrap();
     assert_eq!(owner_dash.store.name, "GO PoS");
     assert!(owner_dash.today_profit.is_some());

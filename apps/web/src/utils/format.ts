@@ -261,9 +261,9 @@ export function downloadTextFile(filename: string, content: string, mime = 'text
   if (typeof window !== 'undefined') {
     const native = (
       window as unknown as {
-        AriscaNative?: { saveAndShareFile?: (f: string, c: string, m: string) => string };
+        GoPosNative?: { saveAndShareFile?: (f: string, c: string, m: string) => string };
       }
-    ).AriscaNative;
+    ).GoPosNative;
     if (native && typeof native.saveAndShareFile === 'function') {
       native.saveAndShareFile(filename, content, mime);
       return;

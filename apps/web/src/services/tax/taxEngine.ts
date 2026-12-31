@@ -44,7 +44,7 @@ interface TaxLocalStore {
 function defaultTaxStore(): TaxLocalStore {
   return {
     profile: {
-      store_id: '01JPOSSTOREARISCAPLASTIK01',
+      store_id: '01JPOSSTOREFIYYAGOPOS00001',
       tax_scheme: 'UMKM_OP',
       npwp: '',
       nitku: '',

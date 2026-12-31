@@ -10,15 +10,15 @@ import {
 } from '../services/auth/biometricAuth';
 
 describe('Remember Me & Android BiometricAuth helper', () => {
-  const win = window as unknown as { AriscaNative?: Record<string, unknown> };
+  const win = window as unknown as { GoPosNative?: Record<string, unknown> };
 
   beforeEach(() => {
     window.localStorage.clear();
-    delete win.AriscaNative;
+    delete win.GoPosNative;
   });
 
   afterEach(() => {
-    delete win.AriscaNative;
+    delete win.GoPosNative;
   });
 
   it('persists remembered email when enabled and clears it when disabled', () => {
@@ -42,7 +42,7 @@ describe('Remember Me & Android BiometricAuth helper', () => {
     expect(res.ok).toBe(false);
   });
 
-  it('delegates to AriscaNative bridge and resolves decrypted credentials on success event', async () => {
+  it('delegates to GoPosNative bridge and resolves decrypted credentials on success event', async () => {
     const saveFn = vi.fn(() => true);
     const clearFn = vi.fn(() => true);
     const authFn = vi.fn(() => {
@@ -56,7 +56,7 @@ describe('Remember Me & Android BiometricAuth helper', () => {
       return true;
     });
 
-    win.AriscaNative = {
+    win.GoPosNative = {
       canUseBiometric: () => true,
       hasSavedBiometricCredentials: () => true,
       saveBiometricCredentials: saveFn,

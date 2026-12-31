@@ -219,7 +219,7 @@ describe('GO PoS Core & Offline Transport', () => {
       tax_scheme: 'UMKM_OP',
       npwp: '7471010101880001',
       nitku: '',
-      taxpayer_name: 'ARISCA PLASTIK',
+      taxpayer_name: 'GO PoS',
       is_pkp: false,
       umkm_start_year: 2024,
       use_pmk131_dpp: true,

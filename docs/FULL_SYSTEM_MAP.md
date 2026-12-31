@@ -45,7 +45,7 @@ Aplikasi menggunakan `HashRouter` (agar kompatibel dengan Tauri WebView Android 
 | `ADMIN_KEUANGAN` | `/reports` | `Laporan`, `Pajak`, `Biaya`, `Nota`, `Menu` |
 | `DEV` | `/logs` | `Log Center`, `Kasir`, `Stok`, `Laporan`, `Menu` |
 
-### 1.3 Mekanisme Tombol Back Android (`__ariscaHandleAndroidBack`)
+### 1.3 Mekanisme Tombol Back Android (`__goposHandleAndroidBack`)
 
 ```mermaid
 flowchart LR

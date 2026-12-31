@@ -110,7 +110,7 @@ interface AndroidUpdaterBridge {
 
 function getAndroidBridge(): AndroidUpdaterBridge | null {
   if (typeof window === 'undefined') return null;
-  return ((window as unknown as { AriscaNative?: AndroidUpdaterBridge }).AriscaNative) ?? null;
+  return ((window as unknown as { GoPosNative?: AndroidUpdaterBridge }).GoPosNative) ?? null;
 }
 
 export function detectUpdatePlatform(): UpdatePlatform {
@@ -858,14 +858,14 @@ export async function installAppUpdate(
       const detail = (e as CustomEvent<UpdateProgressEvent>).detail;
       if (detail) onProgress?.(detail);
     };
-    window.addEventListener('arisca:update-progress', listener);
+    window.addEventListener('gopos:update-progress', listener);
     const res = bridge.downloadAndInstallApk(
       info.downloadUrl,
       info.androidSha256 ?? '',
       info.latestVersion,
     );
     if (res === 'permission_required') {
-      window.removeEventListener('arisca:update-progress', listener);
+      window.removeEventListener('gopos:update-progress', listener);
       onProgress?.({
         stage: 'permission_required',
         percent: 0,

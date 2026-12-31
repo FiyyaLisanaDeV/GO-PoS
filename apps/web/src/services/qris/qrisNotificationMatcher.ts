@@ -318,7 +318,7 @@ export function markNotificationConsumed(id: string): void {
 
 export function getAndroidNotificationBridge(): AndroidNotificationBridge | null {
   if (typeof window === 'undefined') return null;
-  const bridge = (window as unknown as { AriscaNative?: AndroidNotificationBridge }).AriscaNative;
+  const bridge = (window as unknown as { GoPosNative?: AndroidNotificationBridge }).GoPosNative;
   if (!bridge || typeof bridge.isNotificationListenerEnabled !== 'function') return null;
   return bridge;
 }
@@ -437,8 +437,8 @@ export function subscribeQrisNotifications(
       onNotification(custom.detail);
     }
   };
-  window.addEventListener('arisca:qris-notification', handler);
-  return () => window.removeEventListener('arisca:qris-notification', handler);
+  window.addEventListener('gopos:qris-notification', handler);
+  return () => window.removeEventListener('gopos:qris-notification', handler);
 }
 
 /**
@@ -463,7 +463,7 @@ export function dispatchSimulatedQrisNotification(amountIdr: number): RawMerchan
   } catch {
     // ignore
   }
-  window.dispatchEvent(new CustomEvent('arisca:qris-notification', { detail: notif }));
+  window.dispatchEvent(new CustomEvent('gopos:qris-notification', { detail: notif }));
   return notif;
 }
 
