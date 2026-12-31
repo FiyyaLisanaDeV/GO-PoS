@@ -14,7 +14,7 @@ import { printHtmlDocument } from '../hardware/printer';
 import { isTauriRuntime } from '../hardware/scanner';
 import { enterpriseApi } from '../enterprise/enterpriseApi';
 
-const TAX_STORAGE_KEY = 'kasmini_tax_assistant_v1';
+const TAX_STORAGE_KEY = 'gopos_tax_assistant_v1';
 
 export const UMKM_OP_EXEMPT_THRESHOLD_RP = 500_000_000;
 export const PKP_TURNOVER_THRESHOLD_RP = 4_800_000_000;

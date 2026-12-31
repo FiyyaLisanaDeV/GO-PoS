@@ -15,7 +15,7 @@ use tower_http::cors::CorsLayer;
 #[derive(Clone)]
 pub struct SyncServerState {
     pub pool: SqlitePool,
-    /// Optional Bearer API token (`KASMINI_SYNC_TOKEN`) required on all `/api/v1/*` routes.
+    /// Optional Bearer API token (`GOPOS_SYNC_TOKEN`) required on all `/api/v1/*` routes.
     pub api_token: Option<String>,
 }
 
@@ -120,7 +120,7 @@ pub fn build_router(state: SyncServerState) -> Router {
 async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "status": "ok",
-        "service": "kasmini-pos-sync-server",
+        "service": "gopos-sync-server",
         "timestamp": now_iso()
     }))
 }

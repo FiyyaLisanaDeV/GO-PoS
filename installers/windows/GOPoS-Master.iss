@@ -56,8 +56,8 @@ Name: "firewallrule"; Description: "Buka Port Firewall 8080 (Jaringan Lokal / LA
 Name: "autostartsync"; Description: "Jalankan Server Sync otomatis saat Windows menyala"; GroupDescription: "Server Sinkronisasi LAN:"; Components: syncserver; Flags: unchecked
 
 [Files]
-; 1. Binary utama GO PoS (Cargo outputs kasmini-pos.exe, installed as GO PoS.exe)
-Source: "..\..\target\release\kasmini-pos.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion; Components: app
+; 1. Binary utama GO PoS (Cargo outputs gopos.exe, installed as GO PoS.exe)
+Source: "..\..\target\release\gopos.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion; Components: app
 Source: "..\..\src-tauri\icons\icon.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: app
 
 ; 2. Runtime Dependencies (dibundel di folder deps\, dipasang aman via CurStepChanged)
@@ -171,7 +171,7 @@ begin
   Result := '';
   { Hentikan aplikasi & sync server agar file bisa ditimpa tanpa error sharing violation }
   Exec('taskkill.exe', '/F /IM "GO PoS.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec('taskkill.exe', '/F /IM "kasmini-pos.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM "gopos.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('taskkill.exe', '/F /IM "pos-sync-server.exe" /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
   { Bersihkan instalasi NSIS per-user lama jika ada agar tidak terjadi instalasi ganda (database AppData tetap aman) }

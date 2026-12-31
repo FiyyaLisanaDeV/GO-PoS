@@ -1,4 +1,4 @@
--- Kasmini POS Offline-First Core Schema (v1)
+-- GO PoS Offline-First Core Schema (v1)
 -- Monetary values are stored as INTEGER (full Rupiah, zero floating-point drift).
 -- Entity IDs use ULID (time-sortable, collision-free offline IDs).
 

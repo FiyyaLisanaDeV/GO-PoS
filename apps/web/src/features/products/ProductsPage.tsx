@@ -274,7 +274,7 @@ export function ProductsPage() {
               {products.map((prod) => (
                 <div
                   key={prod.id}
-                  className="kasmini-card relative flex items-center justify-between gap-3 p-3.5"
+                  className="gopos-card relative flex items-center justify-between gap-3 p-3.5"
                 >
                   <button
                     type="button"
@@ -390,7 +390,7 @@ export function ProductsPage() {
           /* TAB 2: Kategori List matching 1000018816.jpg */
           <div className="space-y-2.5">
             {categories.map((cat) => (
-              <div key={cat.id} className="kasmini-card flex items-center justify-between px-4 py-3.5">
+              <div key={cat.id} className="gopos-card flex items-center justify-between px-4 py-3.5">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary text-sm font-extrabold text-white">
                     {cat.initial_code}
@@ -495,7 +495,7 @@ export function ProductsPage() {
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               placeholder="Contoh: Kantong Sampah"
-              className="kasmini-input"
+              className="gopos-input"
               autoFocus
             />
           </div>
@@ -525,7 +525,7 @@ export function ProductsPage() {
             required
             value={editCatName}
             onChange={(e) => setEditCatName(e.target.value)}
-            className="kasmini-input"
+            className="gopos-input"
             autoFocus
           /></div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">

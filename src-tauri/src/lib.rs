@@ -49,7 +49,7 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .expect("Gagal menemukan direktori data aplikasi");
-            let db_path = data_dir.join("kasmini_pos.db");
+            let db_path = data_dir.join("gopos.db");
 
             // Boot zero-disruption local web hot-patch manager & watchdog
             let patch_state = PatchRuntimeState::boot(&data_dir, env!("CARGO_PKG_VERSION"));
@@ -64,11 +64,11 @@ pub fn run() {
 
             let db = Database::open_file(&db_path).expect("Gagal membuka SQLite WAL database");
             // Keep EnterpriseSqliteAdapter aligned with pos-db's plain SQLite WAL file
-            // so setting KASMINI_DB_KEY never mismatches PRAGMA key on the same DB file.
+            // so setting GOPOS_DB_KEY never mismatches PRAGMA key on the same DB file.
             let ent_adapter = EnterpriseSqliteAdapter::open_file(&db_path, None)
                 .expect("Gagal membuka Enterprise SQLite adapter");
 
-            let jwt_secret = match std::env::var("KASMINI_JWT_SECRET") {
+            let jwt_secret = match std::env::var("GOPOS_JWT_SECRET") {
                 Ok(s) if !s.trim().is_empty() => s.into_bytes(),
                 _ => {
                     let secret_path = data_dir.join("jwt.secret");
@@ -92,7 +92,7 @@ pub fn run() {
             let sync_url = db
                 .get_sync_state("sync_url")
                 .filter(|s| !s.trim().is_empty())
-                .or_else(|| std::env::var("KASMINI_SYNC_URL").ok())
+                .or_else(|| std::env::var("GOPOS_SYNC_URL").ok())
                 .unwrap_or_else(|| "http://127.0.0.1:8787".to_string());
 
             let app_state = AppState::new(db, sync_url);
@@ -256,5 +256,5 @@ pub fn run() {
             enterprise_commands::owner_create_enterprise_user,
         ])
         .run(tauri::generate_context!())
-        .expect("Gagal menjalankan KASMINI STOK POS");
+        .expect("Gagal menjalankan GO PoS");
 }

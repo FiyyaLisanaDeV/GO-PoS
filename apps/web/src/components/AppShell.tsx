@@ -131,7 +131,7 @@ const UMKM_NAV_ITEMS: NavEntry[] = [
   { label: 'Lainnya', to: '/umkm-more', icon: Settings, group: 'sistem', core: true },
 ];
 
-const SIDEBAR_PREF_KEY = 'kasmini_sidebar_expanded_v1';
+const SIDEBAR_PREF_KEY = 'gopos_sidebar_expanded_v1';
 
 interface AppShellProps {
   drawerOpen: boolean;
@@ -1130,7 +1130,7 @@ export function AppShell({ drawerOpen, onCloseDrawer, children }: AppShellProps)
                 }
               }}
               placeholder="Ketik: Kasir, Stok, Laporan, Pajak, Pengaturan..."
-              className="kasmini-input pl-10 text-sm font-semibold"
+              className="gopos-input pl-10 text-sm font-semibold"
             />
           </div>
           <div className="max-h-72 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-100">

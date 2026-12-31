@@ -19,7 +19,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, CurrencyInputProps>(
       allowEmptyZero = false,
       selectOnFocus = true,
       placeholder = 'Rp. 0',
-      className = 'kasmini-input font-extrabold',
+      className = 'gopos-input font-extrabold',
       autoFocus,
       onFocus,
       ...rest

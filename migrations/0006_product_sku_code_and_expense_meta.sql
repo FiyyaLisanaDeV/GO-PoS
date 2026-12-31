@@ -1,6 +1,6 @@
 -- ============================================================================
 -- MIGRATION 0006: EXTENDED STRICT ROLES, PRODUCT SKU CODE & EXPENSE METADATA
--- Brings native SQLite schema to 100% parity with KASMINI STOK v2.4.0 Web/Android.
+-- Brings native SQLite schema to 100% parity with GO PoS v2.4.0 Web/Android.
 -- ============================================================================
 
 -- 1. Expand users.role CHECK constraint to support ADMIN_STOK & ADMIN_KEUANGAN

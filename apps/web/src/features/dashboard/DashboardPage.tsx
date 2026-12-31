@@ -42,7 +42,7 @@ import { usePosStore } from '../../stores/usePosStore';
 import type { PermissionKey } from '../../types/pos';
 import { canUser, formatRoleLabel, formatRp } from '../../utils/format';
 
-const ONBOARDING_DISMISSED_KEY = 'kasmini_onboarding_checklist_dismissed_v1';
+const ONBOARDING_DISMISSED_KEY = 'gopos_onboarding_checklist_dismissed_v1';
 
 interface GridMenu {
   label: string;
@@ -213,7 +213,7 @@ export function DashboardPage({ onOpenDrawer }: { onOpenDrawer: () => void }) {
   return (
     <div className="flex min-h-dvh flex-col bg-[#F4F6F8] pb-8">
       {/* Header Beranda Hijau Zamrud — menyatu mulus dengan Status Bar Android */}
-      <header className="kasmini-header-curve px-4 pb-5 pt-2 text-white shadow-md">
+      <header className="gopos-header-curve px-4 pb-5 pt-2 text-white shadow-md">
         <div className="mx-auto max-w-5xl">
           {/* Baris Navigasi Atas */}
           <div className="flex items-center justify-between gap-2">

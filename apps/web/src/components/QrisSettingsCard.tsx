@@ -174,7 +174,7 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
   };
 
   return (
-    <div className="kasmini-card space-y-4 p-4">
+    <div className="gopos-card space-y-4 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
@@ -260,7 +260,7 @@ export function QrisSettingsCard({ storeId, onNotify }: QrisSettingsCardProps) {
             if (validationError) setValidationError(null);
           }}
           placeholder="00020101021126..."
-          className="kasmini-input w-full font-mono text-[11px]"
+          className="gopos-input w-full font-mono text-[11px]"
         />
         {validationError && (
           <p className="text-[11px] font-bold text-red-600">{validationError}</p>

@@ -132,7 +132,7 @@ export function BarcodeScannerModal({
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 placeholder="Scan atau ketik kode barcode..."
-                className="kasmini-input flex-1"
+                className="gopos-input flex-1"
                 autoFocus
               />
               <button

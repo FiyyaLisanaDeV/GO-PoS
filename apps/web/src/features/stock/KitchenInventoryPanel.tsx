@@ -183,12 +183,12 @@ export function KitchenInventoryPanel({
                 value={ingName}
                 onChange={(e) => setIngName(e.target.value)}
                 placeholder="Nama bahan (mis. Susu UHT)"
-                className="kasmini-input sm:col-span-2"
+                className="gopos-input sm:col-span-2"
               />
               <select
                 value={ingUnit}
                 onChange={(e) => setIngUnit(e.target.value as KitchenUnit)}
-                className="kasmini-input"
+                className="gopos-input"
               >
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
@@ -203,7 +203,7 @@ export function KitchenInventoryPanel({
                 value={ingStock}
                 onChange={(e) => setIngStock(e.target.value)}
                 placeholder="Stok awal"
-                className="kasmini-input"
+                className="gopos-input"
               />
               <input
                 type="number"
@@ -212,7 +212,7 @@ export function KitchenInventoryPanel({
                 value={ingMin}
                 onChange={(e) => setIngMin(e.target.value)}
                 placeholder="Batas min"
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -226,7 +226,7 @@ export function KitchenInventoryPanel({
                   min="0"
                   value={ingCost}
                   onChange={(e) => setIngCost(e.target.value)}
-                  className="kasmini-input w-28"
+                  className="gopos-input w-28"
                 />
               </div>
               <button
@@ -319,14 +319,14 @@ export function KitchenInventoryPanel({
                           value={adjustQty}
                           onChange={(e) => setAdjustQty(e.target.value)}
                           placeholder="Jumlah"
-                          className="kasmini-input w-24"
+                          className="gopos-input w-24"
                         />
                         <input
                           type="text"
                           value={adjustNote}
                           onChange={(e) => setAdjustNote(e.target.value)}
                           placeholder="Catatan (opsional)"
-                          className="kasmini-input flex-1 min-w-[140px]"
+                          className="gopos-input flex-1 min-w-[140px]"
                         />
                         <button
                           type="button"
@@ -362,7 +362,7 @@ export function KitchenInventoryPanel({
               <select
                 value={selectedProductId}
                 onChange={(e) => handleSelectRecipeProduct(e.target.value)}
-                className="kasmini-input"
+                className="gopos-input"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -391,7 +391,7 @@ export function KitchenInventoryPanel({
             <select
               value={pickIngId}
               onChange={(e) => setPickIngId(e.target.value)}
-              className="kasmini-input flex-1 min-w-[180px]"
+              className="gopos-input flex-1 min-w-[180px]"
             >
               <option value="">-- Pilih Bahan Baku --</option>
               {data.ingredients.map((i) => (
@@ -407,7 +407,7 @@ export function KitchenInventoryPanel({
               value={pickQty}
               onChange={(e) => setPickQty(e.target.value)}
               placeholder="Takaran / porsi"
-              className="kasmini-input w-32"
+              className="gopos-input w-32"
             />
             <button
               type="button"

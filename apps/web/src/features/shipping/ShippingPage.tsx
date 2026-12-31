@@ -79,7 +79,7 @@ export function ShippingPage() {
           <p>Pilih pelanggan untuk isi cepat, atau ketik manual sebelum mencetak label resi.</p>
         </div>
 
-        <div className="kasmini-card space-y-4 p-5">
+        <div className="gopos-card space-y-4 p-5">
           {/* Quick Autofill from Existing Customer */}
           {customers.length > 0 && (
             <div>
@@ -96,7 +96,7 @@ export function ShippingPage() {
                     if (found.address) setNotes(`Alamat: ${found.address}`);
                   }
                 }}
-                className="kasmini-input text-xs font-semibold"
+                className="gopos-input text-xs font-semibold"
               >
                 <option value="">-- Pilih pelanggan untuk auto-isi --</option>
                 {customers.map((c) => (
@@ -118,7 +118,7 @@ export function ShippingPage() {
                 id="ship-courier"
                 value={courier}
                 onChange={(e) => setCourier(e.target.value)}
-                className="kasmini-input pl-10 font-semibold"
+                className="gopos-input pl-10 font-semibold"
               >
                 {COURIERS.map((c) => (
                   <option key={c} value={c}>
@@ -144,7 +144,7 @@ export function ShippingPage() {
                   value={awb}
                   onChange={(e) => setAwb(e.target.value)}
                   placeholder="Masukkan nomor resi"
-                  className="kasmini-input pr-24 font-mono"
+                  className="gopos-input pr-24 font-mono"
                 />
                 <button
                   type="button"
@@ -177,7 +177,7 @@ export function ShippingPage() {
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder="Nama pembeli"
-                className="kasmini-input pl-10"
+                className="gopos-input pl-10"
               />
             </div>
           </div>
@@ -194,7 +194,7 @@ export function ShippingPage() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Contoh: Jl. Ahmad Yani No. 12 — Pecah Belah, Jangan Dibanting"
-                className="kasmini-input pl-10"
+                className="gopos-input pl-10"
               />
             </div>
           </div>
@@ -204,7 +204,7 @@ export function ShippingPage() {
           <div className="space-y-2">
             <h2 className="text-xs font-bold uppercase text-gray-500">Riwayat Label Tercetak ({history.length})</h2>
             {history.slice(0, 10).map((h) => (
-              <div key={h.id} className="kasmini-card flex items-center justify-between gap-2 px-4 py-3 text-xs">
+              <div key={h.id} className="gopos-card flex items-center justify-between gap-2 px-4 py-3 text-xs">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-mono font-extrabold text-brand-primary">{h.awb_number}</p>
                   <p className="truncate text-gray-600">

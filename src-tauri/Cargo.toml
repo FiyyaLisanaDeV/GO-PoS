@@ -1,15 +1,15 @@
 [package]
-name = "kasmini-pos"
+name = "gopos"
 version.workspace = true
 edition.workspace = true
-description = "Kasmini POS — Enterprise Anti-Fraud Cross-Platform Offline-First POS"
+description = "GO PoS — Enterprise Anti-Fraud Cross-Platform Offline-First POS"
 
 [features]
 default = []
 sqlcipher = ["infra_sqlite/encryption"]
 
 [lib]
-name = "kasmini_pos_lib"
+name = "gopos_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

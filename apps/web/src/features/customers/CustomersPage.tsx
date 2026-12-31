@@ -139,7 +139,7 @@ export function CustomersPage() {
 
         <div className="space-y-2.5">
           {enrichedCustomers.map((c) => (
-            <div key={c.id} className="kasmini-card flex items-center justify-between gap-3 p-3.5">
+            <div key={c.id} className="gopos-card flex items-center justify-between gap-3 p-3.5">
               <button
                 type="button"
                 onClick={() => openEditor(c)}
@@ -253,7 +253,7 @@ export function CustomersPage() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="Contoh: 016"
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
           <div>
@@ -267,7 +267,7 @@ export function CustomersPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nama toko / pembeli"
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
           <div>
@@ -281,7 +281,7 @@ export function CustomersPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="08xxxxxxxxxx"
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
           <div>
@@ -294,7 +294,7 @@ export function CustomersPage() {
               autoComplete="street-address"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">

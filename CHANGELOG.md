@@ -83,7 +83,7 @@ Seluruh riwayat rilis, hasil build (Windows Desktop, Android APK/AAB, Web Hot-Pa
 
 ### Verifikasi Build
 - Rust (`pos-core` + `pos-db`): **22/22 test lulus**
-- Web (`@kasmini/web`): `tsc --noEmit` **0 error**, **57/57 unit test Vitest lulus**, `vite build` sukses.
+- Web (`@gopos/web`): `tsc --noEmit` **0 error**, **57/57 unit test Vitest lulus**, `vite build` sukses.
 
 ---
 

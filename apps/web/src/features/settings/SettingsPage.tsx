@@ -76,10 +76,10 @@ import { taxApi } from '../../services/tax/taxEngine';
 
 function clearAndRehydrateCaches() {
   try {
-    localStorage.removeItem('kasmini_enterprise_antifraud_v2_2');
-    localStorage.removeItem('kasmini_tax_assistant_v1');
-    localStorage.removeItem('kasmini_parked_carts_v1');
-    localStorage.removeItem('kasmini_stock_opname_draft_v1');
+    localStorage.removeItem('gopos_enterprise_antifraud_v2_2');
+    localStorage.removeItem('gopos_tax_assistant_v1');
+    localStorage.removeItem('gopos_parked_carts_v1');
+    localStorage.removeItem('gopos_stock_opname_draft_v1');
   } catch {
     // ignore storage errors
   }
@@ -281,18 +281,18 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               ← Kembali ke Pengaturan
             </button>
           )}
-          <div className="kasmini-card space-y-4 p-5">
+          <div className="gopos-card space-y-4 p-5">
             <div>
               <label htmlFor="st-name" className="mb-1 block text-xs font-bold text-gray-700">Nama Toko</label>
-              <input id="st-name" required value={storeName} onChange={(e) => setStoreName(e.target.value)} className="kasmini-input font-bold" />
+              <input id="st-name" required value={storeName} onChange={(e) => setStoreName(e.target.value)} className="gopos-input font-bold" />
             </div>
             <div>
               <label htmlFor="st-addr" className="mb-1 block text-xs font-bold text-gray-700">Alamat Toko</label>
-              <input id="st-addr" value={storeAddr} onChange={(e) => setStoreAddr(e.target.value)} className="kasmini-input" />
+              <input id="st-addr" value={storeAddr} onChange={(e) => setStoreAddr(e.target.value)} className="gopos-input" />
             </div>
             <div>
               <label htmlFor="st-phone" className="mb-1 block text-xs font-bold text-gray-700">Nomor Telepon / WhatsApp</label>
-              <input id="st-phone" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} className="kasmini-input" />
+              <input id="st-phone" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} className="gopos-input" />
             </div>
             <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Identitas Toko
@@ -321,7 +321,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               ← Kembali ke Pengaturan
             </button>
           )}
-          <div className="kasmini-card space-y-4 p-5">
+          <div className="gopos-card space-y-4 p-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -471,7 +471,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             ← Kembali ke Pengaturan
           </button>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="kasmini-card space-y-4 p-5">
+            <div className="gopos-card space-y-4 p-5">
               <div>
                 <label htmlFor="st-header" className="mb-1 block text-xs font-bold text-gray-700">
                   Header / Slogan Struk
@@ -481,7 +481,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   value={receiptHeader}
                   onChange={(e) => setReceiptHeader(e.target.value)}
                   placeholder="Contoh: Kopi & Eatery / Toko Serba Ada"
-                  className="kasmini-input"
+                  className="gopos-input"
                 />
               </div>
               <div>
@@ -494,7 +494,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   value={receiptFooter}
                   onChange={(e) => setReceiptFooter(e.target.value)}
                   placeholder="Terima kasih telah berbelanja!"
-                  className="kasmini-input"
+                  className="gopos-input"
                 />
               </div>
               <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
@@ -523,7 +523,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
             ← Kembali ke Pengaturan
           </button>
-          <div className="kasmini-card space-y-4 p-5">
+          <div className="gopos-card space-y-4 p-5">
             <div>
               <label htmlFor="st-tax" className="mb-1 block text-xs font-bold text-gray-700">
                 Pajak PPN Default di Kasir (%)
@@ -536,7 +536,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 max="30"
                 value={taxPercent}
                 onChange={(e) => setTaxPercent(e.target.value)}
-                className="kasmini-input font-extrabold"
+                className="gopos-input font-extrabold"
               />
               <p className="mt-1 text-[11px] text-gray-500">
                 Isi <strong>0</strong> untuk toko UMKM Non-PKP, atau <strong>11</strong> untuk toko PKP (efektif PMK 131/2024: 12% × DPP 11/12).
@@ -550,7 +550,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           <button
             type="button"
             onClick={() => navigate('/tax')}
-            className="kasmini-card flex w-full items-center justify-between border-2 border-brand-primary/20 bg-brand-mint/50 p-4 text-left hover:bg-brand-mint"
+            className="gopos-card flex w-full items-center justify-between border-2 border-brand-primary/20 bg-brand-mint/50 p-4 text-left hover:bg-brand-mint"
           >
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-primary text-white">
@@ -579,7 +579,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           <button type="button" onClick={() => setSection('hub')} className="text-xs font-bold text-brand-primary">
             ← Kembali ke Pengaturan
           </button>
-          <div className="kasmini-card space-y-4 p-5">
+          <div className="gopos-card space-y-4 p-5">
             <h2 className="text-sm font-extrabold text-gray-900">Pilih Printer Thermal (Bluetooth / USB / OS)</h2>
             <div className="space-y-2">
               {printers.map((p) => (
@@ -667,7 +667,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             ← Kembali ke Pengaturan
           </button>
 
-          <div className="kasmini-card space-y-3 p-5">
+          <div className="gopos-card space-y-3 p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <Cloud className="h-4 w-4" /> Konfigurasi Sync Server LAN (Multi-Kasir)
             </h2>
@@ -676,14 +676,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 value={syncUrl}
                 onChange={(e) => setSyncUrl(e.target.value)}
                 placeholder="http://192.168.1.10:8787"
-                className="kasmini-input font-mono text-xs"
+                className="gopos-input font-mono text-xs"
               /></div>
               <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Token Keamanan LAN (opsional)</label><input
                 type="password"
                 value={syncToken}
                 onChange={(e) => setSyncToken(e.target.value)}
-                placeholder="Token Keamanan LAN (KASMINI_SYNC_TOKEN — opsional)"
-                className="kasmini-input font-mono text-xs"
+                placeholder="Token Keamanan LAN (GOPOS_SYNC_TOKEN — opsional)"
+                className="gopos-input font-mono text-xs"
               /></div>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -723,7 +723,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             </p>
           </div>
 
-          <div className="kasmini-card space-y-3 p-5">
+          <div className="gopos-card space-y-3 p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
               <Database className="h-4 w-4 text-brand-primary" /> Backup &amp; Restore Database Lengkap
             </h2>
@@ -793,7 +793,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           </div>
 
           {user?.role === 'OWNER' && posApi.resetDemoData && (
-            <div className="kasmini-card space-y-3 border border-red-200 bg-red-50/50 p-5">
+            <div className="gopos-card space-y-3 border border-red-200 bg-red-50/50 p-5">
               <h2 className="text-sm font-extrabold text-[#E5484D]">
                 Mulai Toko Bersih (Hapus Data Contoh)
               </h2>
@@ -854,7 +854,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                   value={resetDemoPw}
                   onChange={(e) => setResetDemoPw(e.target.value)}
                   placeholder="Password akun Owner"
-                  className="kasmini-input"
+                  className="gopos-input"
                 />
               </div>
               <button
@@ -895,7 +895,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             </button>
           )}
           {users.map((u) => (
-            <div key={u.id} className="kasmini-card flex items-center justify-between gap-3 p-4">
+            <div key={u.id} className="gopos-card flex items-center justify-between gap-3 p-4">
               <div>
                 <p className="font-extrabold text-gray-900">
                   {u.full_name}{' '}
@@ -967,16 +967,16 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             }}
             className="space-y-3"
           >
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Nama Lengkap</label><input required placeholder="Nama Lengkap" value={newFullName} onChange={(e) => setNewFullName(e.target.value)} className="kasmini-input" /></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Username (untuk login)</label><input required placeholder="Username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} className="kasmini-input" /></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Peran / Jabatan</label><select value={newRole} onChange={(e) => setNewRole(e.target.value as Role)} className="kasmini-input font-semibold text-xs">
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Nama Lengkap</label><input required placeholder="Nama Lengkap" value={newFullName} onChange={(e) => setNewFullName(e.target.value)} className="gopos-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Username (untuk login)</label><input required placeholder="Username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} className="gopos-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Peran / Jabatan</label><select value={newRole} onChange={(e) => setNewRole(e.target.value as Role)} className="gopos-input font-semibold text-xs">
               <option value="KASIR">Kasir Toko — Melayani Pembeli &amp; Cetak Struk</option>
               <option value="ADMIN_STOK">Staf Gudang — Kelola Barang &amp; Stock Opname</option>
               <option value="ADMIN_KEUANGAN">Bagian Keuangan — Lihat Laporan &amp; Pajak Saja</option>
               <option value="OWNER">Pemilik Toko — Akses Penuh (Modal, Harga &amp; Izin PIN)</option>
             </select></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password (min. 6 karakter)</label><input required minLength={6} type="password" placeholder="Password (min. 6 karakter)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="kasmini-input" /></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">PIN Cepat 6 Digit (Opsional)</label><input type="text" inputMode="numeric" placeholder="PIN Cepat 6 Digit (Opsional)" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="kasmini-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password (min. 6 karakter)</label><input required minLength={6} type="password" placeholder="Password (min. 6 karakter)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="gopos-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">PIN Cepat 6 Digit (Opsional)</label><input type="text" inputMode="numeric" placeholder="PIN Cepat 6 Digit (Opsional)" value={newPin} onChange={(e) => setNewPin(e.target.value)} className="gopos-input" /></div>
             <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Staff
             </button>
@@ -1004,14 +1004,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
             }}
             className="space-y-3"
           >
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Nama Lengkap</label><input required placeholder="Nama Lengkap" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="kasmini-input" /></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Peran / Jabatan</label><select value={editRole} onChange={(e) => setEditRole(e.target.value as Role)} className="kasmini-input font-semibold text-xs">
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Nama Lengkap</label><input required placeholder="Nama Lengkap" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="gopos-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Peran / Jabatan</label><select value={editRole} onChange={(e) => setEditRole(e.target.value as Role)} className="gopos-input font-semibold text-xs">
               <option value="KASIR">KASIR</option>
               <option value="ADMIN_STOK">ADMIN_STOK</option>
               <option value="ADMIN_KEUANGAN">ADMIN_KEUANGAN (Read-Only)</option>
               <option value="OWNER">OWNER</option>
             </select></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Reset PIN 6 Digit (kosongkan jika tidak diubah)</label><input type="text" inputMode="numeric" placeholder="Reset PIN 6 Digit (Kosongkan jika tidak ubah)" value={editPin} onChange={(e) => setEditPin(e.target.value)} className="kasmini-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Reset PIN 6 Digit (kosongkan jika tidak diubah)</label><input type="text" inputMode="numeric" placeholder="Reset PIN 6 Digit (Kosongkan jika tidak ubah)" value={editPin} onChange={(e) => setEditPin(e.target.value)} className="gopos-input" /></div>
             <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-800 cursor-pointer">
               <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} className="h-4 w-4 rounded accent-brand-primary" />
               Akun Aktif (dapat login)
@@ -1038,7 +1038,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           )}
           <div className="space-y-2">
             {methods.map((m) => (
-              <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3.5">
+              <div key={m.id} className="gopos-card flex items-center justify-between px-4 py-3.5">
                 <div>
                   <p className="font-bold text-gray-900">{m.name}</p>
                   <p className="text-xs text-gray-500">{m.kind}</p>
@@ -1077,14 +1077,14 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
               setNewPmName('');
               showToast('Metode bayar ditambahkan');
             }}
-            className="kasmini-card flex items-end gap-2 p-4"
+            className="gopos-card flex items-end gap-2 p-4"
           >
             <div className="flex-1"><label className="mb-1 block text-[11px] font-bold text-gray-600">Nama Metode Bayar</label><input
               required
               value={newPmName}
               onChange={(e) => setNewPmName(e.target.value)}
               placeholder="Contoh: Transfer BRI"
-              className="kasmini-input flex-1"
+              className="gopos-input flex-1"
             /></div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Jenis</label><select
               value={newPmKind}
@@ -1128,12 +1128,12 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           }}
           className="mx-auto w-full max-w-md space-y-4 p-4"
         >
-          <div className="kasmini-card space-y-4 p-5">
+          <div className="gopos-card space-y-4 p-5">
             <div className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <KeyRound className="h-4 w-4" /> Perbarui Password Akun
             </div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password Lama</label><input type="password" required placeholder="Password Lama" value={oldPw} onChange={(e) => setOldPw(e.target.value)} className="kasmini-input" /></div>
-            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password Baru (min. 6 karakter)</label><input type="password" required minLength={6} placeholder="Password Baru (min. 6 karakter)" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="kasmini-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password Lama</label><input type="password" required placeholder="Password Lama" value={oldPw} onChange={(e) => setOldPw(e.target.value)} className="gopos-input" /></div>
+            <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Password Baru (min. 6 karakter)</label><input type="password" required minLength={6} placeholder="Password Baru (min. 6 karakter)" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="gopos-input" /></div>
             <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
               Simpan Password Baru
             </button>
@@ -1159,7 +1159,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 ← Kembali ke Pengaturan
               </button>
             )}
-            <div className="kasmini-card space-y-4 p-5">
+            <div className="gopos-card space-y-4 p-5">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
                   Versi Terpasang Saat Ini
@@ -1325,7 +1325,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           )}
 
           {/* Installed Version Summary Card */}
-          <div className="kasmini-card space-y-4 p-5">
+          <div className="gopos-card space-y-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
@@ -1452,7 +1452,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
 
           {/* Staged Patch Ready Card (Downloaded in Background) */}
           {patchStatus?.staged_version && (
-            <div className="kasmini-card space-y-3 border-2 border-emerald-200 bg-[#F4FAF7] p-5 text-xs">
+            <div className="gopos-card space-y-3 border-2 border-emerald-200 bg-[#F4FAF7] p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-brand-emerald">
@@ -1500,7 +1500,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
 
           {/* Check Result Card */}
           {updateResult && updateResult.status === 'up_to_date' && (
-            <div className="kasmini-card flex items-center gap-3 border border-emerald-100 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+            <div className="gopos-card flex items-center gap-3 border border-emerald-100 bg-emerald-50/70 p-4 text-xs text-emerald-900">
               <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
               <div>
                 <p className="font-extrabold">Aplikasi sudah menggunakan versi terbaru</p>
@@ -1512,7 +1512,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           )}
 
           {updateResult && updateResult.status === 'offline' && (
-            <div className="kasmini-card flex items-center gap-3 border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            <div className="gopos-card flex items-center gap-3 border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
               <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
               <div>
                 <p className="font-extrabold">Perangkat sedang offline</p>
@@ -1524,7 +1524,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           )}
 
           {updateResult && updateResult.status === 'error' && (
-            <div className="kasmini-card space-y-2 border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
+            <div className="gopos-card space-y-2 border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
               <p className="font-extrabold">Gagal memeriksa pembaruan</p>
               <p className="text-rose-800">{updateResult.errorMessage || 'Terjadi kesalahan saat memeriksa manifest rilis.'}</p>
               <a
@@ -1539,7 +1539,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
           )}
 
           {updateResult && updateResult.status === 'update_available' && (
-            <div className="kasmini-card space-y-4 border-2 border-brand-emerald/40 p-5">
+            <div className="gopos-card space-y-4 border-2 border-brand-emerald/40 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -1738,7 +1738,7 @@ export function SettingsPage({ initialSection = 'hub' }: { initialSection?: Sett
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className="kasmini-card flex w-full items-center justify-between px-4 py-3.5 text-left hover:ring-2 hover:ring-brand-primary"
+                  className="gopos-card flex w-full items-center justify-between px-4 py-3.5 text-left hover:ring-2 hover:ring-brand-primary"
                 >
                   <span className="flex items-center gap-3.5">
                     <span className={`flex h-10 w-10 items-center justify-center rounded-xl text-white ${item.bg}`}>

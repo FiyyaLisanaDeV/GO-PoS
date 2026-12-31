@@ -287,14 +287,14 @@ export function TaxAssistantPage() {
           <div className="space-y-4">
             {/* Top KPI Cards */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Omzet Bruto YTD ({selectedYear})</p>
                 <p className="mt-1 text-lg font-black text-brand-primary">
                   {formatRp(worksheet.annual_gross_turnover)}
                 </p>
                 <p className="text-[10px] text-gray-400">Netto non-void, di luar PPN</p>
               </div>
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">PPh Final Terutang ({selectedYear})</p>
                 <p className="mt-1 text-lg font-black text-amber-700">
                   {formatRp(worksheet.annual_pph_final_due)}
@@ -303,7 +303,7 @@ export function TaxAssistantPage() {
                   Disetor: {formatRp(worksheet.annual_pph_final_paid)}
                 </p>
               </div>
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">PPN Keluaran − Masukan</p>
                 <p className="mt-1 text-lg font-black text-brand-emerald">
                   {profile.is_pkp || profile.tax_scheme === 'PKP_UMUM'
@@ -316,7 +316,7 @@ export function TaxAssistantPage() {
                     : 'Aktifkan PKP jika omzet > Rp 4,8M'}
                 </p>
               </div>
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Skema &amp; Sisa Masa UMKM</p>
                 <p className="mt-1 text-sm font-black text-gray-900">{profile.tax_scheme}</p>
                 <p className="text-[10px] text-brand-primary font-semibold">
@@ -329,7 +329,7 @@ export function TaxAssistantPage() {
 
             {/* Threshold Progress Bars */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div className="kasmini-card space-y-2.5 p-5">
+              <div className="gopos-card space-y-2.5 p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xs font-extrabold uppercase text-brand-primary">
                     Batas Bebas PPh UMKM Orang Pribadi (PP 55/2022)
@@ -371,7 +371,7 @@ export function TaxAssistantPage() {
                 </p>
               </div>
 
-              <div className="kasmini-card space-y-2.5 p-5">
+              <div className="gopos-card space-y-2.5 p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xs font-extrabold uppercase text-gray-700">
                     Ambang Batas Wajib PKP (Rp 4,8 Miliar / Tahun)
@@ -405,7 +405,7 @@ export function TaxAssistantPage() {
             </div>
 
             {/* Store Tax Profile Form */}
-            <form onSubmit={handleSaveProfile} className="kasmini-card space-y-4 p-5">
+            <form onSubmit={handleSaveProfile} className="gopos-card space-y-4 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
                   <Building2 className="h-4 w-4" /> Pengaturan Profil Wajib Pajak Toko
@@ -444,7 +444,7 @@ export function TaxAssistantPage() {
                         is_pkp: next === 'PKP_UMUM' ? true : p.is_pkp,
                       }));
                     }}
-                    className="kasmini-input text-xs font-bold"
+                    className="gopos-input text-xs font-bold"
                   >
                     <option value="UMKM_OP">UMKM Orang Pribadi (PP 55/2022 — Bebas Rp 500 Jt + 0,5%)</option>
                     <option value="UMKM_BADAN">UMKM Badan Usaha CV/PT (PP 55/2022 — 0,5% dari Rp 1)</option>
@@ -460,7 +460,7 @@ export function TaxAssistantPage() {
                     disabled={isReadOnly}
                     value={profile.taxpayer_name}
                     onChange={(e) => setProfile((p) => ({ ...p, taxpayer_name: e.target.value }))}
-                    className="kasmini-input text-xs font-bold"
+                    className="gopos-input text-xs font-bold"
                   />
                 </div>
                 <div>
@@ -473,7 +473,7 @@ export function TaxAssistantPage() {
                     value={profile.npwp}
                     onChange={(e) => setProfile((p) => ({ ...p, npwp: e.target.value }))}
                     placeholder="Contoh: 7471010101880001"
-                    className="kasmini-input font-mono text-xs"
+                    className="gopos-input font-mono text-xs"
                   />
                 </div>
                 <div>
@@ -486,7 +486,7 @@ export function TaxAssistantPage() {
                     value={profile.nitku}
                     onChange={(e) => setProfile((p) => ({ ...p, nitku: e.target.value }))}
                     placeholder="22 digit NITKU (Opsional)"
-                    className="kasmini-input font-mono text-xs"
+                    className="gopos-input font-mono text-xs"
                   />
                 </div>
                 <div>
@@ -499,7 +499,7 @@ export function TaxAssistantPage() {
                     disabled={isReadOnly}
                     value={profile.umkm_start_year}
                     onChange={(e) => setProfile((p) => ({ ...p, umkm_start_year: Number(e.target.value) || 2024 }))}
-                    className="kasmini-input text-xs font-bold"
+                    className="gopos-input text-xs font-bold"
                   />
                 </div>
                 <div className="flex flex-col justify-center gap-2 pt-2">
@@ -541,7 +541,7 @@ export function TaxAssistantPage() {
         {/* ── TAB 2: REKAP BULANAN & LAMPIRAN SPT PP 55/2022 ───────────────── */}
         {tab === 'pp55' && (
           <div className="space-y-4">
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="gopos-card flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
                 <h2 className="text-sm font-extrabold text-brand-primary">
                   Lampiran Daftar Peredaran Bruto &amp; PPh Final UMKM ({selectedYear})
@@ -573,7 +573,7 @@ export function TaxAssistantPage() {
               </div>
             </div>
 
-            <div className="kasmini-card overflow-x-auto">
+            <div className="gopos-card overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                   <tr>
@@ -671,15 +671,15 @@ export function TaxAssistantPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Total PPN Keluaran ({selectedYear})</p>
                 <p className="mt-1 text-xl font-black text-brand-primary">{formatRp(worksheet.annual_vat_output)}</p>
               </div>
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">Total PPN Masukan Dikreditkan</p>
                 <p className="mt-1 text-xl font-black text-brand-emerald">{formatRp(worksheet.annual_vat_input)}</p>
               </div>
-              <div className="kasmini-card p-4">
+              <div className="gopos-card p-4">
                 <p className="text-[11px] font-bold text-gray-500">PPN Kurang / (Lebih) Bayar</p>
                 <p
                   className={`mt-1 text-xl font-black ${
@@ -718,7 +718,7 @@ export function TaxAssistantPage() {
               </div>
             </div>
 
-            <div className="kasmini-card overflow-x-auto">
+            <div className="gopos-card overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                   <tr>
@@ -771,7 +771,7 @@ export function TaxAssistantPage() {
             </div>
 
             {/* Input VAT Invoices List */}
-            <div className="kasmini-card p-4 space-y-3">
+            <div className="gopos-card p-4 space-y-3">
               <h3 className="text-xs font-extrabold uppercase text-gray-500">
                 Daftar Faktur Pajak Masukan Supplier ({yearInputVats.length})
               </h3>
@@ -820,7 +820,7 @@ export function TaxAssistantPage() {
         {/* ── TAB 4: LABA RUGI FISKAL & CHECKLIST KEPATUHAN ────────────────── */}
         {tab === 'fiscal' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="kasmini-card space-y-3 p-5 text-sm">
+            <div className="gopos-card space-y-3 p-5 text-sm">
               <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
                 <FileCheck2 className="h-4 w-4" /> Rekonsiliasi Laba Rugi Fiskal ({selectedYear})
               </h2>
@@ -855,7 +855,7 @@ export function TaxAssistantPage() {
               </p>
             </div>
 
-            <div className="kasmini-card space-y-3 p-5">
+            <div className="gopos-card space-y-3 p-5">
               <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
                 <CalendarCheck className="h-4 w-4" /> Jadwal &amp; Panduan Lapor Coretax DJP
               </h2>
@@ -922,7 +922,7 @@ export function TaxAssistantPage() {
               value={billingCode}
               onChange={(e) => setBillingCode(e.target.value)}
               placeholder="Contoh: 029912345678901"
-              className="kasmini-input font-mono"
+              className="gopos-input font-mono"
             />
           </div>
           <div>
@@ -935,7 +935,7 @@ export function TaxAssistantPage() {
               value={ntpnCode}
               onChange={(e) => setNtpnCode(e.target.value)}
               placeholder="Contoh: A1B2C3D4E5F6G7H8"
-              className="kasmini-input font-mono uppercase"
+              className="gopos-input font-mono uppercase"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -948,7 +948,7 @@ export function TaxAssistantPage() {
                 required
                 value={paidAmount}
                 onValueChange={(val) => setPaidAmount(String(val))}
-                className="kasmini-input font-extrabold text-brand-primary"
+                className="gopos-input font-extrabold text-brand-primary"
               />
             </div>
             <div>
@@ -961,7 +961,7 @@ export function TaxAssistantPage() {
                 required
                 value={paidDate}
                 onChange={(e) => setPaidDate(e.target.value)}
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
           </div>
@@ -974,7 +974,7 @@ export function TaxAssistantPage() {
               value={paymentNote}
               onChange={(e) => setPaymentNote(e.target.value)}
               placeholder="Contoh: Bayar via BRI / Mandiri / Coretax"
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
@@ -996,28 +996,28 @@ export function TaxAssistantPage() {
             placeholder="Nomor Seri Faktur Pajak (NSFP)"
             value={vatInvNo}
             onChange={(e) => setVatInvNo(e.target.value)}
-            className="kasmini-input font-mono text-xs"
+            className="gopos-input font-mono text-xs"
           /></div>
           <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Nama Supplier / Distributor</label><input
             required
             placeholder="Nama Supplier / Distributor"
             value={vatSupplier}
             onChange={(e) => setVatSupplier(e.target.value)}
-            className="kasmini-input text-xs"
+            className="gopos-input text-xs"
           /></div>
           <div className="grid grid-cols-2 gap-2.5">
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">NPWP Supplier</label><input
               placeholder="NPWP Supplier"
               value={vatNpwp}
               onChange={(e) => setVatNpwp(e.target.value)}
-              className="kasmini-input font-mono text-xs"
+              className="gopos-input font-mono text-xs"
             /></div>
             <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Tanggal Faktur</label><input
               type="date"
               required
               value={vatDate}
               onChange={(e) => setVatDate(e.target.value)}
-              className="kasmini-input text-xs"
+              className="gopos-input text-xs"
             /></div>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -1036,7 +1036,7 @@ export function TaxAssistantPage() {
                   const autoVat = computePmk131Vat(val, profile.use_pmk131_dpp).vat_amount;
                   setVatAmount(String(autoVat));
                 }}
-                className="kasmini-input font-bold"
+                className="gopos-input font-bold"
               />
             </div>
             <div>
@@ -1048,7 +1048,7 @@ export function TaxAssistantPage() {
                 required
                 value={vatAmount}
                 onValueChange={(val) => setVatAmount(String(val))}
-                className="kasmini-input font-extrabold text-brand-emerald"
+                className="gopos-input font-extrabold text-brand-emerald"
               />
             </div>
           </div>
@@ -1065,7 +1065,7 @@ export function TaxAssistantPage() {
             placeholder="Catatan (Opsional)"
             value={vatNotes}
             onChange={(e) => setVatNotes(e.target.value)}
-            className="kasmini-input text-xs"
+            className="gopos-input text-xs"
           /></div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
             Simpan Faktur PPN Masukan

@@ -1,4 +1,4 @@
-package com.ariscaplastik.kasmini.pos
+package cloud.fiyya.gopos
 
 import android.Manifest
 import android.content.ClipData

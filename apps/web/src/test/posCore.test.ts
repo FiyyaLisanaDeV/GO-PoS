@@ -22,7 +22,7 @@ import {
   resolveWholesalePrice,
 } from '../utils/format';
 
-describe('KASMINI STOK POS Core & Offline Transport', () => {
+describe('GO PoS Core & Offline Transport', () => {
   beforeEach(() => {
     localStorage.clear();
   });
@@ -176,9 +176,9 @@ describe('KASMINI STOK POS Core & Offline Transport', () => {
     expect(validReport.total_records).toBeGreaterThanOrEqual(4);
 
     // Simulate direct tamper on seq_id #1
-    const raw = JSON.parse(localStorage.getItem('kasmini_enterprise_antifraud_v2_2')!);
+    const raw = JSON.parse(localStorage.getItem('gopos_enterprise_antifraud_v2_2')!);
     raw.audit_logs[0].action = 'TAMPERED_ACTION';
-    localStorage.setItem('kasmini_enterprise_antifraud_v2_2', JSON.stringify(raw));
+    localStorage.setItem('gopos_enterprise_antifraud_v2_2', JSON.stringify(raw));
 
     const tamperedReport = await enterpriseApi.verifyAuditChain();
     expect(tamperedReport.is_valid).toBe(false);

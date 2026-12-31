@@ -4,7 +4,7 @@
 # Tauri Android Core & Plugins
 -keep class app.tauri.** { *; }
 -keep interface app.tauri.** { *; }
--keep class com.ariscaplastik.kasmini.pos.** { *; }
+-keep class cloud.fiyya.gopos.** { *; }
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }

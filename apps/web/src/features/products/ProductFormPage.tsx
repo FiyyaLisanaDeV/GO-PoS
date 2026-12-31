@@ -307,7 +307,7 @@ export function ProductFormPage() {
               value={skuCode}
               onChange={(e) => setSkuCode(e.target.value.toUpperCase())}
               placeholder="Contoh: BRG-001"
-              className="kasmini-input font-mono font-bold"
+              className="gopos-input font-mono font-bold"
             />
           </div>
           <div className="sm:col-span-2">
@@ -320,7 +320,7 @@ export function ProductFormPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Masukkan nama barang"
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
         </div>
@@ -335,7 +335,7 @@ export function ProductFormPage() {
               id="prod-cat"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="kasmini-input flex-1"
+              className="gopos-input flex-1"
             >
               <option value="">Pilih Kategori</option>
               {categories.map((c) => (
@@ -428,7 +428,7 @@ export function ProductFormPage() {
                         prev.map((x, i) => (i === idx ? { ...x, variant_name: nextVal, unit: nextVal } : x)),
                       );
                     }}
-                    className="kasmini-input col-span-2 sm:col-span-2 text-xs"
+                    className="gopos-input col-span-2 sm:col-span-2 text-xs"
                   />
                 </div>
                 {canManagePricing && (
@@ -444,7 +444,7 @@ export function ProductFormPage() {
                             prev.map((x, i) => (i === idx ? { ...x, cost_price: val } : x)),
                           )
                         }
-                        className="kasmini-input text-xs font-bold text-gray-700"
+                        className="gopos-input text-xs font-bold text-gray-700"
                       />
                     </div>
                     <div>
@@ -458,7 +458,7 @@ export function ProductFormPage() {
                             prev.map((x, i) => (i === idx ? { ...x, sell_price: val } : x)),
                           )
                         }
-                        className="kasmini-input text-xs font-extrabold text-brand-emerald"
+                        className="gopos-input text-xs font-extrabold text-brand-emerald"
                       />
                     </div>
                   </>
@@ -478,7 +478,7 @@ export function ProductFormPage() {
                         prev.map((x, i) => (i === idx ? { ...x, stock_qty: Number(e.target.value) } : x)),
                       )
                     }
-                    className="kasmini-input text-xs disabled:opacity-50"
+                    className="gopos-input text-xs disabled:opacity-50"
                   />
                 </div>
                 <button
@@ -544,7 +544,7 @@ export function ProductFormPage() {
                 value={barcode}
                 onChange={(e) => setBarcode(e.target.value)}
                 placeholder="Scan atau input manual"
-                className="kasmini-input pr-24"
+                className="gopos-input pr-24"
               />
               <button
                 type="button"
@@ -601,7 +601,7 @@ export function ProductFormPage() {
                   value={noStock ? '' : stockQty}
                   onChange={(e) => setStockQty(e.target.value)}
                   placeholder="Masukan Stok"
-                  className="kasmini-input flex-1 disabled:opacity-50"
+                  className="gopos-input flex-1 disabled:opacity-50"
                 />
                 <label className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-gray-800 cursor-pointer">
                   <input
@@ -624,7 +624,7 @@ export function ProductFormPage() {
                     min="0"
                     value={minStockAlert}
                     onChange={(e) => setMinStockAlert(e.target.value)}
-                    className="kasmini-input text-sm"
+                    className="gopos-input text-sm"
                   />
                 </div>
               )}
@@ -640,7 +640,7 @@ export function ProductFormPage() {
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
                 placeholder="Masukan Satuan Produk"
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
 
@@ -657,7 +657,7 @@ export function ProductFormPage() {
                         id="prod-cost"
                         value={costPrice}
                         onValueChange={(val) => setCostPrice(String(val))}
-                        className="kasmini-input font-bold"
+                        className="gopos-input font-bold"
                       />
                     </div>
                   )}
@@ -673,7 +673,7 @@ export function ProductFormPage() {
                         setAutoCosting(false);
                         setSellPrice(String(val));
                       }}
-                      className="kasmini-input font-extrabold text-brand-emerald"
+                      className="gopos-input font-extrabold text-brand-emerald"
                     />
                   </div>
                 </div>
@@ -765,7 +765,7 @@ export function ProductFormPage() {
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
             placeholder="Nama kategori baru..."
-            className="kasmini-input"
+            className="gopos-input"
             autoFocus
           /></div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">

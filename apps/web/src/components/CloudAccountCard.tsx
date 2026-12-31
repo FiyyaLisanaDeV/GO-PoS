@@ -137,7 +137,7 @@ export function CloudAccountCard() {
   };
 
   return (
-    <div className="kasmini-card space-y-4 p-5">
+    <div className="gopos-card space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
@@ -220,7 +220,7 @@ export function CloudAccountCard() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="6 angka PIN baru"
-              className="kasmini-input flex-1 text-center font-mono font-bold tracking-widest"
+              className="gopos-input flex-1 text-center font-mono font-bold tracking-widest"
             />
             <button
               type="submit"
@@ -294,7 +294,7 @@ export function CloudAccountCard() {
                 ? 'Masukkan kata sandi akun Anda'
                 : 'Ketik HAPUS untuk konfirmasi'
             }
-            className="kasmini-input bg-white"
+            className="gopos-input bg-white"
           />
           <div className="flex gap-2">
             <button

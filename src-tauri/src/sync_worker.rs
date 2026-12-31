@@ -77,7 +77,7 @@ pub async fn run_sync_cycle(state: &AppState, store_id: &str) -> SyncCycleReport
         .db
         .get_sync_state("sync_api_token")
         .filter(|s| !s.trim().is_empty())
-        .or_else(|| std::env::var("KASMINI_SYNC_TOKEN").ok().filter(|s| !s.trim().is_empty()));
+        .or_else(|| std::env::var("GOPOS_SYNC_TOKEN").ok().filter(|s| !s.trim().is_empty()));
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(6))

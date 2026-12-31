@@ -136,7 +136,7 @@ impl EnterpriseSqliteAdapter {
     }
 
     pub fn open_in_memory() -> DomainResult<Self> {
-        let tmp = std::env::temp_dir().join(format!("kasmini_ent_{}.db", Ulid::generate()));
+        let tmp = std::env::temp_dir().join(format!("gopos_ent_{}.db", Ulid::generate()));
         Self::open_file(tmp, None)
     }
 

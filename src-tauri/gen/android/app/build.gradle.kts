@@ -35,7 +35,7 @@ val editionOauthScheme = editionAndroid["oauthScheme"] ?: "gopos"
 
 android {
     compileSdk = 36
-    namespace = "com.ariscaplastik.kasmini.pos"
+    namespace = "cloud.fiyya.gopos"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = if (isPlayStoreBuild) "false" else "true"
         manifestPlaceholders["appLabel"] = editionAppLabel

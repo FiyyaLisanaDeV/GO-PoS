@@ -37,7 +37,7 @@ echo "    JAVA_HOME: ${JAVA_HOME:-<unset>}"
 echo "    ANDROID  : $ANDROID_HOME"
 echo "    NDK_HOME : ${NDK_HOME:-<unset>}"
 
-echo "==> Building Web Bundle (@kasmini/web)..."
+echo "==> Building Web Bundle (@gopos/web)..."
 pnpm build:web
 
 if [ ! -d "$ROOT_DIR/src-tauri/gen/android" ]; then
@@ -64,8 +64,8 @@ elif [ -n "$UNSIGNED_APK" ] && [ -f "$UNSIGNED_APK" ]; then
     # shellcheck disable=SC1090
     source "$PROPS_FILE"
   fi
-  KEYSTORE="${ARISCA_KEYSTORE_FILE:-$ROOT_DIR/src-tauri/gen/android/${storeFile:-kasmini-release.jks}}"
-  KEY_ALIAS="${ARISCA_KEY_ALIAS:-${keyAlias:-kasmini-pos}}"
+  KEYSTORE="${ARISCA_KEYSTORE_FILE:-$ROOT_DIR/src-tauri/gen/android/${storeFile:-gopos-release.jks}}"
+  KEY_ALIAS="${ARISCA_KEY_ALIAS:-${keyAlias:-gopos}}"
   STORE_PASS="${ARISCA_KEYSTORE_PASS:-${storePassword:-}}"
   KEY_PASS="${ARISCA_KEY_PASS:-${keyPassword:-$STORE_PASS}}"
 

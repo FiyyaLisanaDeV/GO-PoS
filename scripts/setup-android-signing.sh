@@ -8,8 +8,8 @@
 #   versi sebelumnya tanpa error "paket bentrok dengan paket yang sudah ada").
 #
 # Penggunaan:
-#   1) Menggunakan keystore lama (mis. kasmini-release.jks dari v2.5.0):
-#      ./scripts/setup-android-signing.sh /path/ke/kasmini-release.jks
+#   1) Menggunakan keystore lama (mis. gopos-release.jks dari v2.5.0):
+#      ./scripts/setup-android-signing.sh /path/ke/gopos-release.jks
 #
 #   2) Membuat keystore permanen baru:
 #      ./scripts/setup-android-signing.sh --generate
@@ -30,7 +30,7 @@ fi
 
 if [ "$MODE" = "existing" ] && [ -z "$KEYSTORE_PATH" ]; then
   echo "Pemakaian:"
-  echo "  $0 /path/ke/kasmini-release.jks   # Pakai keystore lama (bisa timpa v2.5.0)"
+  echo "  $0 /path/ke/gopos-release.jks   # Pakai keystore lama (bisa timpa v2.5.0)"
   echo "  $0 --generate [path_output.jks]   # Buat keystore permanen baru"
   exit 1
 fi
@@ -61,7 +61,7 @@ else
     echo "ERROR: Keystore tidak ditemukan: $KEYSTORE_PATH" >&2
     exit 1
   fi
-  read -r -p "Key Alias (mis. kasmini-pos atau gopos): " KEY_ALIAS
+  read -r -p "Key Alias (mis. gopos atau gopos): " KEY_ALIAS
   read -r -s -p "Keystore Password: " STORE_PASS
   echo ""
   read -r -s -p "Key Password (kosongkan jika sama): " KEY_PASS

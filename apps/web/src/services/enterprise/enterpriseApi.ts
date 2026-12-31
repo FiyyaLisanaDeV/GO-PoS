@@ -17,7 +17,7 @@ import type {
 import { isTauriRuntime } from '../hardware/scanner';
 import { posApi } from '../transport';
 
-const ENT_STORAGE_KEY = 'kasmini_enterprise_antifraud_v2_2';
+const ENT_STORAGE_KEY = 'gopos_enterprise_antifraud_v2_2';
 const GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
 const MAX_CASHIER_DISCOUNT_BPS = 500; // 5.00% hard cap for Kasir
 const CASH_SHORTAGE_TOLERANCE_RP = 5000;

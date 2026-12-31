@@ -322,19 +322,19 @@ export function FraudAuditPage() {
         {/* TAB 1: PERSETUJUAN IZIN KASIR */}
         {tab === 'approvals' && isOwner && (
           <section className="space-y-3">
-            <div className="kasmini-card bg-brand-mint/60 px-4 py-3 text-xs text-brand-primary">
+            <div className="gopos-card bg-brand-mint/60 px-4 py-3 text-xs text-brand-primary">
               Setiap kali kasir ingin memberikan <strong>potongan harga besar (&gt; 5%)</strong> atau <strong>membatalkan nota</strong> tanpa PIN langsung, permintaannya muncul di sini untuk Anda setujui atau tolak.
             </div>
 
             {approvals.length === 0 ? (
-              <div className="kasmini-card p-10 text-center text-gray-500">
+              <div className="gopos-card p-10 text-center text-gray-500">
                 <ShieldCheck className="mx-auto mb-2 h-12 w-12 text-brand-emerald/50" />
                 <p className="font-bold text-gray-800">Tidak ada permintaan izin dari kasir saat ini.</p>
                 <p className="text-xs">Semua transaksi berjalan normal sesuai batas potongan harga toko.</p>
               </div>
             ) : (
               approvals.map((req) => (
-                <div key={req.id} className="kasmini-card space-y-3 border-l-4 border-amber-400 p-4">
+                <div key={req.id} className="gopos-card space-y-3 border-l-4 border-amber-400 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -409,7 +409,7 @@ export function FraudAuditPage() {
         {/* TAB 2: PERINGATAN TRANSAKSI MENCURIGAKAN (TANPA KODE JSON MENTAH!) */}
         {tab === 'anomalies' && isOwner && (
           <section className="space-y-3">
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 p-4">
+            <div className="gopos-card flex flex-wrap items-center justify-between gap-2 p-4">
               <div className="space-y-0.5">
                 <p className="text-sm font-extrabold text-gray-900">Deteksi Transaksi &amp; Kas Tidak Wajar</p>
                 <p className="text-xs text-gray-500">
@@ -426,7 +426,7 @@ export function FraudAuditPage() {
             </div>
 
             {anomalies.length === 0 ? (
-              <div className="kasmini-card p-10 text-center text-gray-500">
+              <div className="gopos-card p-10 text-center text-gray-500">
                 <ShieldCheck className="mx-auto mb-2 h-12 w-12 text-brand-emerald/50" />
                 <p className="font-bold text-gray-800">Tidak ada peringatan transaksi mencurigakan.</p>
                 <p className="text-xs">Uang laci kasir dan transaksi penjualan tercatat wajar.</p>
@@ -435,7 +435,7 @@ export function FraudAuditPage() {
               anomalies.map((flag) => {
                 const points = renderEvidencePoints(flag.evidence_json);
                 return (
-                  <div key={flag.id} className="kasmini-card space-y-2.5 border-l-4 border-[#E5484D] p-4">
+                  <div key={flag.id} className="gopos-card space-y-2.5 border-l-4 border-[#E5484D] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="rounded-full bg-[#E5484D] px-2.5 py-0.5 text-[10px] font-black text-white">
@@ -512,7 +512,7 @@ export function FraudAuditPage() {
         {tab === 'shifts' && (
           <section className="space-y-3">
             {shifts.length === 0 ? (
-              <div className="kasmini-card p-10 text-center text-gray-500">
+              <div className="gopos-card p-10 text-center text-gray-500">
                 <Clock className="mx-auto mb-2 h-10 w-10 opacity-40" />
                 <p className="font-bold text-gray-800">Belum ada catatan setoran kasir.</p>
                 <p className="text-xs">
@@ -521,7 +521,7 @@ export function FraudAuditPage() {
               </div>
             ) : (
               shifts.map((sh) => (
-                <div key={sh.id} className="kasmini-card space-y-2.5 p-4">
+                <div key={sh.id} className="gopos-card space-y-2.5 p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-extrabold text-gray-900">{sh.cashier_name}</p>
@@ -630,7 +630,7 @@ export function FraudAuditPage() {
 
             <div className="space-y-2">
               {auditLogs.map((log) => (
-                <div key={log.id} className="kasmini-card space-y-1 p-3.5">
+                <div key={log.id} className="gopos-card space-y-1 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-brand-mint px-2.5 py-0.5 text-[10px] font-extrabold text-brand-primary">

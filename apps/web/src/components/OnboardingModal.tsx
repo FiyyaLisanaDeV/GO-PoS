@@ -33,7 +33,7 @@ import { usePosStore } from '../stores/usePosStore';
 import { formatRoleLabel, formatRp } from '../utils/format';
 import { ModalDialog } from './ModalDialog';
 
-export const ONBOARDING_DISMISSED_KEY = 'kasmini_onboarding_done_v1';
+export const ONBOARDING_DISMISSED_KEY = 'gopos_onboarding_done_v1';
 
 export function OnboardingModal() {
   const { user, dashboard, onboardingOpen, setOnboardingOpen, refreshDashboard, showToast } =
@@ -364,7 +364,7 @@ export function OnboardingModal() {
                       ? 'Contoh: Kopi Senja Cabang Bekasi'
                       : 'Contoh: Toko Sembako Berkah'
                   }
-                  className="kasmini-input font-bold"
+                  className="gopos-input font-bold"
                 />
               </div>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -377,7 +377,7 @@ export function OnboardingModal() {
                     value={storePhone}
                     onChange={(e) => setStorePhone(e.target.value)}
                     placeholder="0812xxxxxxxx"
-                    className="kasmini-input"
+                    className="gopos-input"
                   />
                 </div>
                 <div>
@@ -389,7 +389,7 @@ export function OnboardingModal() {
                     value={storeAddress}
                     onChange={(e) => setStoreAddress(e.target.value)}
                     placeholder="Jl. Merdeka No. 10, Jakarta"
-                    className="kasmini-input"
+                    className="gopos-input"
                   />
                 </div>
               </div>
@@ -449,7 +449,7 @@ export function OnboardingModal() {
                           serviceChargePct: Number(e.target.value) || 0,
                         }))
                       }
-                      className="kasmini-input"
+                      className="gopos-input"
                     />
                   </div>
                   <label className="flex items-center gap-1.5 self-end rounded-xl border border-gray-200 bg-white px-2.5 py-2.5 text-[11px] font-semibold">

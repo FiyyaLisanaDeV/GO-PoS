@@ -125,7 +125,7 @@ Mulai **`v2.6.3`**, pembaruan tidak perlu install ulang dan **tidak menghapus da
 | **`kelontong`** | **GO PoS Kelontong** | `cloud.fiyya.gopos.kelontong` | `com.fiyya.gopos.exp.kelontong` | Warung Sembako, Harga Grosir Bertingkat & Kasbon Harian |
 | **`retail`** | **GO PoS Retail** | `cloud.fiyya.gopos.retail` | `com.fiyya.gopos.exp.retail` | Minimarket, Multi-Varian, PPN, Ekspedisi & Audit Fraud |
 | **`umkm`** | **GO UMKM** | `cloud.fiyya.goumkm` | `com.fiyya.goumkm.exp` | Agen PPOB, Transaksi Tunai & BRILink, QRIS Statis, Multi-Merchant & Multi-HP Sync |
-| **`all`** | **GO PoS** | `cloud.fiyya.gopos` | `com.ariscaplastik.kasmini.pos.exp` | Edisi lengkap gabungan semua vertikal |
+| **`all`** | **GO PoS** | `cloud.fiyya.gopos` | `com.fiyya.gopos.exp` | Edisi lengkap gabungan semua vertikal |
 
 ---
 

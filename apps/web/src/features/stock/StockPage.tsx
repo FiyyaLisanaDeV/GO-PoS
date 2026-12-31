@@ -58,7 +58,7 @@ import {
 
 type StockTab = 'items' | 'kitchen' | 'opname' | 'history';
 
-const OPNAME_DRAFT_KEY = 'kasmini_stock_opname_draft_v1';
+const OPNAME_DRAFT_KEY = 'gopos_stock_opname_draft_v1';
 
 const REASON_OPTIONS: Array<{ code: StockReasonCode; label: string }> = [
   { code: 'SUPPLIER_IN', label: 'Barang Datang dari Supplier / Belanja' },
@@ -739,7 +739,7 @@ export function StockPage() {
         />
 
         <main className="mx-auto w-full max-w-4xl space-y-4 p-4">
-          <div className="kasmini-card space-y-3 p-4">
+          <div className="gopos-card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 {selectedProduct.photo_path ? (
@@ -869,7 +869,7 @@ export function StockPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="kasmini-card px-3.5 py-2.5">
+            <div className="gopos-card px-3.5 py-2.5">
               <label htmlFor="stok-from" className="block text-[10px] font-semibold text-gray-500">
                 Dari Tanggal
               </label>
@@ -881,7 +881,7 @@ export function StockPage() {
                 className="w-full bg-transparent text-xs font-bold text-gray-900"
               /></div>
             </div>
-            <div className="kasmini-card px-3.5 py-2.5">
+            <div className="gopos-card px-3.5 py-2.5">
               <label htmlFor="stok-to" className="block text-[10px] font-semibold text-gray-500">
                 Sampai Tanggal
               </label>
@@ -940,7 +940,7 @@ export function StockPage() {
                 const varLabel = m.variant_name ?? matchedVar?.variant_name ?? null;
                 const unitLabel = (m.unit ?? matchedVar?.unit ?? matchedVar?.variant_name ?? selectedProduct.unit ?? '').trim();
                 return (
-                  <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3">
+                  <div key={m.id} className="gopos-card flex items-center justify-between px-4 py-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {varLabel && (
@@ -996,7 +996,7 @@ export function StockPage() {
                   id="adj-var"
                   value={adjustVariantId ?? ''}
                   onChange={(e) => setAdjustVariantId(e.target.value || null)}
-                  className="kasmini-input text-xs font-bold"
+                  className="gopos-input text-xs font-bold"
                 >
                   {selectedProduct.variants.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -1018,7 +1018,7 @@ export function StockPage() {
                 required
                 value={adjustQty}
                 onChange={(e) => setAdjustQty(e.target.value)}
-                className="kasmini-input text-lg font-extrabold"
+                className="gopos-input text-lg font-extrabold"
                 autoFocus
               />
             </div>
@@ -1031,7 +1031,7 @@ export function StockPage() {
                 required
                 value={adjustReason}
                 onChange={(e) => setAdjustReason(e.target.value as StockReasonCode)}
-                className="kasmini-input text-xs font-bold"
+                className="gopos-input text-xs font-bold"
               >
                 {REASON_OPTIONS.map((opt) => (
                   <option key={opt.code} value={opt.code}>
@@ -1051,7 +1051,7 @@ export function StockPage() {
                 value={adjustNote}
                 onChange={(e) => setAdjustNote(e.target.value)}
                 placeholder="Contoh: Nota belanja supplier / barang rusak"
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
             <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
@@ -1196,7 +1196,7 @@ export function StockPage() {
             </div>
 
             {filteredProducts.length === 0 ? (
-              <div className="kasmini-card p-10 text-center text-sm text-gray-500">
+              <div className="gopos-card p-10 text-center text-sm text-gray-500">
                 Tidak ada barang pada pilihan ini. Klik <strong>+ Tambah Stok Barang Baru</strong> untuk mendaftarkan barang baru.
               </div>
             ) : (
@@ -1208,7 +1208,7 @@ export function StockPage() {
                   return (
                     <div
                       key={prod.id}
-                      className={`kasmini-card p-3.5 space-y-3 ${
+                      className={`gopos-card p-3.5 space-y-3 ${
                         isLow ? 'border-l-4 border-[#E5484D]' : ''
                       }`}
                     >
@@ -1448,7 +1448,7 @@ export function StockPage() {
         {/* ── TAB 2: HITUNG FISIK (BLIND STOCK OPNAME — TANPA MENAMPILKAN STOK SISTEM!) ── */}
         {tab === 'opname' && (
           <div className="space-y-3">
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-primary p-4">
+            <div className="gopos-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-primary p-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <EyeOff className="h-4 w-4 text-brand-primary" />
@@ -1475,19 +1475,19 @@ export function StockPage() {
               </button>
             </div>
 
-            <div className="kasmini-card p-3.5">
+            <div className="gopos-card p-3.5">
               <div><label className="mb-1 block text-[11px] font-bold text-gray-600">Keterangan Opname</label><input
                 value={opnameSessionNote}
                 onChange={(e) => setOpnameSessionNote(e.target.value)}
                 placeholder="Keterangan opname (contoh: Cek Stok Rutin Akhir Minggu Rak Depan)..."
-                className="kasmini-input text-xs font-semibold"
+                className="gopos-input text-xs font-semibold"
               /></div>
             </div>
 
             {/* Kartu Mobile Stock Opname (Nyaman Diisi 1 Tangan Tanpa Geser Samping) */}
             <div className="space-y-2.5 sm:hidden">
               {opnameLines.map((line) => (
-                <div key={line.key} className="kasmini-card space-y-2.5 p-3.5">
+                <div key={line.key} className="gopos-card space-y-2.5 p-3.5">
                   <div>
                     <p className="text-sm font-extrabold text-gray-900">{line.product_name}</p>
                     <p className="text-[11px] text-gray-500">
@@ -1515,7 +1515,7 @@ export function StockPage() {
                             },
                           })
                         }
-                        className="kasmini-input py-2 text-sm font-extrabold text-brand-primary"
+                        className="gopos-input py-2 text-sm font-extrabold text-brand-primary"
                       />
                       <span className="rounded-xl bg-brand-mint px-3 py-2 text-xs font-extrabold text-brand-primary">
                         {line.unit}
@@ -1545,7 +1545,7 @@ export function StockPage() {
               ))}
             </div>
 
-            <div className="kasmini-card hidden overflow-x-auto sm:block">
+            <div className="gopos-card hidden overflow-x-auto sm:block">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-600">
                   <tr>
@@ -1616,7 +1616,7 @@ export function StockPage() {
         {tab === 'history' && (
           <div className="space-y-4">
             {opnameRecords.length > 0 && (
-              <div className="kasmini-card p-4 space-y-2.5">
+              <div className="gopos-card p-4 space-y-2.5">
                 <h2 className="text-xs font-extrabold uppercase text-brand-primary">
                   Rekap Hasil Stock Opname Sebelumnya ({opnameRecords.length})
                 </h2>
@@ -1640,7 +1640,7 @@ export function StockPage() {
               </div>
             )}
 
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 p-3.5">
+            <div className="gopos-card flex flex-wrap items-center justify-between gap-2 p-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="date"
@@ -1670,14 +1670,14 @@ export function StockPage() {
 
             <div className="space-y-2">
               {allMovements.length === 0 ? (
-                <div className="kasmini-card p-8 text-center text-xs text-gray-400">
+                <div className="gopos-card p-8 text-center text-xs text-gray-400">
                   Belum ada catatan keluar-masuk barang pada rentang tanggal ini.
                 </div>
               ) : (
                 allMovements.map((m) => {
                   const unitLabel = (m.unit ?? '').trim();
                   return (
-                    <div key={m.id} className="kasmini-card flex items-center justify-between px-4 py-3 text-xs">
+                    <div key={m.id} className="gopos-card flex items-center justify-between px-4 py-3 text-xs">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <p className="font-extrabold text-gray-900">
@@ -1729,7 +1729,7 @@ export function StockPage() {
                 value={itemSku}
                 onChange={(e) => setItemSku(e.target.value.toUpperCase())}
                 placeholder="BRG-013"
-                className="kasmini-input font-mono text-xs font-bold"
+                className="gopos-input font-mono text-xs font-bold"
               />
             </div>
             <div className="sm:col-span-2">
@@ -1742,7 +1742,7 @@ export function StockPage() {
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
                 placeholder="Contoh: Kopi Susu Gula Aren / Beras 5kg"
-                className="kasmini-input font-semibold"
+                className="gopos-input font-semibold"
                 autoFocus
               />
             </div>
@@ -1757,7 +1757,7 @@ export function StockPage() {
                 id="st-item-cat"
                 value={itemCatId}
                 onChange={(e) => setItemCatId(e.target.value)}
-                className="kasmini-input text-xs font-semibold"
+                className="gopos-input text-xs font-semibold"
               >
                 <option value="">-- Pilih Kategori --</option>
                 {categories.map((c) => (
@@ -1776,7 +1776,7 @@ export function StockPage() {
                 value={newCatInline}
                 onChange={(e) => setNewCatInline(e.target.value)}
                 placeholder="Ketik jika kategori belum ada..."
-                className="kasmini-input text-xs"
+                className="gopos-input text-xs"
               />
             </div>
           </div>
@@ -1793,7 +1793,7 @@ export function StockPage() {
                     value={itemBarcode}
                     onChange={(e) => setItemBarcode(e.target.value)}
                     placeholder="Scan atau buat otomatis"
-                    className="kasmini-input flex-1 font-mono text-xs"
+                    className="gopos-input flex-1 font-mono text-xs"
                   />
                   <button
                     type="button"
@@ -1858,7 +1858,7 @@ export function StockPage() {
                         step="1"
                         value={itemMinAlert}
                         onChange={(e) => setItemMinAlert(e.target.value)}
-                        className="kasmini-input py-1.5 font-bold"
+                        className="gopos-input py-1.5 font-bold"
                       />
                     </label>
                   )}
@@ -1878,7 +1878,7 @@ export function StockPage() {
                     value={itemUnit}
                     onChange={(e) => setItemUnit(e.target.value)}
                     placeholder="pcs / bks / dos / krg"
-                    className="kasmini-input text-xs font-bold"
+                    className="gopos-input text-xs font-bold"
                   />
                 </div>
                 <div className="col-span-2">
@@ -1891,7 +1891,7 @@ export function StockPage() {
                       value={itemBarcode}
                       onChange={(e) => setItemBarcode(e.target.value)}
                       placeholder="Scan atau buat otomatis"
-                      className="kasmini-input flex-1 font-mono text-xs"
+                      className="gopos-input flex-1 font-mono text-xs"
                     />
                     <button
                       type="button"
@@ -1938,7 +1938,7 @@ export function StockPage() {
                         step="1"
                         value={itemStockQty}
                         onChange={(e) => setItemStockQty(e.target.value)}
-                        className="kasmini-input font-extrabold text-brand-primary"
+                        className="gopos-input font-extrabold text-brand-primary"
                       />
                     </div>
                     <div>
@@ -1952,7 +1952,7 @@ export function StockPage() {
                         step="1"
                         value={itemMinAlert}
                         onChange={(e) => setItemMinAlert(e.target.value)}
-                        className="kasmini-input font-bold"
+                        className="gopos-input font-bold"
                       />
                     </div>
                   </div>
@@ -1969,7 +1969,7 @@ export function StockPage() {
                       id="st-item-cost"
                       value={itemCostPrice}
                       onValueChange={setItemCostPrice}
-                      className="kasmini-input text-xs font-bold"
+                      className="gopos-input text-xs font-bold"
                     />
                   </div>
                   <div>
@@ -1980,7 +1980,7 @@ export function StockPage() {
                       id="st-item-sell"
                       value={itemSellPrice}
                       onValueChange={setItemSellPrice}
-                      className="kasmini-input text-xs font-extrabold text-brand-emerald"
+                      className="gopos-input text-xs font-extrabold text-brand-emerald"
                     />
                   </div>
                 </div>

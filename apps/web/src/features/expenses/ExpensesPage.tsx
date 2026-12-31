@@ -134,7 +134,7 @@ export function ExpensesPage() {
             ← Kembali ke List Pengeluaran
           </button>
 
-          <div className="kasmini-card p-5 space-y-4">
+          <div className="gopos-card p-5 space-y-4">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <Edit3 className="h-4 w-4" /> Informasi Utama
             </h2>
@@ -148,7 +148,7 @@ export function ExpensesPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: ekspedisi lintas abadi"
-                className="kasmini-input font-semibold"
+                className="gopos-input font-semibold"
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -160,7 +160,7 @@ export function ExpensesPage() {
                   id="exp-cat"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-                  className="kasmini-input font-semibold text-xs"
+                  className="gopos-input font-semibold text-xs"
                 >
                   {EXPENSE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -180,7 +180,7 @@ export function ExpensesPage() {
                   placeholder="Rp. 0"
                   value={amount}
                   onValueChange={(val) => setAmount(String(val))}
-                  className="kasmini-input font-extrabold text-brand-primary"
+                  className="gopos-input font-extrabold text-brand-primary"
                 />
               </div>
             </div>
@@ -195,7 +195,7 @@ export function ExpensesPage() {
             </label>
           </div>
 
-          <div className="kasmini-card p-5 space-y-4">
+          <div className="gopos-card p-5 space-y-4">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-brand-primary">
               <Info className="h-4 w-4" /> Detail Tambahan
             </h2>
@@ -209,7 +209,7 @@ export function ExpensesPage() {
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="kasmini-input font-semibold"
+                className="gopos-input font-semibold"
               />
             </div>
             <div>
@@ -222,7 +222,7 @@ export function ExpensesPage() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Keterangan tambahan atau nomor bukti..."
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
           </div>
@@ -268,7 +268,7 @@ export function ExpensesPage() {
         )}
 
         {/* Total Summary Banner */}
-        <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
+        <div className="gopos-card flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
           <div>
             <p className="text-[11px] font-bold text-gray-500">
               Total Pengeluaran Terfilter ({filteredExpenses.length} item)
@@ -357,7 +357,7 @@ export function ExpensesPage() {
           {filteredExpenses.map((exp) => (
             <div
               key={exp.id}
-              className="kasmini-card flex items-center justify-between gap-3 overflow-hidden border-l-4 border-brand-primary p-4"
+              className="gopos-card flex items-center justify-between gap-3 overflow-hidden border-l-4 border-brand-primary p-4"
             >
               <button
                 type="button"

@@ -149,7 +149,7 @@ export function WholesalePage() {
               key={prod.id}
               type="button"
               onClick={() => openEditor(prod)}
-              className="kasmini-card flex w-full items-center justify-between gap-3 p-3.5 text-left hover:ring-2 hover:ring-brand-primary"
+              className="gopos-card flex w-full items-center justify-between gap-3 p-3.5 text-left hover:ring-2 hover:ring-brand-primary"
             >
               <div className="flex flex-1 items-center gap-3.5 min-w-0">
                 <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-primary text-white">
@@ -202,7 +202,7 @@ export function WholesalePage() {
                     setSelectedVariantId(nextVar);
                     loadTiersForScope(editing, nextVar);
                   }}
-                  className="kasmini-input text-xs font-bold"
+                  className="gopos-input text-xs font-bold"
                 >
                   {editing.variants.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -252,7 +252,7 @@ export function WholesalePage() {
                         prev.map((x, i) => (i === idx ? { ...x, min_qty: Number(e.target.value) } : x)),
                       )
                     }
-                    className="kasmini-input text-sm font-bold"
+                    className="gopos-input text-sm font-bold"
                   />
                 </div>
                 <div className="flex-1">
@@ -265,7 +265,7 @@ export function WholesalePage() {
                         prev.map((x, i) => (i === idx ? { ...x, wholesale_price: val } : x)),
                       )
                     }
-                    className="kasmini-input text-sm font-bold text-brand-emerald"
+                    className="gopos-input text-sm font-bold text-brand-emerald"
                   />
                 </div>
                 <button

@@ -112,7 +112,7 @@ flowchart LR
   - `Buka Kasir` → `enterpriseApi.openShift()`.
   - `Tutup Kasir (Blind Close)` → `enterpriseApi.closeShiftBlind()` (hitung selisih kas & catat anomali).
   - `Scan Barcode` → `BarcodeScannerModal` (kamera / ZXing / Tauri plugin).
-  - `Parkir Keranjang` / `Panggil Keranjang` / `Hapus Parkir` → state `localStorage` (`kasmini_parked_carts_v1`).
+  - `Parkir Keranjang` / `Panggil Keranjang` / `Hapus Parkir` → state `localStorage` (`gopos_parked_carts_v1`).
   - `Lanjutkan Bayar` (banner diskon jarak jauh disetujui) → validasi shift kasir aktif, memulihkan `items`, `selectedCustomerId`, `orderDiscount`, mereset `splitEnabled = false`, membuka modal checkout.
   - `Bayar` (`openCheckoutModal`) → cek `enterpriseApi.checkDiscountInterception()`; jika > 5% bagi `KASIR`, munculkan modal PIN/Izin.
   - `Catat Bon (Belum Bayar)` (`executeCheckout(0)`) → wajib pilih pelanggan → `posApi.createTransaction(..., paid_amount: 0)` (status `UNPAID`).

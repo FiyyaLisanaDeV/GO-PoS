@@ -499,7 +499,7 @@ export function CostingEnginePage() {
                 return (
                   <div
                     key={prod.id}
-                    className={`kasmini-card p-4 space-y-3 ${
+                    className={`gopos-card p-4 space-y-3 ${
                       isUnpriced ? 'border-l-4 border-amber-500 bg-amber-50/20' : ''
                     }`}
                   >
@@ -588,7 +588,7 @@ export function CostingEnginePage() {
                                     }
                                   }
                                 }}
-                                className="kasmini-input py-2 text-xs font-bold text-gray-900"
+                                className="gopos-input py-2 text-xs font-bold text-gray-900"
                               />
                             </div>
                             <div className="sm:w-36">
@@ -599,7 +599,7 @@ export function CostingEnginePage() {
                                 aria-label={`Harga jual ${prod.name}`}
                                 value={draftSell}
                                 onValueChange={(val) => setSellDrafts((d) => ({ ...d, [prod.id]: val }))}
-                                className="kasmini-input py-2 text-xs font-extrabold text-brand-emerald"
+                                className="gopos-input py-2 text-xs font-extrabold text-brand-emerald"
                               />
                             </div>
                           </>
@@ -677,7 +677,7 @@ export function CostingEnginePage() {
                                     aria-label={`Modal ${prod.name} ${v.variant_name}`}
                                     value={vc}
                                     onValueChange={(val) => setCostDrafts((d) => ({ ...d, [key]: val }))}
-                                    className="kasmini-input py-1.5 text-xs font-bold"
+                                    className="gopos-input py-1.5 text-xs font-bold"
                                   />
                                 </div>
                                 <div className="w-34">
@@ -688,7 +688,7 @@ export function CostingEnginePage() {
                                     aria-label={`Harga jual ${prod.name} ${v.variant_name}`}
                                     value={vs}
                                     onValueChange={(val) => setSellDrafts((d) => ({ ...d, [key]: val }))}
-                                    className="kasmini-input py-1.5 text-xs font-extrabold text-brand-emerald"
+                                    className="gopos-input py-1.5 text-xs font-extrabold text-brand-emerald"
                                   />
                                 </div>
                               </div>
@@ -707,7 +707,7 @@ export function CostingEnginePage() {
         {/* ── TAB 2 (OPSIONAL): PATOKAN UNTUNG OTOMATIS ───────────────────────── */}
         {tab === 'rules' && (
           <section className="space-y-3.5">
-            <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-primary p-4">
+            <div className="gopos-card flex flex-wrap items-center justify-between gap-3 border-l-4 border-brand-primary p-4">
               <div className="max-w-xl space-y-1">
                 <h2 className="text-sm font-extrabold text-brand-primary">
                   Patokan Keuntungan Otomatis Toko
@@ -737,13 +737,13 @@ export function CostingEnginePage() {
             </div>
 
             {rules.length === 0 ? (
-              <div className="kasmini-card p-10 text-center text-sm text-gray-500">
+              <div className="gopos-card p-10 text-center text-sm text-gray-500">
                 Belum ada patokan untung otomatis. Klik <strong>Buat Patokan Untung</strong> untuk membuat rumus sederhana.
               </div>
             ) : (
               <div className="space-y-2.5">
                 {rules.map((r) => (
-                  <div key={r.id} className="kasmini-card flex items-center justify-between gap-3 p-4">
+                  <div key={r.id} className="gopos-card flex items-center justify-between gap-3 p-4">
                     <button
                       type="button"
                       onClick={() => openRuleModal(r)}
@@ -808,7 +808,7 @@ export function CostingEnginePage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Margin Standar Produk Utama"
-              className="kasmini-input"
+              className="gopos-input"
             />
           </div>
 
@@ -821,7 +821,7 @@ export function CostingEnginePage() {
               id="cr-scope"
               value={scopeType}
               onChange={(e) => setScopeType(e.target.value as CostingScope)}
-              className="kasmini-input text-xs font-bold"
+              className="gopos-input text-xs font-bold"
             >
               <option value="GLOBAL">Semua Barang di Toko (Patokan Umum)</option>
               <option value="CATEGORY">Kategori Barang Tertentu</option>
@@ -840,7 +840,7 @@ export function CostingEnginePage() {
                 id="cr-cat"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="kasmini-input text-xs font-semibold"
+                className="gopos-input text-xs font-semibold"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -861,7 +861,7 @@ export function CostingEnginePage() {
                 required
                 value={unitName}
                 onChange={(e) => setUnitName(e.target.value)}
-                className="kasmini-input text-xs"
+                className="gopos-input text-xs"
               />
             </div>
           )}
@@ -876,7 +876,7 @@ export function CostingEnginePage() {
                 required={scopeType === 'PRODUCT'}
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
-                className="kasmini-input text-xs font-semibold"
+                className="gopos-input text-xs font-semibold"
               >
                 {scopeType === 'VARIANT' && <option value="">(Semua Barang yang Punya Ukuran Ini)</option>}
                 {products.map((p) => (
@@ -899,7 +899,7 @@ export function CostingEnginePage() {
                 value={variantPattern}
                 onChange={(e) => setVariantPattern(e.target.value)}
                 placeholder="Contoh: 16 OZ"
-                className="kasmini-input text-xs"
+                className="gopos-input text-xs"
               />
             </div>
           )}
@@ -959,7 +959,7 @@ export function CostingEnginePage() {
                   required
                   value={pctInput}
                   onChange={(e) => setPctInput(e.target.value)}
-                  className="kasmini-input text-base font-extrabold text-brand-primary"
+                  className="gopos-input text-base font-extrabold text-brand-primary"
                 />
               </div>
             ) : (
@@ -971,7 +971,7 @@ export function CostingEnginePage() {
                   id="cr-rp"
                   value={fixedRpInput}
                   onValueChange={setFixedRpInput}
-                  className="kasmini-input text-base font-extrabold text-brand-primary"
+                  className="gopos-input text-base font-extrabold text-brand-primary"
                 />
               </div>
             )}
@@ -991,7 +991,7 @@ export function CostingEnginePage() {
                 required
                 value={minQtyStr}
                 onChange={(e) => setMinQtyStr(e.target.value)}
-                className="kasmini-input text-sm font-bold"
+                className="gopos-input text-sm font-bold"
               />
               <p className="mt-0.5 text-[10px] text-gray-500">
                 Isi &gt; 1 (mis. 10) untuk Harga Grosir otomatis.
@@ -1005,7 +1005,7 @@ export function CostingEnginePage() {
                 id="cr-round"
                 value={roundingStep}
                 onChange={(e) => setRoundingStep(e.target.value)}
-                className="kasmini-input text-xs font-bold"
+                className="gopos-input text-xs font-bold"
               >
                 <option value="100">Bulatkan ke Rp. 100</option>
                 <option value="500">Bulatkan ke Rp. 500</option>

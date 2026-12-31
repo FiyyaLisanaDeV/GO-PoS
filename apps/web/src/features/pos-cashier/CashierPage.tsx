@@ -148,7 +148,7 @@ export function CashierPage() {
     items: CartEntry[];
     parked_at: string;
   }
-  const PARK_KEY = 'kasmini_parked_carts_v1';
+  const PARK_KEY = 'gopos_parked_carts_v1';
   const [parkedOrders, setParkedOrders] = useState<LocalParkedOrder[]>(() => {
     try {
       const raw = localStorage.getItem(PARK_KEY);
@@ -922,7 +922,7 @@ export function CashierPage() {
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3 p-3.5 sm:p-4 xl:grid xl:grid-cols-[1fr_390px] xl:items-start xl:gap-5">
         {/* Notifikasi Diskon Disetujui Jarak Jauh oleh Pemilik */}
         {approvedRemoteDiscount && (
-          <div className="kasmini-card flex flex-wrap items-center justify-between gap-2 border-l-4 border-brand-emerald bg-emerald-50 px-4 py-3 text-xs xl:col-span-2">
+          <div className="gopos-card flex flex-wrap items-center justify-between gap-2 border-l-4 border-brand-emerald bg-emerald-50 px-4 py-3 text-xs xl:col-span-2">
             <span className="font-extrabold text-brand-primary">
               Potongan harga telah disetujui oleh Pemilik Toko ({approvedRemoteDiscount.reason_note})
             </span>
@@ -975,7 +975,7 @@ export function CashierPage() {
           {/* 1. KARTU CHECKOUT UTAMA — PALING ATAS & TOMBOL BESAR MUDAH DIJANGKAU */}
           <section
             aria-label="Ringkasan dan Tombol Checkout"
-            className="kasmini-card border border-brand-primary/20 bg-white p-3.5 sm:p-4"
+            className="gopos-card border border-brand-primary/20 bg-white p-3.5 sm:p-4"
           >
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
@@ -1032,7 +1032,7 @@ export function CashierPage() {
           </section>
 
           {/* Kartu Ringkas Status Laci Kasir & Pembeli (di HP muncul di bawah Search; di Desktop sticky di bawah Checkout) */}
-          <div className="kasmini-card hidden divide-y divide-gray-100 text-xs xl:block">
+          <div className="gopos-card hidden divide-y divide-gray-100 text-xs xl:block">
             <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Clock className="h-4 w-4 shrink-0 text-brand-primary" />
@@ -1272,7 +1272,7 @@ export function CashierPage() {
         </div>
 
         {/* 3. KARTU RINGKAS: STATUS LACI KASIR + PILIH PEMBELI (HP/Tablet; di Desktop sudah sticky di panel kanan) */}
-        <div className="kasmini-card divide-y divide-gray-100 text-xs xl:hidden">
+        <div className="gopos-card divide-y divide-gray-100 text-xs xl:hidden">
           {/* Baris Status Shift Laci */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
@@ -1423,7 +1423,7 @@ export function CashierPage() {
         {/* 4. DAFTAR BARANG DI KERANJANG & RINCIAN POTONGAN */}
         <section
           aria-label="Keranjang Transaksi"
-          className="kasmini-card flex flex-col overflow-hidden border border-gray-100"
+          className="gopos-card flex flex-col overflow-hidden border border-gray-100"
         >
           <div className="flex items-center justify-between gap-2 border-b border-gray-100 bg-[#F9FAFB] px-4 py-2.5">
             <div className="flex items-center gap-2">
@@ -1903,7 +1903,7 @@ export function CashierPage() {
               onValueChange={setPaidAmount}
               autoFocus
               selectOnFocus
-              className="kasmini-input py-3 text-xl font-black text-brand-primary"
+              className="gopos-input py-3 text-xl font-black text-brand-primary"
             />
 
             {/* INFORMASI UANG KEMBALIAN TEPAT DI BAWAH KOLOM UANG DIBAYARKAN PELANGGAN */}
@@ -1974,7 +1974,7 @@ export function CashierPage() {
                 id="payment-method-select"
                 value={paymentMethodId}
                 onChange={(e) => setPaymentMethodId(e.target.value)}
-                className="kasmini-input text-sm font-bold text-brand-primary"
+                className="gopos-input text-sm font-bold text-brand-primary"
               >
                 {paymentMethods.map((pm) => (
                   <option key={pm.id} value={pm.id}>
@@ -1993,7 +1993,7 @@ export function CashierPage() {
                 value={paymentRef}
                 onChange={(e) => setPaymentRef(e.target.value)}
                 placeholder="Contoh: Bukti QRIS / Transfer BRI"
-                className="kasmini-input text-sm"
+                className="gopos-input text-sm"
               />
             </div>
           </div>
@@ -2065,7 +2065,7 @@ export function CashierPage() {
                       aria-label="Cara bayar kedua"
                       value={splitMethodId}
                       onChange={(e) => setSplitMethodId(e.target.value)}
-                      className="kasmini-input text-sm font-bold"
+                      className="gopos-input text-sm font-bold"
                     >
                       {paymentMethods
                         .filter((pm) => pm.id !== paymentMethodId)
@@ -2085,7 +2085,7 @@ export function CashierPage() {
                       aria-label="Nominal pembayaran kedua"
                       value={splitAmount}
                       onValueChange={setSplitAmount}
-                      className="kasmini-input text-sm font-extrabold text-brand-primary"
+                      className="gopos-input text-sm font-extrabold text-brand-primary"
                     />
                   </div>
                 </div>
@@ -2367,7 +2367,7 @@ export function CashierPage() {
               value={openingCash}
               onValueChange={setOpeningCash}
               autoFocus
-              className="kasmini-input text-lg font-extrabold text-brand-primary"
+              className="gopos-input text-lg font-extrabold text-brand-primary"
             />
           </div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
@@ -2509,7 +2509,7 @@ export function CashierPage() {
                 placeholder="Rp. 0"
                 required
                 autoFocus
-                className="kasmini-input text-lg font-extrabold text-brand-primary"
+                className="gopos-input text-lg font-extrabold text-brand-primary"
               />
             </div>
             <div>
@@ -2521,7 +2521,7 @@ export function CashierPage() {
                 value={closeNotes}
                 onChange={(e) => setCloseNotes(e.target.value)}
                 placeholder="Contoh: Setoran kasir sore kepada Ibu Owner"
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
             <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-extrabold text-white">
@@ -2613,7 +2613,7 @@ export function CashierPage() {
             placeholder="Nama Pembeli / Nama Kios"
             value={quickCustName}
             onChange={(e) => setQuickCustName(e.target.value)}
-            className="kasmini-input"
+            className="gopos-input"
             autoFocus
             data-autofocus="true"
           /></div>
@@ -2621,7 +2621,7 @@ export function CashierPage() {
             placeholder="Nomor HP / WhatsApp (Opsional)"
             value={quickCustPhone}
             onChange={(e) => setQuickCustPhone(e.target.value)}
-            className="kasmini-input"
+            className="gopos-input"
           /></div>
           <button type="submit" className="w-full rounded-full bg-brand-primary py-3 text-sm font-bold text-white">
             Simpan &amp; Pilih Pembeli
@@ -2674,7 +2674,7 @@ export function CashierPage() {
                 value={ownerPinInput}
                 onChange={(e) => setOwnerPinInput(e.target.value)}
                 placeholder="6 angka PIN Pemilik"
-                className="kasmini-input text-center text-lg font-extrabold tracking-widest"
+                className="gopos-input text-center text-lg font-extrabold tracking-widest"
                 autoFocus
                 data-autofocus="true"
               />

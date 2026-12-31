@@ -261,7 +261,7 @@ export function SubscriptionBillingCard({
   return (
     <div className="space-y-4">
       {/* Kartu Status Lisensi */}
-      <div className="kasmini-card space-y-3 p-4">
+      <div className="gopos-card space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">
@@ -328,7 +328,7 @@ export function SubscriptionBillingCard({
 
       {/* Panel Pembayaran QRIS Dinamis Aktif */}
       {activeInvoice && (
-        <div className="kasmini-card space-y-3 border-2 border-brand-primary/20 p-4">
+        <div className="gopos-card space-y-3 border-2 border-brand-primary/20 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <QrCode className="h-4 w-4 text-brand-primary" />
@@ -438,7 +438,7 @@ export function SubscriptionBillingCard({
 
       {/* Pilihan Paket Langganan — disembunyikan pada build Google Play Store (Companion SaaS) */}
       {IS_PLAYSTORE_BUILD ? (
-        <div className="kasmini-card space-y-2 p-4 text-xs text-gray-600">
+        <div className="gopos-card space-y-2 p-4 text-xs text-gray-600">
           <p className="font-extrabold text-brand-primary">Sinkronisasi Status Langganan</p>
           <p className="leading-relaxed">
             Status paket GO PoS Pro / Bisnis disinkronkan secara otomatis dengan Akun Cloud Anda. Tekan tombol{' '}
@@ -446,7 +446,7 @@ export function SubscriptionBillingCard({
           </p>
         </div>
       ) : (
-        <div className="kasmini-card space-y-3 p-4">
+        <div className="gopos-card space-y-3 p-4">
           <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-500">
             Pilih Paket Langganan (Bayar via QRIS Dinamis)
           </h4>

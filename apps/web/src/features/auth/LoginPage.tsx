@@ -402,7 +402,7 @@ export function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-[#F4F6F8] sm:items-center sm:justify-center sm:p-4">
       <div className="flex w-full flex-1 flex-col bg-white sm:max-w-md sm:flex-none sm:overflow-hidden sm:rounded-3xl sm:shadow-xl">
-        <div className="kasmini-header-curve px-6 pb-6 pt-6 text-center text-white sm:pb-7 sm:pt-8">
+        <div className="gopos-header-curve px-6 pb-6 pt-6 text-center text-white sm:pb-7 sm:pt-8">
           <img
             src={EDITION_META.logoPath}
             alt={`${EDITION_META.appName} Logo`}
@@ -513,7 +513,7 @@ export function LoginPage() {
                           autoComplete="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          className="kasmini-input pl-10"
+                          className="gopos-input pl-10"
                         />
                       </div>
                     </div>
@@ -546,7 +546,7 @@ export function LoginPage() {
                           autoComplete="current-password"
                           value={cloudPassword}
                           onChange={(e) => setCloudPassword(e.target.value)}
-                          className="kasmini-input pl-10 pr-11"
+                          className="gopos-input pl-10 pr-11"
                         />
                         <button
                           type="button"
@@ -656,7 +656,7 @@ export function LoginPage() {
                         placeholder="Nama lengkap Anda"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="kasmini-input pl-10"
+                        className="gopos-input pl-10"
                       />
                     </div>
                   </div>
@@ -672,7 +672,7 @@ export function LoginPage() {
                         placeholder="Contoh: Kopi Senja / Toko Makmur"
                         value={storeName}
                         onChange={(e) => setStoreName(e.target.value)}
-                        className="kasmini-input pl-10"
+                        className="gopos-input pl-10"
                       />
                     </div>
                   </div>
@@ -690,7 +690,7 @@ export function LoginPage() {
                         placeholder="owner@bisnisanda.id"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="kasmini-input pl-10"
+                        className="gopos-input pl-10"
                       />
                     </div>
                   </div>
@@ -709,7 +709,7 @@ export function LoginPage() {
                         placeholder="Minimal 8 karakter"
                         value={cloudPassword}
                         onChange={(e) => setCloudPassword(e.target.value)}
-                        className="kasmini-input pl-10 pr-11"
+                        className="gopos-input pl-10 pr-11"
                       />
                       <button
                         type="button"
@@ -756,7 +756,7 @@ export function LoginPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="owner@bisnisanda.id"
-                      className="kasmini-input"
+                      className="gopos-input"
                     />
                   </div>
 
@@ -774,7 +774,7 @@ export function LoginPage() {
                           value={resetOtp}
                           onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="123456"
-                          className="kasmini-input text-center font-mono text-lg font-black tracking-widest"
+                          className="gopos-input text-center font-mono text-lg font-black tracking-widest"
                         />
                       </div>
                       <div>
@@ -789,7 +789,7 @@ export function LoginPage() {
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder="Masukkan kata sandi baru"
-                          className="kasmini-input"
+                          className="gopos-input"
                         />
                       </div>
                     </>
@@ -823,7 +823,7 @@ export function LoginPage() {
                     value={proPin}
                     onChange={(e) => setProPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="••••••"
-                    className="kasmini-input text-center font-mono text-xl font-black tracking-[0.5em]"
+                    className="gopos-input text-center font-mono text-xl font-black tracking-[0.5em]"
                   />
                   <button
                     type="submit"
@@ -884,7 +884,7 @@ export function LoginPage() {
                         spellCheck={false}
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        className="kasmini-input pl-10"
+                        className="gopos-input pl-10"
                       />
                     </div>
                   </div>
@@ -904,7 +904,7 @@ export function LoginPage() {
                         autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="kasmini-input pl-10 pr-11"
+                        className="gopos-input pl-10 pr-11"
                       />
                       <button
                         type="button"

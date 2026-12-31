@@ -2,11 +2,11 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GO PoS",
   "version": "2.7.0",
-  "identifier": "com.ariscaplastik.kasmini.pos",
+  "identifier": "cloud.fiyya.gopos",
   "build": {
-    "beforeDevCommand": "pnpm --filter @kasmini/web dev",
+    "beforeDevCommand": "pnpm --filter @gopos/web dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "pnpm --filter @kasmini/web build",
+    "beforeBuildCommand": "pnpm --filter @gopos/web build",
     "frontendDist": "../apps/web/dist"
   },
   "app": {

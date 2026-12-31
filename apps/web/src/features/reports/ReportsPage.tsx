@@ -650,7 +650,7 @@ export function ReportsPage() {
 
         <main className="mx-auto w-full max-w-[1440px] space-y-4 p-4">
           {/* Navigation + Date Presets + Date Picker Bar */}
-          <div className="kasmini-card flex flex-wrap items-center justify-between gap-3 p-3.5">
+          <div className="gopos-card flex flex-wrap items-center justify-between gap-3 p-3.5">
             <button
               type="button"
               onClick={() => setView('hub')}
@@ -701,22 +701,22 @@ export function ReportsPage() {
           {view === 'grafik' && bundle && (
             <div className="space-y-4">
               <div className={`grid grid-cols-2 gap-3 ${canProfit ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
-                <div className="kasmini-card p-3.5 sm:p-4">
+                <div className="gopos-card p-3.5 sm:p-4">
                   <p className="text-[11px] font-bold text-gray-500">Total Penjualan ({validPeriodTxs.length} Nota)</p>
                   <p className="mt-1 truncate text-base font-black tabular-nums text-brand-primary sm:text-lg">{formatRp(bundle.total_sales)}</p>
                 </div>
                 {canProfit && (
-                  <div className="kasmini-card p-3.5 sm:p-4">
+                  <div className="gopos-card p-3.5 sm:p-4">
                     <p className="text-[11px] font-bold text-gray-500">Laba Kotor ({pnlSummary.grossMarginPct.toFixed(1)}%)</p>
                     <p className="mt-1 truncate text-base font-black tabular-nums text-brand-emerald sm:text-lg">{formatRp(pnlSummary.grossProfit)}</p>
                   </div>
                 )}
-                <div className="kasmini-card p-3.5 sm:p-4">
+                <div className="gopos-card p-3.5 sm:p-4">
                   <p className="text-[11px] font-bold text-gray-500">Pengeluaran ({periodExpenses.length} Item)</p>
                   <p className="mt-1 truncate text-base font-black tabular-nums text-[#E5484D] sm:text-lg">{formatRp(pnlSummary.totalExpenses)}</p>
                 </div>
                 {canProfit && (
-                  <div className="kasmini-card border-2 border-brand-primary/20 bg-brand-mint/40 p-3.5 sm:p-4">
+                  <div className="gopos-card border-2 border-brand-primary/20 bg-brand-mint/40 p-3.5 sm:p-4">
                     <p className="text-[11px] font-bold text-brand-primary">Laba Bersih ({pnlSummary.netMarginPct.toFixed(1)}%)</p>
                     <p className={`mt-1 truncate text-base font-black tabular-nums sm:text-lg ${pnlSummary.netProfit >= 0 ? 'text-brand-primary' : 'text-[#E5484D]'}`}>
                       {formatRp(pnlSummary.netProfit)}
@@ -725,7 +725,7 @@ export function ReportsPage() {
                 )}
               </div>
 
-              <div className="kasmini-card p-5 space-y-3">
+              <div className="gopos-card p-5 space-y-3">
                 <h2 className="text-sm font-extrabold text-gray-900">
                   {canProfit ? 'Tren Penjualan & Laba Kotor Harian' : 'Tren Penjualan Harian'}
                 </h2>
@@ -746,7 +746,7 @@ export function ReportsPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="kasmini-card p-5 space-y-3">
+                <div className="gopos-card p-5 space-y-3">
                   <h2 className="text-sm font-extrabold text-gray-900">Analisa Jam Ramai (Peak Hours)</h2>
                   <div className="h-60 w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -761,7 +761,7 @@ export function ReportsPage() {
                   </div>
                 </div>
 
-                <div className="kasmini-card p-5 space-y-3">
+                <div className="gopos-card p-5 space-y-3">
                   <h2 className="text-sm font-extrabold text-gray-900">Komposisi Metode Pembayaran</h2>
                   <div className="h-60 w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -782,12 +782,12 @@ export function ReportsPage() {
 
           {/* ── 2. LAPORAN LABA RUGI (P&L) ─────────────────────────────────── */}
           {view === 'labarugi' && !canProfit && (
-            <div className="kasmini-card p-8 text-center text-sm text-gray-500">
+            <div className="gopos-card p-8 text-center text-sm text-gray-500">
               Laporan Laba Rugi (HPP &amp; Profit) hanya dapat diakses oleh Pemilik Toko atau Admin Keuangan.
             </div>
           )}
           {view === 'labarugi' && canProfit && (
-            <div className="kasmini-card overflow-hidden">
+            <div className="gopos-card overflow-hidden">
               <div className="border-b border-gray-100 bg-brand-primary px-5 py-4 text-white">
                 <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
                   {dashboard?.store.name ?? 'GO PoS'}
@@ -867,23 +867,23 @@ export function ReportsPage() {
           {view === 'transaksi' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Jumlah Nota</p>
                   <p className="text-lg font-black text-brand-primary">{filteredTxs.length}</p>
                 </div>
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Total Omzet Terfilter</p>
                   <p className="text-lg font-black text-brand-emerald">
                     {formatRp(filteredTxs.filter((t) => t.status !== 'CANCELLED').reduce((s, t) => s + t.total_amount, 0))}
                   </p>
                 </div>
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Total Diskon</p>
                   <p className="text-lg font-black text-amber-700">
                     {formatRp(filteredTxs.filter((t) => t.status !== 'CANCELLED').reduce((s, t) => s + t.discount_amount, 0))}
                   </p>
                 </div>
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Sisa Piutang</p>
                   <p className="text-lg font-black text-[#E5484D]">
                     {formatRp(
@@ -895,7 +895,7 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              <div className="kasmini-card flex flex-wrap items-center gap-2 p-3.5">
+              <div className="gopos-card flex flex-wrap items-center gap-2 p-3.5">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
@@ -933,7 +933,7 @@ export function ReportsPage() {
                 </select>
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -999,7 +999,7 @@ export function ReportsPage() {
           {view === 'produk' && (
             <div className="space-y-4">
               {productSalesRows.length > 0 && (
-                <div className="kasmini-card p-5 space-y-3">
+                <div className="gopos-card p-5 space-y-3">
                   <h2 className="text-sm font-extrabold text-gray-900">Top 10 Produk Berdasarkan Omzet</h2>
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -1015,7 +1015,7 @@ export function ReportsPage() {
                 </div>
               )}
 
-              <div className="kasmini-card flex flex-wrap items-center gap-2 p-3.5">
+              <div className="gopos-card flex flex-wrap items-center gap-2 p-3.5">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
@@ -1039,7 +1039,7 @@ export function ReportsPage() {
                 </select>
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -1088,7 +1088,7 @@ export function ReportsPage() {
 
           {/* ── 5. LAPORAN KINERJA KASIR & SHIFT ───────────────────────────── */}
           {view === 'kasir' && (
-            <div className="kasmini-card overflow-x-auto">
+            <div className="gopos-card overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                   <tr>
@@ -1138,27 +1138,27 @@ export function ReportsPage() {
           {view === 'stok' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">SKU Terlacak Stok</p>
                   <p className="text-lg font-black text-brand-primary">
                     {allProducts.filter((p) => p.track_stock).length} SKU
                   </p>
                 </div>
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Stok Menipis / Habis</p>
                   <p className="text-lg font-black text-[#E5484D]">
                     {allProducts.filter((p) => p.track_stock && p.stock_qty <= p.min_stock_alert).length} SKU
                   </p>
                 </div>
                 {canProfit && (
-                  <div className="kasmini-card p-3.5">
+                  <div className="gopos-card p-3.5">
                     <p className="text-[11px] font-bold text-gray-500">Nilai Aset Stok (Modal)</p>
                     <p className="text-lg font-black text-gray-900">
                       {formatRp(stockRows.reduce((s, r) => s + r.assetValue, 0))}
                     </p>
                   </div>
                 )}
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Potensi Omzet Jual</p>
                   <p className="text-lg font-black text-brand-emerald">
                     {formatRp(stockRows.reduce((s, r) => s + r.retailValue, 0))}
@@ -1166,7 +1166,7 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              <div className="kasmini-card flex flex-wrap items-center gap-2 p-3.5">
+              <div className="gopos-card flex flex-wrap items-center gap-2 p-3.5">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
@@ -1198,7 +1198,7 @@ export function ReportsPage() {
                 ))}
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -1255,7 +1255,7 @@ export function ReportsPage() {
           {/* ── 7. LAPORAN PERFORMA KATEGORI ───────────────────────────────── */}
           {view === 'kategori' && (
             <div className="space-y-4">
-              <div className="kasmini-card p-5 space-y-3">
+              <div className="gopos-card p-5 space-y-3">
                 <h2 className="text-sm font-extrabold text-gray-900">Omzet Penjualan &amp; Nilai Stok per Kategori</h2>
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -1271,7 +1271,7 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -1304,17 +1304,17 @@ export function ReportsPage() {
           {view === 'pelanggan' && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Total Pelanggan Terdaftar</p>
                   <p className="text-lg font-black text-brand-primary">{allCustomers.length}</p>
                 </div>
-                <div className="kasmini-card p-3.5">
+                <div className="gopos-card p-3.5">
                   <p className="text-[11px] font-bold text-gray-500">Omzet Pelanggan Periode Ini</p>
                   <p className="text-lg font-black text-brand-emerald">
                     {formatRp(customerRows.reduce((s, c) => s + c.period_spent, 0))}
                   </p>
                 </div>
-                <div className="kasmini-card p-3.5 col-span-2 sm:col-span-1">
+                <div className="gopos-card p-3.5 col-span-2 sm:col-span-1">
                   <p className="text-[11px] font-bold text-gray-500">Total Piutang Belum Lunas</p>
                   <p className="text-lg font-black text-[#E5484D]">
                     {formatRp(customerRows.reduce((s, c) => s + c.unpaid_balance, 0))}
@@ -1322,7 +1322,7 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              <div className="kasmini-card flex flex-wrap items-center gap-2 p-3.5">
+              <div className="gopos-card flex flex-wrap items-center gap-2 p-3.5">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
@@ -1353,7 +1353,7 @@ export function ReportsPage() {
                 </button>
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -1401,7 +1401,7 @@ export function ReportsPage() {
           {view === 'pengeluaran' && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div className="kasmini-card p-5 space-y-3 lg:col-span-1">
+                <div className="gopos-card p-5 space-y-3 lg:col-span-1">
                   <p className="text-xs font-bold text-gray-500">Total Pengeluaran Periode</p>
                   <p className="text-2xl font-black text-[#E5484D]">
                     {formatRp(filteredExpenses.reduce((s, e) => s + e.amount, 0))}
@@ -1426,7 +1426,7 @@ export function ReportsPage() {
                   </div>
                 </div>
 
-                <div className="kasmini-card p-5 lg:col-span-2">
+                <div className="gopos-card p-5 lg:col-span-2">
                   <h2 className="mb-3 text-sm font-extrabold text-gray-900">Grafik Pengeluaran per Kategori</h2>
                   <div className="h-56 w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -1442,7 +1442,7 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              <div className="kasmini-card flex flex-wrap items-center gap-2 p-3.5">
+              <div className="gopos-card flex flex-wrap items-center gap-2 p-3.5">
                 <div className="relative flex-1 min-w-[200px]">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <input
@@ -1468,7 +1468,7 @@ export function ReportsPage() {
                 </select>
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -1525,7 +1525,7 @@ export function ReportsPage() {
           {/* ── 10. LAPORAN METODE PEMBAYARAN ──────────────────────────────── */}
           {view === 'metode' && (
             <div className="space-y-4">
-              <div className="kasmini-card p-5">
+              <div className="gopos-card p-5">
                 <h2 className="mb-3 text-sm font-extrabold text-gray-900">Perbandingan Nominal per Metode Bayar</h2>
                 <div className="h-60 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -1540,7 +1540,7 @@ export function ReportsPage() {
                 </div>
               </div>
 
-              <div className="kasmini-card overflow-x-auto">
+              <div className="gopos-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-gray-100 bg-[#F4F6F8] text-[11px] font-extrabold uppercase text-gray-500">
                     <tr>
@@ -1629,22 +1629,22 @@ export function ReportsPage() {
         {/* Live Snapshot Strip on Hub */}
         {bundle && (
           <div className={`grid grid-cols-2 gap-3 ${canProfit ? 'sm:grid-cols-4' : 'sm:grid-cols-2'}`}>
-            <div className="kasmini-card p-3.5">
+            <div className="gopos-card p-3.5">
               <p className="text-[11px] font-bold text-gray-500">Omzet Periode</p>
               <p className="mt-0.5 text-base font-black text-brand-primary">{formatRp(bundle.total_sales)}</p>
             </div>
             {canProfit && (
-              <div className="kasmini-card p-3.5">
+              <div className="gopos-card p-3.5">
                 <p className="text-[11px] font-bold text-gray-500">Laba Kotor</p>
                 <p className="mt-0.5 text-base font-black text-brand-emerald">{formatRp(pnlSummary.grossProfit)}</p>
               </div>
             )}
-            <div className="kasmini-card p-3.5">
+            <div className="gopos-card p-3.5">
               <p className="text-[11px] font-bold text-gray-500">Pengeluaran</p>
               <p className="mt-0.5 text-base font-black text-[#E5484D]">{formatRp(pnlSummary.totalExpenses)}</p>
             </div>
             {canProfit && (
-              <div className="kasmini-card p-3.5">
+              <div className="gopos-card p-3.5">
                 <p className="text-[11px] font-bold text-gray-500">Laba Bersih</p>
                 <p className="mt-0.5 text-base font-black text-gray-900">{formatRp(pnlSummary.netProfit)}</p>
               </div>
@@ -1667,7 +1667,7 @@ export function ReportsPage() {
                     key={item.title}
                     type="button"
                     onClick={item.action}
-                    className="kasmini-card flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:ring-2 hover:ring-brand-primary"
+                    className="gopos-card flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:ring-2 hover:ring-brand-primary"
                   >
                     <div className="flex items-center gap-3.5">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-mint text-brand-primary">

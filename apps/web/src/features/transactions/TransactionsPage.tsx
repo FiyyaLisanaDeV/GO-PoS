@@ -473,7 +473,7 @@ export function TransactionsPage() {
                 id="cancel-reason-code"
                 value={cancelReasonCode}
                 onChange={(e) => setCancelReasonCode(e.target.value)}
-                className="kasmini-input font-semibold"
+                className="gopos-input font-semibold"
               >
                 <option value="CUSTOMER_CANCEL">Pembeli Membatalkan Pesanan</option>
                 <option value="INPUT_ERROR">Salah Ketik Barang / Nominal</option>
@@ -491,7 +491,7 @@ export function TransactionsPage() {
                 minLength={3}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
             {!canVoidDirect && (
@@ -507,7 +507,7 @@ export function TransactionsPage() {
                   value={ownerPin}
                   onChange={(e) => setOwnerPin(e.target.value)}
                   placeholder="Masukkan 6 angka PIN Pemilik"
-                  className="kasmini-input"
+                  className="gopos-input"
                 />
               </div>
             )}
@@ -537,7 +537,7 @@ export function TransactionsPage() {
                 id="settle-pm"
                 value={settlePmId}
                 onChange={(e) => setSettlePmId(e.target.value)}
-                className="kasmini-input"
+                className="gopos-input"
               >
                 {paymentMethods.map((pm) => (
                   <option key={pm.id} value={pm.id}>
@@ -555,7 +555,7 @@ export function TransactionsPage() {
                 required
                 value={settleAmount}
                 onValueChange={(val) => setSettleAmount(String(val))}
-                className="kasmini-input text-base font-extrabold text-brand-primary"
+                className="gopos-input text-base font-extrabold text-brand-primary"
               />
               {selectedTx && Number(settleAmount) > Math.max(0, selectedTx.total_amount - selectedTx.paid_amount) && (
                 <p className="mt-1.5 text-xs font-bold text-brand-emerald">
@@ -642,7 +642,7 @@ export function TransactionsPage() {
 
         <div className="space-y-3">
           {transactions.map((tx) => (
-            <div key={tx.id} className="kasmini-card flex items-stretch gap-3 p-4">
+            <div key={tx.id} className="gopos-card flex items-stretch gap-3 p-4">
               {/* Left ANTRIAN column matching 1000018834.jpg */}
               <button
                 type="button"

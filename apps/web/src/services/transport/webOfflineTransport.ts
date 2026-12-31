@@ -67,7 +67,7 @@ interface LocalDbSnapshot {
   dead_letters: Array<Record<string, string>>;
 }
 
-const STORAGE_KEY = 'kasmini_pos_offline_v2_1';
+const STORAGE_KEY = 'gopos_pos_offline_v2_1';
 
 function uid(prefix = '01J'): string {
   const ts = Date.now().toString(36).toUpperCase().padStart(9, '0');
@@ -1513,11 +1513,11 @@ class WebOfflineDatabase {
           pos: { ...this.data, users: sanitizedUsers },
           enterprise:
             typeof localStorage !== 'undefined'
-              ? JSON.parse(localStorage.getItem('kasmini_enterprise_antifraud_v2_2') || 'null')
+              ? JSON.parse(localStorage.getItem('gopos_enterprise_antifraud_v2_2') || 'null')
               : null,
           tax:
             typeof localStorage !== 'undefined'
-              ? JSON.parse(localStorage.getItem('kasmini_tax_assistant_v1') || 'null')
+              ? JSON.parse(localStorage.getItem('gopos_tax_assistant_v1') || 'null')
               : null,
         };
         downloadTextFile(filename, JSON.stringify(bundle, null, 2), 'application/json');
@@ -1545,10 +1545,10 @@ class WebOfflineDatabase {
         });
         this.save({ ...posData, users: mergedUsers });
         if ('enterprise' in parsed && parsed.enterprise && typeof localStorage !== 'undefined') {
-          localStorage.setItem('kasmini_enterprise_antifraud_v2_2', JSON.stringify(parsed.enterprise));
+          localStorage.setItem('gopos_enterprise_antifraud_v2_2', JSON.stringify(parsed.enterprise));
         }
         if ('tax' in parsed && parsed.tax && typeof localStorage !== 'undefined') {
-          localStorage.setItem('kasmini_tax_assistant_v1', JSON.stringify(parsed.tax));
+          localStorage.setItem('gopos_tax_assistant_v1', JSON.stringify(parsed.tax));
         }
       },
 
@@ -1568,8 +1568,8 @@ class WebOfflineDatabase {
         this.data.dead_letters = [];
         this.save();
         if (typeof localStorage !== 'undefined') {
-          localStorage.removeItem('kasmini_enterprise_antifraud_v2_2');
-          localStorage.removeItem('kasmini_tax_assistant_v1');
+          localStorage.removeItem('gopos_enterprise_antifraud_v2_2');
+          localStorage.removeItem('gopos_tax_assistant_v1');
         }
       },
 

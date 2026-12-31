@@ -183,8 +183,8 @@
       "logoPath": "/logo.png",
       "android": {
         "playStorePackageId": "cloud.fiyya.gopos",
-        "sideloadPackageId": "com.ariscaplastik.kasmini.pos",
-        "expPackageId": "com.ariscaplastik.kasmini.pos.exp",
+        "sideloadPackageId": "com.fiyya.gopos",
+        "expPackageId": "com.fiyya.gopos.exp",
         "oauthScheme": "gopos"
       },
       "theme": {

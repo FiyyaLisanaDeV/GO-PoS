@@ -209,7 +209,7 @@ export function StoreModeTaxCard({
                 step="0.5"
                 value={cfg.taxRatePct}
                 onChange={(e) => updateTax({ taxRatePct: Number(e.target.value) || 0 })}
-                className="kasmini-input"
+                className="gopos-input"
               />
             </div>
             <label className="flex items-center gap-2 self-end rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[11px] font-semibold text-gray-700">
@@ -237,7 +237,7 @@ export function StoreModeTaxCard({
                   step="0.5"
                   value={cfg.serviceChargePct}
                   onChange={(e) => updateTax({ serviceChargePct: Number(e.target.value) || 0 })}
-                  className="kasmini-input"
+                  className="gopos-input"
                 />
               </div>
               <div>
@@ -249,7 +249,7 @@ export function StoreModeTaxCard({
                   onChange={(e) =>
                     updateTax({ cupStickerSize: e.target.value as CupStickerSize })
                   }
-                  className="kasmini-input"
+                  className="gopos-input"
                 >
                   <option value="50x30">50 x 30 mm (Standar Cafe)</option>
                   <option value="40x30">40 x 30 mm (Mini Cup)</option>

@@ -1,6 +1,6 @@
-# Buku Panduan Pemilik & Operasional Toko — KASMINI STOK
+# Buku Panduan Pemilik & Operasional Toko — GO PoS
 
-Panduan ini disusun khusus menggunakan bahasa sehari-hari untuk membantu **Pemilik Toko** dan **Karyawan** menjalankan aplikasi **KASMINI STOK — ARISCA PLASTIK** dengan lancar sejak hari pertama.
+Panduan ini disusun khusus menggunakan bahasa sehari-hari untuk membantu **Pemilik Toko** dan **Karyawan** menjalankan aplikasi **GO PoS** dengan lancar sejak hari pertama.
 
 ---
 

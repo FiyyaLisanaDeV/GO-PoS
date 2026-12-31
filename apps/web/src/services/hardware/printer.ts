@@ -202,10 +202,10 @@ export async function printThermalText(
 </html>`;
 
     try {
-      const existingFrame = document.getElementById('kasmini-thermal-print-frame');
+      const existingFrame = document.getElementById('gopos-thermal-print-frame');
       if (existingFrame) existingFrame.remove();
       const iframe = document.createElement('iframe');
-      iframe.id = 'kasmini-thermal-print-frame';
+      iframe.id = 'gopos-thermal-print-frame';
       iframe.style.position = 'fixed';
       iframe.style.right = '0';
       iframe.style.bottom = '0';
@@ -228,7 +228,7 @@ export async function printThermalText(
         frameWin.focus();
         frameWin.print();
         setTimeout(() => {
-          if (document.getElementById('kasmini-thermal-print-frame')) {
+          if (document.getElementById('gopos-thermal-print-frame')) {
             iframe.remove();
           }
         }, 60_000);
@@ -240,10 +240,10 @@ export async function printThermalText(
     }
 
     if (typeof window.print === 'function') {
-      const existing = document.getElementById('kasmini-thermal-print-node');
+      const existing = document.getElementById('gopos-thermal-print-node');
       if (existing) existing.remove();
       const pre = document.createElement('pre');
-      pre.id = 'kasmini-thermal-print-node';
+      pre.id = 'gopos-thermal-print-node';
       pre.className = `thermal-print-area ${paperWidth >= 80 ? 'thermal-80mm' : 'thermal-58mm'}`;
       pre.textContent = receiptText;
       document.body.appendChild(pre);

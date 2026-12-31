@@ -1,6 +1,6 @@
-# Dokumentasi Arsitektur, Database & Keamanan Sistem — KASMINI STOK (v2.4.0)
+# Dokumentasi Arsitektur, Database & Keamanan Sistem — GO PoS (v2.4.0)
 
-Dokumen ini menjelaskan arsitektur perangkat lunak, struktur modular **11 Crate Rust Workspace**, mekanisme keamanan **Anti-Fraud & Isolasi Peran**, skema database **SQLite Offline-First**, protokol sinkronisasi, serta panduan kompilasi dan pengujian otomatis proyek **KASMINI STOK — ARISCA PLASTIK**.
+Dokumen ini menjelaskan arsitektur perangkat lunak, struktur modular **11 Crate Rust Workspace**, mekanisme keamanan **Anti-Fraud & Isolasi Peran**, skema database **SQLite Offline-First**, protokol sinkronisasi, serta panduan kompilasi dan pengujian otomatis proyek **GO PoS**.
 
 ---
 
